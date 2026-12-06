@@ -2152,9 +2152,27 @@ angular.module('syncthing.core')
             var needsElevation = !($scope.daemonStatus && $scope.daemonStatus.canManageService);
             var serviceHomeMode = ($scope.tmpPersistence && $scope.tmpPersistence.serviceHomeMode) || '';
 
+            function pollHandoffHealth(attemptsLeft) {
+                if (attemptsLeft <= 0) {
+                    refreshDaemonStatus();
+                    return;
+                }
+                $timeout(function () {
+                    $http.get(urlbase + '/noauth/health').then(function () {
+                        refreshDaemonStatus();
+                        $scope.serviceActionMessage = $translate.instant('SyncDS Windows service is now running.');
+                    }, function () {
+                        pollHandoffHealth(attemptsLeft - 1);
+                    });
+                }, 600);
+            }
+
             SyncDSPersistenceService.manageWindowsService(action, needsElevation, serviceHomeMode).then(function (data) {
                 $scope.daemonStatus = data;
-                if (data && data.elevationRequested) {
+                if (data && data.handoffRestarting) {
+                    $scope.serviceActionMessage = $translate.instant('Handing off control to SyncDS Windows Service...');
+                    pollHandoffHealth(25);
+                } else if (data && data.elevationRequested) {
                     $scope.serviceActionMessage = $translate.instant('Windows service updated successfully via UAC elevation.');
                     $timeout(refreshDaemonStatus, 800);
                 } else {
@@ -4058,7 +4076,7 @@ angular.module('syncthing.core')
 
             // Title and footer can be reused between different sharing
             // methods, hence we define them separately before the body.
-            var title = $translate.instant('Syncthing device ID for "{%devicename%}"', {devicename: deviceName});
+            var title = $translate.instant('Sync DS device ID for "{%devicename%}"', {devicename: deviceName});
             var footer = $translate.instant("Learn more at {%url%}", {url: "https://syncthing.net"});
 
             switch (method) {
@@ -4069,9 +4087,9 @@ angular.module('syncthing.core')
                     // Ref: https://datatracker.ietf.org/doc/html/rfc5322
                     params.subject = title;
                     params.body = [
-                        $translate.instant('To connect with the Syncthing device named "{%devicename%}", add a new remote device on your end with this ID:', {devicename: deviceName}),
+                        $translate.instant('To connect with the Sync DS device named "{%devicename%}", add a new remote device on your end with this ID:', {devicename: deviceName}),
                         deviceID,
-                        $translate.instant("Syncthing is a continuous file synchronization program. It synchronizes files between two or more computers in real time, safely protected from prying eyes. Your data is your data alone and you deserve to choose where it is stored, whether it is shared with some third party, and how it's transmitted over the internet."),
+                        $translate.instant("Sync DS is a continuous file synchronization platform. It synchronizes files between two or more computers in real time, safely protected from prying eyes. Your data is your data alone and you deserve to choose where it is stored, whether it is shared with some third party, and how it's transmitted over the internet."),
                         footer
                     ].join('\r\n\r\n');
                     break;
@@ -4346,7 +4364,7 @@ angular.module('syncthing.core')
             $scope.backupState.message = '';
             $scope.backupState.error = '';
             SyncDSBackupService.restoreSnapshot(name).then(function () {
-                $scope.backupState.message = $translate.instant('Snapshot restored successfully. Syncthing is restarting…');
+                $scope.backupState.message = $translate.instant('Snapshot restored successfully. Sync DS is restarting…');
                 hideModal('#settings');
                 $scope.restarting = true;
                 showModal('#restarting');
@@ -4433,7 +4451,7 @@ angular.module('syncthing.core')
             $scope.backupState.error = '';
             $scope.backupRestore.confirmArmed = false;
             SyncDSBackupService.restoreBundle($scope.backupRestore.dataBase64, $scope.backupRestore.passphrase).then(function () {
-                $scope.backupState.message = $translate.instant('Backup restored successfully. Syncthing is restarting…');
+                $scope.backupState.message = $translate.instant('Backup restored successfully. Sync DS is restarting…');
                 hideModal('#settings');
                 $scope.restarting = true;
                 showModal('#restarting');
@@ -4484,7 +4502,7 @@ angular.module('syncthing.core')
                     try {
                         var parsed = JSON.parse((ev && ev.target && ev.target.result) || '{}');
                         if (!parsed || !parsed.deviceID || typeof parsed.deviceID !== 'string') {
-                            $scope.profileImportError = $translate.instant('Selected file is not a valid Syncthing connection profile.');
+                            $scope.profileImportError = $translate.instant('Selected file is not a valid Sync DS connection profile.');
                             return;
                         }
                         $scope.currentDevice.deviceID = parsed.deviceID;

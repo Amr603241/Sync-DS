@@ -75,7 +75,7 @@
 
 ### 1. واجهة حديثة بـ 4 ثيمات ودعم عربي كامل (`RTL`)
 - **أربعة ثيمات مدمجة:** التبديل الفوري من الشريط العلوي بين `Auto` و`Light` و`Dark` و`Black OLED`.
-- **تعريب شامل واتجاه `RTL`:** دعم كامل للغة العربية عبر **`902` مفتاح ترجمة** متزامنة في [lang-ar.json](gui/default/assets/lang/lang-ar.json) و[lang-en.json](gui/default/assets/lang/lang-en.json)، مع عزل اتجاه المعرّفات والمسارات والأرقام التقنية (`Bidi Isolation`).
+- **تعريب شامل واتجاه `RTL`:** دعم كامل للغة العربية عبر **`904` مفتاح ترجمة** متزامنة في [lang-ar.json](gui/default/assets/lang/lang-ar.json) و[lang-en.json](gui/default/assets/lang/lang-en.json)، مع عزل اتجاه المعرّفات والمسارات والأرقام التقنية (`Bidi Isolation`).
 - **لوحة قياس وتشغيل فورية:** شريط ملخص حي (`Telemetry Strip`) يعرض حالة المزامنة، معدل الرفع والتنزيل، الأجهزة المتصلة، وحجم التخزين المحلي، مع حساب الوقت المتبقي للمزامنة (**Live ETA**) وقوالب المجلدات الذكية مع المشاركة الفورية.
 
 ### 2. الاقتران السريع وإدارة أسطول الأجهزة
@@ -183,7 +183,7 @@ go run build.go build sync-ds
 
 | Area | Highlights |
 | :--- | :--- |
-| **UI & Bilingual RTL** | 4 themes (`Auto`, `Light`, `Dark`, `Black OLED`), live Telemetry Strip, real-time Sync ETA, Smart Folder Templates, and `902` synchronized `EN`/`AR` keys with Bidi isolation. |
+| **UI & Bilingual RTL** | 4 themes (`Auto`, `Light`, `Dark`, `Black OLED`), live Telemetry Strip, real-time Sync ETA, Smart Folder Templates, and `904` synchronized `EN`/`AR` keys with Bidi isolation. |
 | **Quick Pairing & Fleet** | One-click `STINV1-...` invite tokens, One-Click Multi-PC `SyncDS-Deploy.ps1` kit, rich device discovery cards (`LAN`/`WAN`/`Relay`), and `.syncds-devices.json` fleet roster import/export. |
 | **Encrypted Backups** | Password-protected `.stbackup` bundles (`PBKDF2-SHA256` + `AES-256-GCM`), Zip-Slip protection, automatic local snapshots, and scheduled directory backups. |
 | **Security & Insights** | `bcrypt`-hashed Quick Lock PIN (`423 Locked`), Conflict Manager (`.sync-conflict-*`), 30-day SVG Sync Analytics, Smart Disk Guard & `.stversions` Pruner, Weekly QoS Bandwidth Schedules, and Port Conflict Detector. |

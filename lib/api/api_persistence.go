@@ -12,12 +12,16 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/syncthing/syncthing/lib/config"
 	"github.com/syncthing/syncthing/lib/locations"
 	"github.com/syncthing/syncthing/lib/osutil"
+	"github.com/syncthing/syncthing/lib/svcutil"
 )
 
 // DaemonStatus summarizes Syncthing's persistence, auto-start, and Windows
@@ -47,6 +51,7 @@ type daemonActionResponse struct {
 	DaemonStatus
 	ElevationRequested bool `json:"elevationRequested,omitempty"`
 	ElevationCancelled bool `json:"elevationCancelled,omitempty"`
+	HandoffRestarting  bool `json:"handoffRestarting,omitempty"`
 }
 
 func resolveLaunchDirArgs() []string {
@@ -203,6 +208,14 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	exePath, exeErr := os.Executable()
 	dirArgs := resolveServiceLaunchDirArgs(req.ServiceHomeMode, exePath)
+	curSvcStatus, _ := svcMgr.Status(ctx)
+	useHandoff := s.shouldUseServiceHandoff(req.Action, curSvcStatus, dirArgs)
+	handoffPID := 0
+	if useHandoff {
+		handoffPID = os.Getpid()
+		// Prevent user-session desktop autostart from fighting the Windows service on reboot.
+		_ = s.autoStartManager().SetEnabled(ctx, false, nil)
+	}
 
 	var actionErr error
 	switch req.Action {
@@ -219,12 +232,24 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 		}
 		actionErr = svcMgr.Repair(ctx, exePath, dirArgs)
 		if actionErr == nil {
-			actionErr = svcMgr.Start(ctx)
+			if useHandoff {
+				actionErr = launchDirectHandoffStart(exePath, dirArgs, handoffPID)
+			} else {
+				actionErr = svcMgr.Start(ctx)
+			}
 		}
 	case "uninstall":
 		actionErr = svcMgr.Uninstall(ctx)
 	case "start":
-		actionErr = svcMgr.Start(ctx)
+		if useHandoff && exeErr == nil {
+			if !curSvcStatus.IsElevated {
+				actionErr = osutil.ErrElevationRequired
+			} else {
+				actionErr = launchDirectHandoffStart(exePath, dirArgs, handoffPID)
+			}
+		} else {
+			actionErr = svcMgr.Start(ctx)
+		}
 	case "stop":
 		actionErr = svcMgr.Stop(ctx)
 	case "installAndStart":
@@ -234,7 +259,11 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 		}
 		actionErr = svcMgr.Install(ctx, exePath, dirArgs)
 		if actionErr == nil {
-			actionErr = svcMgr.Start(ctx)
+			if useHandoff {
+				actionErr = launchDirectHandoffStart(exePath, dirArgs, handoffPID)
+			} else {
+				actionErr = svcMgr.Start(ctx)
+			}
 		}
 	default:
 		http.Error(w, "unsupported daemon action: "+req.Action, http.StatusBadRequest)
@@ -248,7 +277,7 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 		}
 		if errors.Is(actionErr, osutil.ErrElevationRequired) {
 			if req.Elevate && exeErr == nil {
-				elevatedArgs := buildElevatedServiceArgs(req.Action, req.ServiceHomeMode, dirArgs)
+				elevatedArgs := buildElevatedServiceArgs(req.Action, req.ServiceHomeMode, dirArgs, handoffPID)
 				res, err := s.elevateServiceCommand(ctx, exePath, elevatedArgs)
 				if err != nil {
 					if errors.Is(err, osutil.ErrElevationCancelled) {
@@ -267,9 +296,13 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 					})
 					return
 				}
+				if useHandoff {
+					s.scheduleServiceHandoffShutdown()
+				}
 				sendJSON(w, daemonActionResponse{
 					DaemonStatus:       s.buildDaemonStatus(r),
 					ElevationRequested: true,
+					HandoffRestarting:  useHandoff,
 				})
 				return
 			}
@@ -283,7 +316,50 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sendJSON(w, daemonActionResponse{DaemonStatus: s.buildDaemonStatus(r)})
+	if useHandoff {
+		s.scheduleServiceHandoffShutdown()
+	}
+	sendJSON(w, daemonActionResponse{
+		DaemonStatus:      s.buildDaemonStatus(r),
+		HandoffRestarting: useHandoff,
+	})
+}
+
+func (s *service) shouldUseServiceHandoff(action string, svcStatus osutil.ServiceStatus, dirArgs []string) bool {
+	if s.exitChan == nil || !svcStatus.Supported || svcStatus.IsWindowsService {
+		return false
+	}
+	if action != "start" && action != "installAndStart" && action != "repair" {
+		return false
+	}
+	targetHome := osutil.ExtractServiceHomeDir(dirArgs)
+	curData := filepath.Clean(locations.GetBaseDir(locations.DataBaseDir))
+	if targetHome == "" || curData == "" || curData == "." {
+		return true
+	}
+	return strings.EqualFold(filepath.Clean(targetHome), curData)
+}
+
+func launchDirectHandoffStart(exePath string, dirArgs []string, waitPID int) error {
+	var args []string
+	args = append(args, dirArgs...)
+	args = append(args, "service", "handoff-start", "--wait-pid="+strconv.Itoa(waitPID))
+	if homeDir := osutil.ExtractServiceHomeDir(dirArgs); homeDir != "" {
+		args = append(args, "--service-home="+homeDir)
+	}
+	return osutil.LaunchDetachedCommand(exePath, args)
+}
+
+func (s *service) scheduleServiceHandoffShutdown() {
+	if s.exitChan == nil {
+		return
+	}
+	time.AfterFunc(250*time.Millisecond, func() {
+		s.fatal(&svcutil.FatalErr{
+			Status: svcutil.ExitSuccess,
+			Err:    errors.New("handing off control to SyncDS Windows service"),
+		})
+	})
 }
 
 func writeJSONStatus(w http.ResponseWriter, statusCode int, payload map[string]any) {
@@ -292,7 +368,7 @@ func writeJSONStatus(w http.ResponseWriter, statusCode int, payload map[string]a
 	_ = json.NewEncoder(w).Encode(payload)
 }
 
-func buildElevatedServiceArgs(action, serviceHomeMode string, dirArgs []string) []string {
+func buildElevatedServiceArgs(action, serviceHomeMode string, dirArgs []string, handoffPID int) []string {
 	var args []string
 	args = append(args, dirArgs...)
 	switch action {
@@ -302,6 +378,9 @@ func buildElevatedServiceArgs(action, serviceHomeMode string, dirArgs []string) 
 		args = append(args, "service", "repair", "--start")
 	default:
 		args = append(args, "service", action)
+	}
+	if handoffPID > 0 && (action == "start" || action == "installAndStart" || action == "repair") {
+		args = append(args, "--handoff-pid="+strconv.Itoa(handoffPID))
 	}
 	if mode := strings.TrimSpace(serviceHomeMode); mode != "" && (action == "install" || action == "installAndStart" || action == "repair") {
 		args = append(args, "--service-home="+mode)

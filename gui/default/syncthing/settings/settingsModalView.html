@@ -420,7 +420,7 @@
               <div class="checkbox">
                 <label>
                   <input id="AutoStartWindows" type="checkbox" ng-model="tmpPersistence.autoStartEnabled" />
-                  <span translate>Start Syncthing automatically when Windows starts (background, no console window)</span>
+                  <span translate>Start Sync DS automatically when Windows starts (background, no console window)</span>
                 </label>
               </div>
               <p class="help-block" ng-if="tmpPersistence.autoStartCommand">
@@ -444,7 +444,7 @@
               <div class="checkbox">
                 <label>
                   <input id="AlwaysOnMode" type="checkbox" ng-model="tmpOptions.alwaysOnMode" />
-                  <span translate>Keep Syncthing running persistently (auto-restart watchdog &amp; accidental shutdown protection)</span>
+                  <span translate>Keep Sync DS running persistently (auto-restart watchdog &amp; accidental shutdown protection)</span>
                 </label>
               </div>
               <p class="help-block" translate>
@@ -686,7 +686,7 @@
           <div class="st-persistence-card">
             <h5><span class="fas fa-upload" aria-hidden="true"></span>&nbsp;<span translate>Restore from Backup File</span></h5>
             <p class="help-block" translate>
-              Select a .zip or encrypted .stbackup archive. Syncthing verifies checksums, XML configuration, and keypair integrity before applying changes, and automatically saves a pre-restore snapshot.
+              Select a .zip or encrypted .stbackup archive. Sync DS verifies checksums, XML configuration, and keypair integrity before applying changes, and automatically saves a pre-restore snapshot.
             </p>
             <input id="backupRestoreFileInput" type="file" accept=".zip,.stbackup" class="sr-only" onchange="angular.element(this).scope().onBackupFileSelected(this)" />
             <div class="row">

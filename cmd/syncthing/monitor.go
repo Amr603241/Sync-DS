@@ -151,7 +151,7 @@ func (c *serveCmd) monitorMain() {
 				startHealthWatchdog(watchdogCtx, healthWatchdogConfig{
 					healthURL: healthURL,
 				}, func() {
-					slog.Warn("Health watchdog detected unresponsive Syncthing process; restarting")
+					slog.Warn("Health watchdog detected unresponsive Sync DS process; restarting")
 					if cmd.Process != nil {
 						_ = cmd.Process.Signal(sigTerm)
 						time.AfterFunc(5*time.Second, func() {
@@ -227,7 +227,7 @@ func (c *serveCmd) monitorMain() {
 			os.Exit(svcutil.ExitError.AsInt())
 		}
 
-		slog.Info("Syncthing exited", slogutil.Error(err))
+		slog.Info("Sync DS exited", slogutil.Error(err))
 		if alwaysOn {
 			if time.Since(startTime) >= watchdogStableRunThreshold {
 				consecutiveFailures = 0

@@ -442,7 +442,7 @@ func (c *serveCmd) runSyncthingApp(serviceCtx context.Context) svcutil.ExitStatu
 		return svcutil.ExitError
 
 	case !locked && c.NoBrowser:
-		slog.Error("Failed to acquire lock: is another Syncthing instance already running?")
+		slog.Error("Failed to acquire lock: is another Sync DS instance already running?")
 		return svcutil.ExitError
 
 	case !locked:

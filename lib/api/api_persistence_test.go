@@ -22,6 +22,7 @@ import (
 	"github.com/syncthing/syncthing/lib/events"
 	"github.com/syncthing/syncthing/lib/osutil"
 	"github.com/syncthing/syncthing/lib/protocol"
+	"github.com/syncthing/syncthing/lib/svcutil"
 )
 
 type fakeAutoStartMgr struct {
@@ -291,5 +292,30 @@ func TestDaemonElevationRequired(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(capturedArgs, " "), "--service-home=portable") {
 		t.Fatalf("expected --service-home=portable in elevated args, got %v", capturedArgs)
+	}
+
+	// Test interactive -> Windows service lock handoff when exitChan is wired
+	srv.exitChan = make(chan *svcutil.FatalErr, 1)
+	var handoffArgs []string
+	srv.runElevated = func(_ context.Context, _ string, args []string) (osutil.ElevationResult, error) {
+		handoffArgs = append([]string(nil), args...)
+		return osutil.ElevationResult{ExitCode: 0}, nil
+	}
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/rest/system/daemon", bytes.NewBufferString(`{"action":"repair","elevate":true}`))
+	srv.postSystemDaemon(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK during handoff, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var handoffResp daemonActionResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &handoffResp); err != nil {
+		t.Fatal(err)
+	}
+	if !handoffResp.HandoffRestarting || !strings.Contains(strings.Join(handoffArgs, " "), "--handoff-pid=") {
+		t.Fatalf("expected handoffRestarting=true with --handoff-pid, resp=%+v args=%v", handoffResp, handoffArgs)
+	}
+	fatalErr := <-srv.exitChan
+	if fatalErr.Status != svcutil.ExitSuccess {
+		t.Fatalf("expected ExitSuccess handoff shutdown, got %v", fatalErr.Status)
 	}
 }

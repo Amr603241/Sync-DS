@@ -123,7 +123,7 @@ func (c *backupRestoreCmd) Run() error {
 	if res.PreRestoreBackup != "" {
 		fmt.Printf("Pre-restore safety snapshot saved: %s\n", res.PreRestoreBackup)
 	}
-	fmt.Println("Restart Syncthing if it is currently running to load the restored configuration.")
+	fmt.Println("Restart Sync DS if it is currently running to load the restored configuration.")
 	return nil
 }
 
