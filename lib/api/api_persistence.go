@@ -210,6 +210,7 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 	dirArgs := resolveServiceLaunchDirArgs(req.ServiceHomeMode, exePath)
 	curSvcStatus, _ := svcMgr.Status(ctx)
 	useHandoff := s.shouldUseServiceHandoff(req.Action, curSvcStatus, dirArgs)
+	selfServiceAsync := s.shouldUseSelfServiceAsync(req.Action, curSvcStatus)
 	handoffPID := 0
 	if useHandoff {
 		handoffPID = os.Getpid()
@@ -230,6 +231,18 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, exeErr.Error(), http.StatusInternalServerError)
 			return
 		}
+		if selfServiceAsync {
+			args := append(append([]string(nil), dirArgs...), "service", "repair", "--start")
+			if mode := strings.TrimSpace(req.ServiceHomeMode); mode != "" {
+				args = append(args, "--service-home="+mode)
+			}
+			s.scheduleDetachedServiceAction(exePath, args)
+			sendJSON(w, daemonActionResponse{
+				DaemonStatus:      s.buildDaemonStatus(r),
+				HandoffRestarting: true,
+			})
+			return
+		}
 		actionErr = svcMgr.Repair(ctx, exePath, dirArgs)
 		if actionErr == nil {
 			if useHandoff {
@@ -239,6 +252,11 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	case "uninstall":
+		if selfServiceAsync && exeErr == nil {
+			s.scheduleDetachedServiceAction(exePath, []string{"service", "uninstall"})
+			sendJSON(w, daemonActionResponse{DaemonStatus: s.buildDaemonStatus(r)})
+			return
+		}
 		actionErr = svcMgr.Uninstall(ctx)
 	case "start":
 		if useHandoff && exeErr == nil {
@@ -251,6 +269,11 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 			actionErr = svcMgr.Start(ctx)
 		}
 	case "stop":
+		if selfServiceAsync && exeErr == nil {
+			s.scheduleDetachedServiceAction(exePath, []string{"service", "stop"})
+			sendJSON(w, daemonActionResponse{DaemonStatus: s.buildDaemonStatus(r)})
+			return
+		}
 		actionErr = svcMgr.Stop(ctx)
 	case "installAndStart":
 		if exeErr != nil {
@@ -322,6 +345,19 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, daemonActionResponse{
 		DaemonStatus:      s.buildDaemonStatus(r),
 		HandoffRestarting: useHandoff,
+	})
+}
+
+func (s *service) shouldUseSelfServiceAsync(action string, svcStatus osutil.ServiceStatus) bool {
+	if s.exitChan == nil || !svcStatus.Supported || !svcStatus.IsWindowsService {
+		return false
+	}
+	return action == "repair" || action == "stop" || action == "uninstall"
+}
+
+func (s *service) scheduleDetachedServiceAction(exePath string, args []string) {
+	time.AfterFunc(250*time.Millisecond, func() {
+		_ = osutil.LaunchDetachedCommand(exePath, args)
 	})
 }
 

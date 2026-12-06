@@ -318,4 +318,11 @@ func TestDaemonElevationRequired(t *testing.T) {
 	if fatalErr.Status != svcutil.ExitSuccess {
 		t.Fatalf("expected ExitSuccess handoff shutdown, got %v", fatalErr.Status)
 	}
+
+	if !srv.shouldUseSelfServiceAsync("repair", osutil.ServiceStatus{Supported: true, IsWindowsService: true}) {
+		t.Fatal("expected self-service repair to use async detached execution")
+	}
+	if srv.shouldUseSelfServiceAsync("start", osutil.ServiceStatus{Supported: true, IsWindowsService: true}) {
+		t.Fatal("did not expect start action to defer async")
+	}
 }
