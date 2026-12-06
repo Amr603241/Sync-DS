@@ -78,6 +78,14 @@ angular.module('syncthing.syncds')
                 });
             },
 
+            openLocalFolder: function (folderId) {
+                return $http.post(urlbase + '/syncds/folder/open', {
+                    folderId: folderId
+                }).then(function (resp) {
+                    return resp.data || {};
+                });
+            },
+
             buildAnalyticsBars: function (daily) {
                 if (!daily || daily.length === 0) {
                     return [];

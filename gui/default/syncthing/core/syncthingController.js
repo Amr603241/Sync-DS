@@ -120,6 +120,9 @@ angular.module('syncthing.core')
         $scope.discoveryNearby = [];
         $scope.deviceIdStatus = 'empty';
         $scope.showDeviceAdvanced = false;
+        $scope.deviceWizardAdvanced = false;
+        $scope.deviceWizardQrVisible = false;
+        $scope.folderWizardAdvanced = false;
         $scope.qrCopied = false;
         $scope.protocolChanged = false;
         $scope.reportData = {};
@@ -2172,6 +2175,8 @@ angular.module('syncthing.core')
         }
 
         $scope.editDeviceExisting = function (deviceCfg) {
+            $scope.deviceWizardAdvanced = true;
+            $scope.deviceWizardQrVisible = false;
             $scope.currentDevice = $.extend({}, deviceCfg);
             $scope.currentDevice._editing = "existing";
             $scope.willBeReintroducedBy = undefined;
@@ -2269,6 +2274,18 @@ angular.module('syncthing.core')
 
         $scope.toggleDeviceAdvanced = function () {
             $scope.showDeviceAdvanced = !$scope.showDeviceAdvanced;
+            $scope.deviceWizardAdvanced = $scope.showDeviceAdvanced;
+        };
+
+        $scope.toggleDeviceWizardQR = function () {
+            $scope.deviceWizardQrVisible = !$scope.deviceWizardQrVisible;
+            if ($scope.deviceWizardQrVisible && (!$scope.localInvite || !$scope.localInvite.inviteToken)) {
+                $scope.refreshLocalInviteBundle();
+            }
+        };
+
+        $scope.toggleFolderWizardAdvanced = function () {
+            $scope.folderWizardAdvanced = !$scope.folderWizardAdvanced;
         };
 
         $scope.selectDiscoveredDevice = function (entry) {
@@ -2307,12 +2324,17 @@ angular.module('syncthing.core')
             }
             $scope.discoveryNearby = buildNearbyList($scope.discoveryCache);
             $scope.showDeviceAdvanced = false;
+            $scope.deviceWizardAdvanced = false;
+            $scope.deviceWizardQrVisible = false;
             $scope.deviceIdStatus = deviceID ? 'valid' : 'empty';
             $scope.profileImportMessage = '';
             $scope.profileImportError = '';
             $scope.invitePaste = { token: '' };
             $scope.inviteBundle.incomingFolders = [];
             $scope.inviteBundle.accepted = {};
+            if (!deviceID) {
+                $scope.refreshLocalInviteBundle();
+            }
 
             $http.get(urlbase + '/system/discovery?enriched=true').success(function (data) {
                 $scope.discoveryNearby = buildNearbyList(data);
@@ -2830,6 +2852,7 @@ angular.module('syncthing.core')
         };
 
         $scope.editFolderExisting = function (folderCfg, initialTab) {
+            $scope.folderWizardAdvanced = true;
             $scope.currentFolder = angular.copy(folderCfg);
             $scope.currentFolder._editing = "existing";
             editFolderLoadIgnores();
@@ -2904,6 +2927,7 @@ angular.module('syncthing.core')
         };
 
         $scope.addFolder = function () {
+            $scope.folderWizardAdvanced = false;
             $http.get(urlbase + '/svc/random/string?length=10').success(function (data) {
                 var folderID = (data.random.substr(0, 5) + '-' + data.random.substr(5, 5)).toLowerCase();
                 addFolderInit(folderID).then(function() {
@@ -2916,6 +2940,7 @@ angular.module('syncthing.core')
         };
 
         $scope.addFolderAndShare = function (folderID, pendingFolder, device) {
+            $scope.folderWizardAdvanced = false;
             addFolderInit(folderID).then(function() {
                 $scope.currentSharing.selected[device] = true;
                 $scope.currentFolder.label = pendingFolder.offeredBy[device].label;

@@ -121,3 +121,70 @@ func TestSyncDSPortAndStorageEndpoints(t *testing.T) {
 		t.Fatalf("unexpected prune result: %+v", pruneRes)
 	}
 }
+
+func TestPostSyncDSFolderOpen(t *testing.T) {
+	t.Parallel()
+
+	folderDir := t.TempDir()
+	cfg := config.New(protocol.LocalDeviceID)
+	cfg.Folders = []config.FolderConfiguration{{
+		ID:      "docs",
+		Label:   "Docs",
+		Path:    folderDir,
+		Devices: []config.FolderDeviceConfiguration{{DeviceID: protocol.LocalDeviceID}},
+	}}
+	w := config.Wrap(filepath.Join(t.TempDir(), "config.xml"), cfg, protocol.LocalDeviceID, events.NoopLogger)
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		_ = w.Serve(ctx)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-stopped
+	})
+
+	var openedPath string
+	srv := &service{
+		id:  protocol.LocalDeviceID,
+		cfg: w,
+		openFolderFn: func(p string) error {
+			openedPath = p
+			return nil
+		},
+	}
+
+	// 1. Remote non-loopback request is rejected cleanly with 403
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/rest/syncds/folder/open", bytes.NewBufferString(`{"folderId":"docs"}`))
+	req.RemoteAddr = "203.0.113.42:51234"
+	srv.postSyncDSFolderOpen(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for non-loopback client, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	// 2. Unknown folderID returns 404
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/rest/syncds/folder/open", bytes.NewBufferString(`{"folderId":"missing-folder"}`))
+	req.RemoteAddr = "127.0.0.1:51234"
+	srv.postSyncDSFolderOpen(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for unknown folderID, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	// 3. Valid loopback IPv4 & IPv6 requests invoke openFolderFn and return opened=true
+	for _, remote := range []string{"127.0.0.1:51234", "[::1]:51234"} {
+		openedPath = ""
+		rec = httptest.NewRecorder()
+		req = httptest.NewRequest(http.MethodPost, "/rest/syncds/folder/open", bytes.NewBufferString(`{"folderId":"docs"}`))
+		req.RemoteAddr = remote
+		srv.postSyncDSFolderOpen(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("remote %s: POST folder/open = %d (%s)", remote, rec.Code, rec.Body.String())
+		}
+		if openedPath != folderDir {
+			t.Fatalf("remote %s: expected openedPath=%q, got %q", remote, folderDir, openedPath)
+		}
+	}
+}

@@ -1,7 +1,7 @@
 <modal id="editFolder" status="default" icon="{{editFolderModalIcon()}}" heading="{{editFolderModalTitle()}}" large="yes" closeable="yes">
   <div class="modal-body">
     <form role="form" name="folderEditor">
-      <ul class="nav nav-tabs" ng-init="loadFormIntoScope(folderEditor)">
+      <ul class="nav nav-tabs" ng-init="loadFormIntoScope(folderEditor)" ng-show="editingFolderExisting() || editingFolderDefaults() || folderWizardAdvanced">
         <li ng-class="{disabled: isFolderTabDisabled('general')}">
           <a
             ng-attr-data-toggle="{{isFolderTabDisabled('general') ? undefined : 'tab'}}"
@@ -67,50 +67,67 @@
             </div>
           </div>
 
-          <div class="form-group" ng-class="{'has-error': folderEditor.folderLabel.$invalid && folderEditor.folderLabel.$dirty && !editingFolderDefaults()}">
-            <label for="folderLabel"><span translate>Folder Label</span></label>
-            <input name="folderLabel" id="folderLabel" class="form-control" type="text" ng-model="currentFolder.label" value="{{currentFolder.label}}" />
-            <p class="help-block">
-              <span translate ng-if="folderEditor.folderLabel.$valid || folderEditor.folderLabel.$pristine">Optional descriptive label for the folder. Can be different on each device.</span>
-            </p>
+          <div class="row">
+            <div class="col-md-6">
+              <div class="form-group" ng-class="{'has-error': folderEditor.folderLabel.$invalid && folderEditor.folderLabel.$dirty && !editingFolderDefaults()}">
+                <label for="folderLabel"><span translate>Folder Label</span></label>
+                <input name="folderLabel" id="folderLabel" class="form-control" type="text" ng-model="currentFolder.label" value="{{currentFolder.label}}" placeholder="{{'e.g. Work Documents…' | translate}}" />
+                <p class="help-block">
+                  <span translate ng-if="folderEditor.folderLabel.$valid || folderEditor.folderLabel.$pristine">Optional descriptive label for the folder. Can be different on each device.</span>
+                </p>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="form-group" ng-class="{'has-error': folderEditor.folderPath.$invalid && folderEditor.folderPath.$dirty && !editingFolderDefaults()}">
+                <label translate for="folderPath">Folder Path</label>
+                <input name="folderPath" ng-readonly="editingFolderExisting()" id="folderPath" class="form-control text-monospace st-ltr-value" type="text" ng-model="currentFolder.path" list="directory-list" ng-required="!editingFolderDefaults()" ng-aria-required="!editingFolderDefaults()" path-is-sub-dir spellcheck="false" autocomplete="off" />
+                <datalist id="directory-list">
+                  <option ng-repeat="directory in directoryList" value="{{ directory }}" />
+                </datalist>
+                <p class="help-block">
+                  <span ng-if="folderEditor.folderPath.$valid || folderEditor.folderPath.$pristine"><span translate>Path to the folder on the local computer. Will be created if it does not exist. The tilde character (~) can be used as a shortcut for</span> <code>{{system.tilde}}</code>.<br/></span>
+                  <span translate ng-if="folderEditor.folderPath.$error.required && folderEditor.folderPath.$dirty && !editingFolderDefaults()">The folder path cannot be blank.</span>
+                  <span class="text-danger" translate translate-value-other-folder="{{folderPathErrors.otherID}}" ng-if="folderPathErrors.isSub && folderPathErrors.otherLabel.length == 0">Warning, this path is a subdirectory of an existing folder "{%otherFolder%}".</span>
+                  <span class="text-danger" translate translate-value-other-folder="{{folderPathErrors.otherID}}" translate-value-other-folder-label="{{folderPathErrors.otherLabel}}" ng-if="folderPathErrors.isSub && folderPathErrors.otherLabel.length != 0">Warning, this path is a subdirectory of an existing folder "{%otherFolderLabel%}" ({%otherFolder%}).</span>
+                  <span ng-if="folderPathErrors.isParent && !editingFolderDefaults()">
+                    <span class="text-danger" translate translate-value-other-folder="{{folderPathErrors.otherID}}" ng-if="folderPathErrors.otherLabel.length == 0">Warning, this path is a parent directory of an existing folder "{%otherFolder%}".</span>
+                    <span class="text-danger" translate translate-value-other-folder="{{folderPathErrors.otherID}}" translate-value-other-folder-label="{{folderPathErrors.otherLabel}}" ng-if="folderPathErrors.otherLabel.length != 0">Warning, this path is a parent directory of an existing folder "{%otherFolderLabel%}" ({%otherFolder%}).</span>
+                  </span>
+                </p>
+              </div>
+            </div>
           </div>
-          <div class="form-group" ng-class="{'has-error': folderEditor.folderGroup.$invalid && folderEditor.folderGroup.$dirty && !editingFolderDefaults()}">
-            <label for="folderGroup"><span translate>Folder Group</span></label>
-            <input name="folderGroup" id="folderGroup" class="form-control" type="text" ng-model="currentFolder.group" value="{{currentFolder.group}}" list="folder-group-list"/>
-            <datalist id="folder-group-list">
-              <option ng-repeat="(group, folders) in foldersGrouped" value="{{group}}" />
-            </datalist>
-            <p class="help-block">
-              <span translate ng-if="folderEditor.folderGroup.$valid || folderEditor.folderGroup.$pristine">Optional group for the folder. Can be different on each device.</span>
-            </p>
+
+          <div ng-if="!editingFolderExisting() && !editingFolderDefaults() && !folderWizardAdvanced" class="st-wizard-id-pill">
+            <span class="text-muted small"><span translate>Auto-generated Folder ID:</span> <code class="st-ltr-value">{{currentFolder.id}}</code></span>
+            <button type="button" class="btn btn-xs btn-link" ng-click="toggleFolderWizardAdvanced()">
+              <span class="fas fa-sliders-h" aria-hidden="true"></span>&nbsp;<span translate>Customize ID &amp; Advanced Options</span>
+            </button>
           </div>
-          <div ng-if="!editingFolderDefaults()" class="form-group" ng-class="{'has-error': folderEditor.folderID.$invalid && folderEditor.folderID.$dirty}">
-            <label for="folderID"><span translate>Folder ID</span></label>
-            <input name="folderID" ng-readonly="has(['existing', 'new-pending'], currentFolder._editing)" id="folderID" class="form-control text-monospace" type="text" ng-model="currentFolder.id" required="" aria-required="true" unique-folder value="{{currentFolder.id}}" spellcheck="false" autocomplete="off" />
-            <p class="help-block">
-              <span translate ng-if="folderEditor.folderID.$valid || folderEditor.folderID.$pristine">Required identifier for the folder. Must be the same on all cluster devices.</span>
-              <span translate ng-if="folderEditor.folderID.$error.uniqueFolder">The folder ID must be unique.</span>
-              <span translate ng-if="folderEditor.folderID.$error.required && folderEditor.folderID.$dirty">The folder ID cannot be blank.</span>
-              <span translate ng-show="!editingFolderExisting()">When adding a new folder, keep in mind that the Folder ID is used to tie folders together between devices. They are case sensitive and must match exactly between all devices.</span>
-            </p>
+
+          <div ng-show="editingFolderExisting() || editingFolderDefaults() || folderWizardAdvanced || currentFolder._editing === 'new-pending'">
+            <div class="form-group" ng-class="{'has-error': folderEditor.folderGroup.$invalid && folderEditor.folderGroup.$dirty && !editingFolderDefaults()}">
+              <label for="folderGroup"><span translate>Folder Group</span></label>
+              <input name="folderGroup" id="folderGroup" class="form-control" type="text" ng-model="currentFolder.group" value="{{currentFolder.group}}" list="folder-group-list"/>
+              <datalist id="folder-group-list">
+                <option ng-repeat="(group, folders) in foldersGrouped" value="{{group}}" />
+              </datalist>
+              <p class="help-block">
+                <span translate ng-if="folderEditor.folderGroup.$valid || folderEditor.folderGroup.$pristine">Optional group for the folder. Can be different on each device.</span>
+              </p>
+            </div>
+            <div ng-if="!editingFolderDefaults()" class="form-group" ng-class="{'has-error': folderEditor.folderID.$invalid && folderEditor.folderID.$dirty}">
+              <label for="folderID"><span translate>Folder ID</span></label>
+              <input name="folderID" ng-readonly="has(['existing', 'new-pending'], currentFolder._editing)" id="folderID" class="form-control text-monospace" type="text" ng-model="currentFolder.id" required="" aria-required="true" unique-folder value="{{currentFolder.id}}" spellcheck="false" autocomplete="off" />
+              <p class="help-block">
+                <span translate ng-if="folderEditor.folderID.$valid || folderEditor.folderID.$pristine">Required identifier for the folder. Must be the same on all cluster devices.</span>
+                <span translate ng-if="folderEditor.folderID.$error.uniqueFolder">The folder ID must be unique.</span>
+                <span translate ng-if="folderEditor.folderID.$error.required && folderEditor.folderID.$dirty">The folder ID cannot be blank.</span>
+                <span translate ng-show="!editingFolderExisting()">When adding a new folder, keep in mind that the Folder ID is used to tie folders together between devices. They are case sensitive and must match exactly between all devices.</span>
+              </p>
+            </div>
           </div>
-          <div class="form-group" ng-class="{'has-error': folderEditor.folderPath.$invalid && folderEditor.folderPath.$dirty && !editingFolderDefaults()}">
-            <label translate for="folderPath">Folder Path</label>
-            <input name="folderPath" ng-readonly="editingFolderExisting()" id="folderPath" class="form-control text-monospace" type="text" ng-model="currentFolder.path" list="directory-list" ng-required="!editingFolderDefaults()" ng-aria-required="!editingFolderDefaults()" path-is-sub-dir spellcheck="false" autocomplete="off" />
-            <datalist id="directory-list">
-              <option ng-repeat="directory in directoryList" value="{{ directory }}" />
-            </datalist>
-            <p class="help-block">
-              <span ng-if="folderEditor.folderPath.$valid || folderEditor.folderPath.$pristine"><span translate>Path to the folder on the local computer. Will be created if it does not exist. The tilde character (~) can be used as a shortcut for</span> <code>{{system.tilde}}</code>.</br></span>
-              <span translate ng-if="folderEditor.folderPath.$error.required && folderEditor.folderPath.$dirty && !editingFolderDefaults()">The folder path cannot be blank.</span>
-              <span class="text-danger" translate translate-value-other-folder="{{folderPathErrors.otherID}}" ng-if="folderPathErrors.isSub && folderPathErrors.otherLabel.length == 0">Warning, this path is a subdirectory of an existing folder "{%otherFolder%}".</span>
-              <span class="text-danger" translate translate-value-other-folder="{{folderPathErrors.otherID}}" translate-value-other-folder-label="{{folderPathErrors.otherLabel}}" ng-if="folderPathErrors.isSub && folderPathErrors.otherLabel.length != 0">Warning, this path is a subdirectory of an existing folder "{%otherFolderLabel%}" ({%otherFolder%}).</span>
-              <span ng-if="folderPathErrors.isParent && !editingFolderDefaults()">
-                <span class="text-danger" translate translate-value-other-folder="{{folderPathErrors.otherID}}" ng-if="folderPathErrors.otherLabel.length == 0">Warning, this path is a parent directory of an existing folder "{%otherFolder%}".</span>
-                <span class="text-danger" translate translate-value-other-folder="{{folderPathErrors.otherID}}" translate-value-other-folder-label="{{folderPathErrors.otherLabel}}" ng-if="folderPathErrors.otherLabel.length != 0">Warning, this path is a parent directory of an existing folder "{%otherFolderLabel%}" ({%otherFolder%}).</span>
-              </span>
-            </p>
-          </div>
+
           <div ng-if="!editingFolderExisting() && !editingFolderDefaults() && currentSharing.unrelated.length > 0" class="st-quick-share-box">
             <label><span class="fas fa-share-alt" aria-hidden="true"></span>&nbsp;<span translate>Quick Share With Devices</span></label>
             <div class="st-quick-share-grid">
@@ -120,6 +137,24 @@
                 <span>{{deviceName(device)}}</span>
               </label>
             </div>
+          </div>
+
+          <div ng-if="!editingFolderExisting() && !editingFolderDefaults() && ignorePresets.length > 0" class="st-ignore-presets-box" style="margin-top: 12px;">
+            <strong class="st-ignore-presets-title"><span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Smart Ignore Presets (Apply Immediately on Save)</span></strong>
+            <div class="st-quick-share-grid">
+              <label class="st-quick-share-pill" ng-repeat="preset in ignorePresets track by preset.id" title="{{ preset.summary }}">
+                <input type="checkbox" ng-model="currentFolder._presetIgnores[preset.id]" />
+                <span>{{ preset.titleKey | translate }}</span>
+                <small class="text-muted st-ltr-value">({{ preset.patterns.length }})</small>
+              </label>
+            </div>
+          </div>
+
+          <div ng-if="!editingFolderExisting() && !editingFolderDefaults()" class="st-advanced-toggle-wrap" style="margin-top: 12px;">
+            <button type="button" class="btn btn-default btn-sm" ng-click="toggleFolderWizardAdvanced()" aria-expanded="{{folderWizardAdvanced}}">
+              <span class="fas" ng-class="folderWizardAdvanced ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></span>&nbsp;
+              <span translate>Advanced Options for Experts</span>
+            </button>
           </div>
         </div>
 

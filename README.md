@@ -73,11 +73,12 @@
 
 ## المميزات الرئيسية
 
-### 1. واجهة حديثة بـ 4 ثيمات ودعم عربي كامل (`RTL`)
-- **أربعة ثيمات مدمجة:** التبديل الفوري من الشريط العلوي بين `Auto` و`Light` و`Dark` و`Black OLED`.
-- **تعريب شامل واتجاه `RTL`:** دعم كامل للغة العربية عبر **`977` مفتاح ترجمة** متزامنة في [lang-ar.json](gui/default/assets/lang/lang-ar.json) و[lang-en.json](gui/default/assets/lang/lang-en.json)، مع عزل اتجاه المعرّفات والمسارات والأرقام التقنية (`Bidi Isolation`).
-- **البحث والأوامر السريعة (`Ctrl+K`) ولوحة الأسطول الحي (`v4.0`):** نافذة بحث فورية للوصول للمجلدات والأجهزة والتعارضات والأدوات بلوحة المفاتيح، مع مبدّل كثافة اللوحة (`Compact` / `Standard` / `Operations Fleet`) وشبكة أسطول حية (`LAN` / `WAN` / `Relay`).
-- **لوحة قياس وتشغيل فورية:** شريط ملخص حي (`Telemetry Strip`) يعرض حالة المزامنة، معدل الرفع والتنزيل، الأجهزة المتصلة، وحجم التخزين المحلي، مع حساب الوقت المتبقي للمزامنة (**Live ETA**) وقوالب المجلدات الذكية مع المشاركة الفورية.
+### 1. واجهة مساحة العمل الحديثة بـ 4 ثيمات ودعم عربي كامل (`v4.1 Workspace App Shell`)
+- **هيكل مساحة عمل متكامل (`App Shell`):** شريط علوي موحّد مع زر الإنشاء السريع **`+ إضافة جديد` (`Quick Create`)**، وشريط جانبي ذكي قابل للطي (`Overview` / `Folders` / `Devices` / `Security & Tools`) وشريط سفلي للجوال من 5 تبويبات.
+- **أربعة ثيمات مدمجة (`Design Tokens 2.0`):** التبديل الفوري بين `Auto` و`Light` و`Dark` و`Black OLED` مع حدود نظيفة ودعم RTL أصيل.
+- **تعريب شامل واتجاه `RTL`:** دعم كامل للغة العربية عبر **`1013` مفتاح ترجمة** متزامنة في [lang-ar.json](gui/default/assets/lang/lang-ar.json) و[lang-en.json](gui/default/assets/lang/lang-en.json)، مع عزل اتجاه المعرّفات والمسارات والأرقام التقنية (`Bidi Isolation`).
+- **البحث والأوامر السريعة (`Ctrl+K`) ولوحة الأسطول الحي:** نافذة بحث فورية للوصول للمجلدات والأجهزة والتعارضات والأدوات بلوحة المفاتيح، مع بطاقات حديثة للمجلدات (مع زر **فتح المجلد المحلي الآمن**) والأجهزة، ومبدّل كثافة اللوحة (`Compact` / `Standard` / `Operations Fleet`).
+- **معالجات إضافة فائقة البساطة (`Zero-Friction Wizards`):** ربط جهاز جديد في ثوانٍ عبر الأجهزة القريبة أو `STINV1` و`QR Code` جنباً إلى جنب، وإنشاء مجلد مزامنة من خطوة واحدة (الاسم والمسار والقالب والأجهزة المشاركة وقوالب التجاهل الذكية في شاشة واحدة مع طي الإعدادات المتقدمة).
 
 ### 2. الاقتران السريع وإدارة أسطول الأجهزة
 - **رمز الدعوة السريع (`STINV1-...`):** توليد ونسخ رمز دعوة موقّع يتضمن هوية الجهاز والاسم والعناوين للربط الفوري في نافذة إضافة الجهاز دون إدخال يدوي معقّد.
@@ -194,7 +195,7 @@ go run build.go build sync-ds
 
 | Area | Highlights |
 | :--- | :--- |
-| **UI & Bilingual RTL** | 4 themes (`Auto`, `Light`, `Dark`, `Black OLED`), `Ctrl+K` Command Palette, Dashboard Density modes (`Compact` / `Standard` / `Operations Fleet`), live Telemetry & Fleet Grids, Sync ETA, Smart Folder Templates, and `977` synchronized `EN`/`AR` keys. |
+| **UI & Bilingual RTL** | Modern `App Shell` (Collapsible Sidebar + `+ Quick Create` + 5-tab Mobile Dock), 4 themes (`Auto`, `Light`, `Dark`, `Black OLED`), `Ctrl+K` Command Palette, 1-Step Folder & Zero-Friction Device Wizards (Nearby LAN + side-by-side `STINV1`/`QR`), Local Folder Open, and `1013` synchronized `EN`/`AR` keys. |
 | **Quick Pairing & Fleet** | One-click `STINV1-...` invite tokens, One-Click Multi-PC `SyncDS-Deploy.ps1` kit, live Fleet topology endpoint (`/rest/syncds/fleet/summary`), rich device discovery cards (`LAN`/`WAN`/`Relay`), and `.syncds-devices.json` roster import/export. |
 | **Encrypted Backups** | Password-protected `.stbackup` bundles (`PBKDF2-SHA256` + `AES-256-GCM`), Zip-Slip protection, automatic local snapshots, and scheduled directory backups. |
 | **Security, RBAC & Alerts** | Admin + Read-Only Viewer PIN RBAC (`403 Forbidden`), SHA-256 hash-chained `audit-syncds.jsonl` log, Zero-Trust E2EE key wizard, Conflict Manager, 30-day SVG Analytics, Smart Disk Guard Pruner, Weekly QoS Schedules, Port Conflict Detector, and Telegram / HMAC Webhook / SMTP Alerts. |

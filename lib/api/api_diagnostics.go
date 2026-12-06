@@ -14,6 +14,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -304,4 +307,83 @@ func (s *service) postSyncDSStoragePrune(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	sendJSON(w, res)
+}
+
+type folderOpenRequest struct {
+	FolderID string `json:"folderId"`
+}
+
+func isLoopbackRequest(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	// Reject proxied remote clients even if reverse proxy sits on localhost.
+	if strings.TrimSpace(r.Header.Get("X-Forwarded-For")) != "" || strings.TrimSpace(r.Header.Get("Forwarded")) != "" {
+		return false
+	}
+	host := strings.TrimSpace(r.RemoteAddr)
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && ip.IsLoopback()
+}
+
+func openLocalFolderInOS(dirPath string) error {
+	clean := filepath.Clean(dirPath)
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("explorer.exe", clean)
+	case "darwin":
+		cmd = exec.Command("open", clean)
+	default:
+		cmd = exec.Command("xdg-open", clean)
+	}
+	return cmd.Start()
+}
+
+func (s *service) postSyncDSFolderOpen(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+	if !isLoopbackRequest(r) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusForbidden)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"remoteClient": true,
+			"error":        "Opening local folders is restricted to localhost sessions; copy the folder path instead",
+		})
+		return
+	}
+	var req folderOpenRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+	folderID := strings.TrimSpace(req.FolderID)
+	if folderID == "" {
+		writeJSONError(w, http.StatusBadRequest, fmt.Errorf("folderId is required"))
+		return
+	}
+	folderCfg, ok := s.cfg.Folder(folderID)
+	if !ok {
+		writeJSONError(w, http.StatusNotFound, fmt.Errorf("folder %q not found", folderID))
+		return
+	}
+	if _, err := os.Stat(folderCfg.Path); err != nil {
+		writeJSONError(w, http.StatusBadRequest, fmt.Errorf("folder path inaccessible: %w", err))
+		return
+	}
+	opener := s.openFolderFn
+	if opener == nil {
+		opener = openLocalFolderInOS
+	}
+	if err := opener(folderCfg.Path); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err)
+		return
+	}
+	sendJSON(w, map[string]any{
+		"opened":   true,
+		"folderId": folderCfg.ID,
+		"path":     folderCfg.Path,
+	})
 }

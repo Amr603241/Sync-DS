@@ -106,6 +106,7 @@ type service struct {
 	autoStartMgr    osutil.AutoStartManager
 	serviceMgr      osutil.ServiceManager
 	runElevated     func(context.Context, string, []string) (osutil.ElevationResult, error)
+	openFolderFn    func(string) error
 	backupPaths     *backup.ConfigPaths
 	snapshotMgr     *backup.SnapshotManager
 	backupScheduler *backup.Scheduler

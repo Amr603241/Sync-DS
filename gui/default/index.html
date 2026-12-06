@@ -70,27 +70,53 @@
   <div class="ng-cloak">
     <script type="text/javascript" src="syncthing/development/logbar.js"></script>
     <div ng-if="version.isBeta" ng-include="'syncthing/development/logbar.html'"></div>
-    <!-- Top bar -->
-
-    <nav class="navbar navbar-top navbar-default" role="navigation">
-      <div class="container">
-        <span class="navbar-brand" aria-hidden="true">
-          <span class="st-brand-lockup">
-            <img class="st-brand-icon" src="assets/img/sync-ds-logo-mark.svg" height="32" width="32" alt="Sync DS"/>
-            <span class="st-brand-wordmark hidden-xs">
-              <strong class="st-brand-name">Sync <span class="st-brand-accent">DS</span></strong>
-              <small class="st-brand-sub">فضاء البيانات</small>
+    <!-- Top Command Header -->
+    <nav class="navbar navbar-top navbar-default st-topbar" role="navigation">
+      <div class="st-topbar-inner">
+        <div class="st-topbar-start">
+          <button ng-if="authenticated && config"
+                  type="button"
+                  class="btn btn-default btn-sm hidden-xs"
+                  ng-click="toggleSidebar()"
+                  aria-label="{{'Toggle Sidebar' | translate}}"
+                  tooltip data-original-title="{{'Toggle Sidebar' | translate}}">
+            <span class="fas fa-bars" aria-hidden="true"></span>
+          </button>
+          <span class="navbar-brand" aria-hidden="true">
+            <span class="st-brand-lockup">
+              <img class="st-brand-icon" src="assets/img/sync-ds-logo-mark.svg" height="32" width="32" alt="Sync DS"/>
+              <span class="st-brand-wordmark hidden-xs">
+                <strong class="st-brand-name">Sync <span class="st-brand-accent">DS</span></strong>
+                <small class="st-brand-sub">فضاء البيانات</small>
+              </span>
             </span>
           </span>
-        </span>
-        <p ng-if="authenticated" class="navbar-text hidden-xs" ng-class="{'hidden-sm':upgradeInfo && upgradeInfo.newer}">{{thisDeviceName()}}</p>
-        <a href="" ng-if="authenticated && daemonStatus.mode" class="navbar-text hidden-xs st-daemon-pill" ng-class="'st-daemon-' + daemonStatus.mode" ng-click="showSettings('#settings-background')" tooltip data-original-title="{{'Background & Startup Mode' | translate}}">
-          <span class="fas fa-shield-alt" ng-if="daemonStatus.mode !== 'standard'"></span>
-          <span class="far fa-circle" ng-if="daemonStatus.mode === 'standard'"></span>
-          <span ng-if="daemonStatus.mode === 'service'" translate>Always-On: Service</span>
-          <span ng-if="daemonStatus.mode === 'watchdog'" translate>Always-On: Watchdog</span>
-          <span ng-if="daemonStatus.mode === 'standard'" translate>Session Mode</span>
-        </a>
+          <p ng-if="authenticated" class="navbar-text hidden-xs hidden-sm" ng-class="{'hidden-md':upgradeInfo && upgradeInfo.newer}">{{thisDeviceName()}}</p>
+          <a href="" ng-if="authenticated && daemonStatus.mode" class="navbar-text hidden-xs hidden-sm st-daemon-pill" ng-class="'st-daemon-' + daemonStatus.mode" ng-click="showSettings('#settings-background')" tooltip data-original-title="{{'Background & Startup Mode' | translate}}">
+            <span class="fas fa-shield-alt" ng-if="daemonStatus.mode !== 'standard'" aria-hidden="true"></span>
+            <span class="far fa-circle" ng-if="daemonStatus.mode === 'standard'" aria-hidden="true"></span>
+            <span ng-if="daemonStatus.mode === 'service'" translate>Always-On: Service</span>
+            <span ng-if="daemonStatus.mode === 'watchdog'" translate>Always-On: Watchdog</span>
+            <span ng-if="daemonStatus.mode === 'standard'" translate>Session Mode</span>
+          </a>
+        </div>
+        <div class="st-topbar-end">
+          <div ng-if="authenticated && config" class="dropdown st-quick-create-wrap">
+            <button id="quickCreateMenuBtn"
+                    type="button"
+                    class="btn btn-primary btn-sm dropdown-toggle"
+                    data-toggle="dropdown"
+                    aria-expanded="false"
+                    ng-disabled="quickLock.role === 'viewer'">
+              <span class="fas fa-plus" aria-hidden="true"></span>&nbsp;<span class="hidden-xs" translate>Quick Create</span>&nbsp;<span class="caret" aria-hidden="true"></span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-right" aria-labelledby="quickCreateMenuBtn">
+              <li><a href="" ng-click="addFolder()"><span class="fas fa-fw fa-folder-plus" aria-hidden="true"></span>&nbsp;<span translate>Add Folder</span></a></li>
+              <li><a href="" ng-click="addDevice()"><span class="fas fa-fw fa-laptop-medical" aria-hidden="true"></span>&nbsp;<span translate>Add Remote Device</span></a></li>
+              <li class="divider" aria-hidden="true"></li>
+              <li><a href="" ng-click="showSettings('#settings-backup')"><span class="fas fa-fw fa-rocket" aria-hidden="true"></span>&nbsp;<span translate>Deploy Kit &amp; Restore</span></a></li>
+            </ul>
+          </div>
         <ul class="nav navbar-nav navbar-right">
           <li ng-if="upgradeInfo && upgradeInfo.newer" class="upgrade-newer">
             <button type="button" class="btn navbar-btn btn-primary btn-sm" data-toggle="modal" data-target="#upgrade">
@@ -214,10 +240,74 @@
             </ul>
           </li>
         </ul>
+        </div>
       </div>
     </nav>
 
-    <div class="container content">
+    <div class="st-app-shell">
+      <aside ng-if="authenticated && config" class="st-sidebar" ng-class="{'is-collapsed': sidebarCollapsed}" aria-label="{{'Workspace Navigation' | translate}}">
+        <div>
+          <div class="st-sidebar-label" translate>Workspace</div>
+          <div class="st-sidebar-group" role="tablist">
+            <button type="button" class="st-nav-item" ng-class="{'is-active': workspaceView === 'overview'}" ng-click="setWorkspaceView('overview')" role="tab" aria-selected="{{workspaceView === 'overview'}}" title="{{'Overview' | translate}}">
+              <span class="st-nav-icon"><span class="fas fa-th-large" aria-hidden="true"></span></span>
+              <span class="st-nav-text" translate>Overview</span>
+            </button>
+            <button type="button" class="st-nav-item" ng-class="{'is-active': workspaceView === 'folders'}" ng-click="setWorkspaceView('folders')" role="tab" aria-selected="{{workspaceView === 'folders'}}" title="{{'Folders' | translate}}">
+              <span class="st-nav-icon"><span class="fas fa-folder" aria-hidden="true"></span></span>
+              <span class="st-nav-text" translate>Folders</span>
+              <span class="st-nav-badge st-tabular" ng-class="{'is-warn': attentionFoldersCount() > 0}">{{folderList().length}}</span>
+            </button>
+            <button type="button" class="st-nav-item" ng-class="{'is-active': workspaceView === 'devices'}" ng-click="setWorkspaceView('devices')" role="tab" aria-selected="{{workspaceView === 'devices'}}" title="{{'Devices' | translate}}">
+              <span class="st-nav-icon"><span class="fas fa-laptop" aria-hidden="true"></span></span>
+              <span class="st-nav-text" translate>Devices</span>
+              <span class="st-nav-badge st-tabular">{{connectedDevicesCount()}}/{{otherDevices().length}}</span>
+            </button>
+            <button type="button" class="st-nav-item" ng-class="{'is-active': workspaceView === 'security'}" ng-click="setWorkspaceView('security')" role="tab" aria-selected="{{workspaceView === 'security'}}" title="{{'Security & Tools' | translate}}">
+              <span class="st-nav-icon"><span class="fas fa-shield-alt" aria-hidden="true"></span></span>
+              <span class="st-nav-text" translate>Security &amp; Tools</span>
+              <span class="st-nav-badge st-tabular is-warn" ng-if="conflictsState.items && conflictsState.items.length > 0">{{conflictsState.items.length}}</span>
+            </button>
+          </div>
+
+          <div class="st-sidebar-divider"></div>
+          <div class="st-sidebar-label" translate>Quick Tools</div>
+          <div class="st-sidebar-group">
+            <button type="button" class="st-nav-item" ng-click="openCommandPalette()" title="{{'Quick Command & Search (Ctrl+K)' | translate}}">
+              <span class="st-nav-icon"><span class="fas fa-search" aria-hidden="true"></span></span>
+              <span class="st-nav-text" translate>Command Search</span>
+              <kbd class="st-nav-badge st-ltr-value">Ctrl+K</kbd>
+            </button>
+            <button type="button" class="st-nav-item" ng-click="openDeviceDiagnostics()" title="{{'Connection Health' | translate}}">
+              <span class="st-nav-icon"><span class="fas fa-stethoscope" aria-hidden="true"></span></span>
+              <span class="st-nav-text" translate>Connection Health</span>
+            </button>
+            <button type="button" class="st-nav-item" ng-click="openAnalyticsModal()" title="{{'Sync Analytics' | translate}}">
+              <span class="st-nav-icon"><span class="fas fa-chart-bar" aria-hidden="true"></span></span>
+              <span class="st-nav-text" translate>Sync Analytics</span>
+            </button>
+            <button type="button" class="st-nav-item" ng-click="openAuditTrail()" title="{{'Security Audit Trail' | translate}}">
+              <span class="st-nav-icon"><span class="fas fa-clipboard-check" aria-hidden="true"></span></span>
+              <span class="st-nav-text" translate>Audit Trail</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="st-sidebar-group">
+          <div class="st-sidebar-divider"></div>
+          <button type="button" class="st-nav-item" ng-click="showSettings()" title="{{'Settings' | translate}}">
+            <span class="st-nav-icon"><span class="fas fa-cog" aria-hidden="true"></span></span>
+            <span class="st-nav-text" translate>Settings</span>
+          </button>
+          <button type="button" class="st-nav-item" ng-click="toggleSidebar()" aria-label="{{'Toggle Sidebar' | translate}}">
+            <span class="st-nav-icon"><span class="fas" ng-class="sidebarCollapsed ? 'fa-angle-double-right' : 'fa-angle-double-left'" aria-hidden="true"></span></span>
+            <span class="st-nav-text" translate>Collapse Sidebar</span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="st-workspace-main">
+        <div class="st-workspace-container content">
       <div aria-live="polite">
       <!-- Panel: Open, no auth -->
 
@@ -467,18 +557,26 @@
         <span><span class="fas fa-eye" aria-hidden="true"></span>&nbsp;<strong translate>Read-Only Viewer Mode</strong> &mdash; <span translate>Configuration changes are blocked. Unlock with Admin PIN to edit settings.</span></span>
         <button type="button" class="btn btn-xs btn-primary" ng-click="lockGUI()" translate>Switch to Admin PIN</button>
       </div>
-      <div ng-if="authenticated && config" class="st-workspace-bar">
-        <div class="btn-group btn-group-xs st-layout-switcher" role="group" aria-label="{{'Dashboard Density' | translate}}">
-          <button type="button" class="btn" ng-class="layoutDensity === 'compact' ? 'btn-primary' : 'btn-default'" ng-click="setLayoutDensity('compact')" translate>Compact</button>
-          <button type="button" class="btn" ng-class="layoutDensity === 'standard' ? 'btn-primary' : 'btn-default'" ng-click="setLayoutDensity('standard')" translate>Standard</button>
-          <button type="button" class="btn" ng-class="layoutDensity === 'operations' ? 'btn-primary' : 'btn-default'" ng-click="setLayoutDensity('operations')" translate>Operations Fleet</button>
+      <!-- Overview Workspace View -->
+      <section ng-if="authenticated && config && workspaceView === 'overview'" aria-label="{{'Overview' | translate}}">
+      <div class="st-view-header">
+        <div class="st-view-title-group">
+          <h2 translate>Overview</h2>
+          <p class="st-view-subtitle" translate>Real-time synchronization telemetry, connected fleet status, and quick actions.</p>
         </div>
-        <button ng-if="layoutDensity === 'operations'" type="button" class="btn btn-xs btn-default" ng-click="refreshFleetSummary()" ng-disabled="fleetSummaryState.loading">
-          <span class="fas fa-sync-alt" ng-class="{'fa-spin': fleetSummaryState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Refresh Fleet</span>
-        </button>
+        <div class="st-view-toolbar">
+          <div class="btn-group btn-group-xs st-layout-switcher" role="group" aria-label="{{'Dashboard Density' | translate}}">
+            <button type="button" class="btn" ng-class="layoutDensity === 'compact' ? 'btn-primary' : 'btn-default'" ng-click="setLayoutDensity('compact')" translate>Compact</button>
+            <button type="button" class="btn" ng-class="layoutDensity === 'standard' ? 'btn-primary' : 'btn-default'" ng-click="setLayoutDensity('standard')" translate>Standard</button>
+            <button type="button" class="btn" ng-class="layoutDensity === 'operations' ? 'btn-primary' : 'btn-default'" ng-click="setLayoutDensity('operations')" translate>Operations Fleet</button>
+          </div>
+          <button ng-if="layoutDensity === 'operations'" type="button" class="btn btn-xs btn-default" ng-click="refreshFleetSummary()" ng-disabled="fleetSummaryState.loading">
+            <span class="fas fa-sync-alt" ng-class="{'fa-spin': fleetSummaryState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Refresh Fleet</span>
+          </button>
+        </div>
       </div>
 
-      <section ng-if="authenticated && config" class="st-telemetry-strip" aria-label="{{'Cluster Summary' | translate}}">
+      <section class="st-telemetry-strip" aria-label="{{'Cluster Summary' | translate}}">
         <div class="st-telemetry-card" ng-class="{'is-warn': attentionFoldersCount() > 0, 'is-active': attentionFoldersCount() === 0 && syncingFoldersCount() > 0, 'is-ok': attentionFoldersCount() === 0 && syncingFoldersCount() === 0}">
           <div class="st-telemetry-label">
             <span class="fas fa-heartbeat" aria-hidden="true"></span>
@@ -593,15 +691,79 @@
         </p>
       </section>
 
-      <!-- First regular row -->
-      <div ng-if="authenticated" class="row">
+      <div class="st-overview-grid">
+        <div class="st-surface-card">
+          <div class="st-surface-card-head">
+            <h3><span class="fas fa-folder-open text-primary" aria-hidden="true"></span>&nbsp;<span translate>Active Folders</span></h3>
+            <button type="button" class="btn btn-xs btn-default" ng-click="setWorkspaceView('folders')">
+              <span translate>View All Folders</span>&nbsp;<span class="badge st-tabular">{{folderList().length}}</span>
+            </button>
+          </div>
+          <div ng-if="folderList().length > 0">
+            <div class="st-overview-mini-row" ng-repeat="f in folderList() | limitTo:5 track by f.id">
+              <div style="min-width: 0; flex: 1;">
+                <strong style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{f.label || f.id}}</strong>
+                <small class="text-muted st-ltr-value" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{f.path}}</small>
+              </div>
+              <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                <span class="label" ng-class="'label-' + folderClass(f)">{{folderStatusText(f)}}</span>
+                <button type="button" class="btn btn-xs btn-default" ng-click="rescanFolder(f.id)" aria-label="{{'Rescan' | translate}}">
+                  <span class="fas fa-sync-alt" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="btn btn-xs btn-default" ng-click="editFolderExisting(f)" aria-label="{{'Edit' | translate}}">
+                  <span class="fas fa-pencil-alt" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <p class="text-muted small" ng-if="folderList().length === 0" translate>
+            No sync folders configured yet. Click Quick Create to add your first folder.
+          </p>
+        </div>
 
-        <!-- Folder list (top left) -->
+        <div class="st-surface-card">
+          <div class="st-surface-card-head">
+            <h3><span class="fas fa-laptop text-info" aria-hidden="true"></span>&nbsp;<span translate>Fleet &amp; Local Node</span></h3>
+            <button type="button" class="btn btn-xs btn-default" ng-click="setWorkspaceView('devices')">
+              <span translate>Manage Devices</span>&nbsp;<span class="badge st-tabular">{{otherDevices().length}}</span>
+            </button>
+          </div>
+          <div ng-if="otherDevices().length > 0">
+            <div class="st-overview-mini-row" ng-repeat="dev in otherDevices() | limitTo:5 track by dev.deviceID">
+              <div class="st-entity-ident" style="min-width: 0; flex: 1;">
+                <identicon class="panel-icon" data-value="dev.deviceID"></identicon>
+                <div style="min-width: 0;">
+                  <strong style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{deviceName(dev)}}</strong>
+                  <small class="text-muted st-ltr-value st-tabular" ng-if="connections[dev.deviceID].connected">
+                    &darr; {{connections[dev.deviceID].inbps | binary}}B/s &middot; &uarr; {{connections[dev.deviceID].outbps | binary}}B/s
+                  </small>
+                  <small class="text-muted" ng-if="!connections[dev.deviceID].connected">{{deviceStatusText(dev)}}</small>
+                </div>
+              </div>
+              <span ng-if="connections[dev.deviceID].connected" class="st-link-badge" ng-class="'is-' + deviceLinkKind(dev)">
+                <span ng-if="deviceLinkKind(dev) === 'lan'" translate>Direct LAN</span>
+                <span ng-if="deviceLinkKind(dev) === 'wan'" translate>Direct WAN</span>
+                <span ng-if="deviceLinkKind(dev) === 'relay'" translate>Relay</span>
+              </span>
+              <span ng-if="!connections[dev.deviceID].connected" class="label label-default">{{deviceStatusText(dev)}}</span>
+            </div>
+          </div>
+          <p class="text-muted small" ng-if="otherDevices().length === 0" translate>
+            No remote devices paired yet. Use Quick Invite or Add Remote Device to grow your fleet.
+          </p>
+        </div>
+      </div>
+      </section>
 
-        <div class="col-md-6" aria-labelledby="folder_list" role="region" >
-          <div class="st-section-header">
-            <h3 id="folder_list"><span translate>Folders</span><span ng-if="folderList().length > 1"> ({{folderList().length}})</span></h3>
-            <div class="st-filter-bar input-group input-group-sm" ng-if="folderList().length > 3">
+      <!-- Folders Workspace View -->
+      <section ng-if="authenticated && config && workspaceView === 'folders'" aria-labelledby="folder_list" role="region">
+        <div class="st-view-header">
+          <div class="st-view-title-group">
+            <h2 id="folder_list"><span translate>Folders</span> <span class="badge st-tabular">{{folderList().length}}</span></h2>
+            <p class="st-view-subtitle" translate>Manage local directories, peer sharing, conflicts, and sync schedules.</p>
+          </div>
+          <div class="st-view-toolbar">
+            <div class="st-filter-bar input-group input-group-sm" ng-if="folderList().length > 0">
               <input type="text" class="form-control" ng-model="$parent.folderSearchQuery" placeholder="{{'Filter folders…' | translate}}" aria-label="{{'Filter folders…' | translate}}" autocomplete="off" spellcheck="false" />
               <span class="input-group-btn" ng-if="folderSearchQuery">
                 <button type="button" class="btn btn-default" ng-click="$parent.folderSearchQuery = ''" aria-label="{{'Clear filter' | translate}}">
@@ -609,45 +771,94 @@
                 </button>
               </span>
             </div>
+            <button type="button" class="btn btn-sm btn-default" ng-click="setAllFoldersPause(true)" ng-if="isAtleastOneFolderPausedStateSetTo(false)">
+              <span class="fas fa-pause" aria-hidden="true"></span>&nbsp;<span translate>Pause All</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-default" ng-click="setAllFoldersPause(false)" ng-if="isAtleastOneFolderPausedStateSetTo(true)">
+              <span class="fas fa-play" aria-hidden="true"></span>&nbsp;<span translate>Resume All</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-default" ng-click="rescanAllFolders()" ng-if="folderList().length > 0" ng-disabled="!isAtleastOneFolderPausedStateSetTo(false)">
+              <span class="fas fa-refresh" aria-hidden="true"></span>&nbsp;<span translate>Rescan All</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" ng-click="addFolder()" ng-disabled="quickLock.role === 'viewer'">
+              <span class="fas fa-plus" aria-hidden="true"></span>&nbsp;<span translate>Add Folder</span>
+            </button>
           </div>
-          <div class="st-filter-chips" ng-if="folderList().length > 0" role="group" aria-label="{{'Filter folders by status' | translate}}">
-            <button type="button" class="btn btn-xs st-chip" ng-class="folderStatusFilter === 'all' ? 'btn-primary' : 'btn-default'" ng-click="setFolderStatusFilter('all')" translate>All</button>
-            <button type="button" class="btn btn-xs st-chip" ng-class="folderStatusFilter === 'syncing' ? 'btn-primary' : 'btn-default'" ng-click="setFolderStatusFilter('syncing')" translate>Syncing</button>
-            <button type="button" class="btn btn-xs st-chip" ng-class="folderStatusFilter === 'paused' ? 'btn-primary' : 'btn-default'" ng-click="setFolderStatusFilter('paused')" translate>Paused</button>
-            <button type="button" class="btn btn-xs st-chip" ng-class="folderStatusFilter === 'attention' ? 'btn-warning' : 'btn-default'" ng-click="setFolderStatusFilter('attention')" translate>Attention</button>
-          </div>
-          <div ng-repeat="(folderGroupName, groupedFolders) in foldersGrouped">
-            <h4 ng-if="folderGroupName !== ''">{{ folderGroupName }}
-              <span ng-if="groupedFolders.length > 1 && folderGroupName.length > 0"> ({{groupedFolders.length}})</span>
-            </h4>
-            <div class="panel-group" id="folders-{{ $index }}">
-              <div class="panel panel-default" ng-repeat="folder in groupedFolders" ng-show="matchesFolderFilter(folder)">
-                <button class="btn panel-heading" data-toggle="collapse" data-parent="#folders-{{$parent.$index}}" data-target="#folder-{{$parent.$index}}-{{$index}}" aria-expanded="false">
-                  <div class="panel-progress" ng-show="folderStatus(folder) == 'syncing'" ng-attr-style="width: {{syncPercentage(folder.id) | percent}}"></div>
-                  <div class="panel-progress" ng-show="folderStatus(folder) == 'scanning' && scanProgress[folder.id] != undefined" ng-attr-style="width: {{scanPercentage(folder.id) | percent}}"></div>
-                  <h4 class="panel-title">
-                    <div class="panel-icon hidden-xs">
-                      <span ng-if="folder.type == 'sendreceive'" class="fas fa-fw fa-folder"></span>
-                      <span ng-if="folder.type == 'sendonly'" class="fas fa-fw fa-upload"></span>
-                      <span ng-if="folder.type == 'receiveonly'" class="fas fa-fw fa-download"></span>
-                      <span ng-if="folder.type == 'receiveencrypted'" class="fas fa-fw fa-lock"></span>
+        </div>
+        <div class="st-filter-chips" ng-if="folderList().length > 0" role="group" aria-label="{{'Filter folders by status' | translate}}">
+          <button type="button" class="btn btn-xs st-chip" ng-class="folderStatusFilter === 'all' ? 'btn-primary' : 'btn-default'" ng-click="setFolderStatusFilter('all')" translate>All</button>
+          <button type="button" class="btn btn-xs st-chip" ng-class="folderStatusFilter === 'syncing' ? 'btn-primary' : 'btn-default'" ng-click="setFolderStatusFilter('syncing')" translate>Syncing</button>
+          <button type="button" class="btn btn-xs st-chip" ng-class="folderStatusFilter === 'paused' ? 'btn-primary' : 'btn-default'" ng-click="setFolderStatusFilter('paused')" translate>Paused</button>
+          <button type="button" class="btn btn-xs st-chip" ng-class="folderStatusFilter === 'attention' ? 'btn-warning' : 'btn-default'" ng-click="setFolderStatusFilter('attention')" translate>Attention</button>
+        </div>
+
+        <div ng-repeat="(folderGroupName, groupedFolders) in foldersGrouped">
+          <h4 ng-if="folderGroupName !== ''">{{ folderGroupName }}
+            <span ng-if="groupedFolders.length > 1 && folderGroupName.length > 0"> ({{groupedFolders.length}})</span>
+          </h4>
+          <div class="st-entity-grid" id="folders-{{ $index }}">
+            <div class="st-entity-card st-folder-card" ng-repeat="folder in groupedFolders" ng-show="matchesFolderFilter(folder)">
+              <div class="st-entity-progress-line" ng-show="folderStatus(folder) == 'syncing' || (folderStatus(folder) == 'scanning' && scanProgress[folder.id] != undefined)">
+                <div class="st-entity-progress-fill" ng-attr-style="width: {{folderStatus(folder) == 'syncing' ? (syncPercentage(folder.id) | percent) : (scanPercentage(folder.id) | percent)}}"></div>
+              </div>
+              <div class="st-entity-card-body">
+                <div class="st-entity-card-head">
+                  <div class="st-entity-ident">
+                    <div class="st-entity-type-icon" aria-hidden="true">
+                      <span ng-if="folder.type == 'sendreceive'" class="fas fa-folder"></span>
+                      <span ng-if="folder.type == 'sendonly'" class="fas fa-upload"></span>
+                      <span ng-if="folder.type == 'receiveonly'" class="fas fa-download"></span>
+                      <span ng-if="folder.type == 'receiveencrypted'" class="fas fa-lock"></span>
                     </div>
-                    <div class="panel-status pull-right text-{{folderClass(folder)}}" ng-switch="folderStatus(folder)">
-                      <span class="hidden-xs">{{folderStatusText(folder)}}</span>
-                      <span ng-switch-when="scanning" ng-if="scanPercentage(folder.id) != undefined">({{scanPercentage(folder.id) | percent}})</span>
-                      <span ng-switch-when="syncing">({{syncPercentage(folder.id) | percent}}, {{model[folder.id].needBytes | binary}}B<span ng-if="folderETA(folder)"> &middot; <span translate>ETA</span>: {{folderETA(folder)}}</span>)</span>
-                      <span class="inline-icon">
-                        <span class="visible-xs fa fa-fw {{folderStatusIcon(folder)}}" aria-label="{{folderStatusText(folder)}}"></span>
-                      </span>
+                    <div class="st-entity-titles">
+                      <h4 class="st-entity-title" tooltip data-original-title="{{folder.label.length != 0 ? folder.id : ''}}">{{folder.label.length != 0 ? folder.label : folder.id}}</h4>
+                      <div class="st-entity-sub st-ltr-value" tooltip data-original-title="{{folder.path}}">{{folder.path}}</div>
                     </div>
-                    <div class="panel-title-text">
-                      <span tooltip data-original-title="{{folder.label.length != 0 ? folder.id : ''}}">{{folder.label.length != 0 ? folder.label : folder.id}}</span>
-                    </div>
-                  </h4>
-                </button>
-                <div id="folder-{{$parent.$index}}-{{$index}}" class="panel-collapse collapse" lazy-collapse>
-                  <div class="panel-body less-padding" ng-if="lazyReady">
-                    <table class="table table-condensed table-striped table-auto">
+                  </div>
+                  <div class="text-{{folderClass(folder)}}" style="flex-shrink: 0; text-align: end;" ng-switch="folderStatus(folder)">
+                    <span class="label" ng-class="'label-' + folderClass(folder)">{{folderStatusText(folder)}}</span>
+                    <div class="small st-ltr-value st-tabular" ng-switch-when="scanning" ng-if="scanPercentage(folder.id) != undefined">{{scanPercentage(folder.id) | percent}}</div>
+                    <div class="small st-ltr-value st-tabular" ng-switch-when="syncing">{{syncPercentage(folder.id) | percent}} &middot; {{model[folder.id].needBytes | binary}}B<span ng-if="folderETA(folder)"> &middot; {{folderETA(folder)}}</span></div>
+                  </div>
+                </div>
+
+                <div class="st-entity-metrics st-tabular" ng-if="!folder.paused">
+                  <span><span class="far fa-copy" aria-hidden="true"></span>&nbsp;{{model[folder.id].localFiles | alwaysNumber | localeNumber}} <span translate>files</span></span>
+                  <span class="st-ltr-value"><span class="far fa-hdd" aria-hidden="true"></span>&nbsp;~{{model[folder.id].localBytes | binary}}B</span>
+                  <span><span class="fas fa-share-alt" aria-hidden="true"></span>&nbsp;{{otherDevices(folder.devices).length}} <span translate>Devices</span></span>
+                  <span class="label label-success" ng-if="folderActionToast[folder.id]">{{folderActionToast[folder.id]}}</span>
+                </div>
+
+                <div class="st-entity-actions">
+                  <div class="st-entity-actions-group">
+                    <button type="button" class="btn btn-xs btn-default" ng-click="rescanFolder(folder.id)" ng-disabled="['idle', 'stopped', 'unshared', 'outofsync', 'faileditems', 'localadditions'].indexOf(folderStatus(folder)) < 0">
+                      <span class="fas fa-refresh" aria-hidden="true"></span>&nbsp;<span translate>Rescan</span>
+                    </button>
+                    <button type="button" class="btn btn-xs btn-default" ng-click="openOrCopyFolderPath(folder, $event)" tooltip data-original-title="{{'Open local folder (or copy path when remote)' | translate}}">
+                      <span class="fas fa-folder-open" aria-hidden="true"></span>&nbsp;<span translate>Open Folder</span>
+                    </button>
+                    <button type="button" class="btn btn-xs btn-default" ng-click="openConflictManager(folder.id)">
+                      <span class="fas fa-clone" aria-hidden="true"></span>&nbsp;<span translate>Conflicts</span>
+                    </button>
+                    <button ng-if="!folder.paused" type="button" class="btn btn-xs btn-default" ng-click="setFolderPause(folder.id, true)">
+                      <span class="fas fa-pause" aria-hidden="true"></span>&nbsp;<span translate>Pause</span>
+                    </button>
+                    <button ng-if="folder.paused" type="button" class="btn btn-xs btn-default" ng-click="setFolderPause(folder.id, false)">
+                      <span class="fas fa-play" aria-hidden="true"></span>&nbsp;<span translate>Resume</span>
+                    </button>
+                    <button type="button" class="btn btn-xs btn-default" ng-click="editFolderExisting(folder)">
+                      <span class="fas fa-pencil-alt" aria-hidden="true"></span>&nbsp;<span translate>Edit</span>
+                    </button>
+                  </div>
+                  <button type="button" class="btn btn-xs btn-link" data-toggle="collapse" data-target="#folder-{{$parent.$index}}-{{$index}}" aria-expanded="false">
+                    <span translate>Details</span>&nbsp;<span class="fas fa-chevron-down" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="folder-{{$parent.$index}}-{{$index}}" class="panel-collapse collapse st-entity-details" lazy-collapse>
+                <div class="less-padding" ng-if="lazyReady">
+                  <table class="table table-condensed table-striped table-auto">
                       <tbody>
                         <tr class="visible-xs">
                           <th><span class="fa fa-fw {{folderStatusIcon(folder)}}"></span>&nbsp;<span translate>Folder Status</span></th>
@@ -857,34 +1068,19 @@
                       </tbody>
                     </table>
                   </div>
-                  <div class="panel-footer">
+                  <div class="panel-footer" style="margin-top: 8px; padding: 8px 0 0; background: transparent; border-top: 1px solid var(--st-border-subtle);">
                     <button type="button" class="btn btn-sm btn-danger pull-left" ng-click="revertOverrideConfirmationModal('override', folder.id)" ng-if="folderStatus(folder) == 'outofsync' && folder.type == 'sendonly'">
-                      <span class="fas fa-arrow-circle-up"></span>&nbsp;<span translate>Override Changes</span>
+                      <span class="fas fa-arrow-circle-up" aria-hidden="true"></span>&nbsp;<span translate>Override Changes</span>
                     </button>
                     <button type="button" class="btn btn-sm btn-danger pull-left" ng-click="revertOverrideConfirmationModal('revert', folder.id)" ng-if="hasReceiveOnlyChanged(folder) && ['outofsync', 'faileditems', 'localadditions'].indexOf(folderStatus(folder)) >= 0">
-                      <span class="fa fa-arrow-circle-down"></span>&nbsp;<span translate>Revert Local Changes</span>
+                      <span class="fa fa-arrow-circle-down" aria-hidden="true"></span>&nbsp;<span translate>Revert Local Changes</span>
                     </button>
                     <button type="button" class="btn btn-sm btn-danger pull-left" ng-click="revertOverrideConfirmationModal('deleteEnc', folder.id)" ng-if="hasReceiveEncryptedItems(folder) && ['outofsync', 'faileditems', 'localunencrypted'].indexOf(folderStatus(folder)) >= 0">
-                      <span class="fa fa-minus-circle"></span>&nbsp;<span translate>Delete Unexpected Items</span>
+                      <span class="fa fa-minus-circle" aria-hidden="true"></span>&nbsp;<span translate>Delete Unexpected Items</span>
                     </button>
                     <span class="pull-right">
-                      <button ng-if="!folder.paused" type="button" class="btn btn-sm btn-default" ng-click="setFolderPause(folder.id, true)">
-                        <span class="fas fa-pause"></span>&nbsp;<span translate>Pause</span>
-                      </button>
-                      <button ng-if="folder.paused" type="button" class="btn btn-sm btn-default" ng-click="setFolderPause(folder.id, false)">
-                        <span class="fas fa-play"></span>&nbsp;<span translate>Resume</span>
-                      </button>
-                      <button type="button" class="btn btn-default btn-sm" ng-click="restoreVersions.show(folder.id)" ng-if="folder.versioning.type && folder.versioning.type != 'external'" ng-disabled="folder.paused">
-                        <span class="fas fa-undo"></span>&nbsp;<span translate>Versions</span>
-                      </button>
-                      <button type="button" class="btn btn-default btn-sm" ng-click="openConflictManager(folder.id)" tooltip data-original-title="{{'Conflict Manager' | translate}}">
-                        <span class="fas fa-clone"></span>&nbsp;<span class="hidden-xs" translate>Conflicts</span>
-                      </button>
-                      <button type="button" class="btn btn-sm btn-default" ng-click="rescanFolder(folder.id)" ng-disabled="['idle', 'stopped', 'unshared', 'outofsync', 'faileditems', 'localadditions'].indexOf(folderStatus(folder)) < 0">
-                        <span class="fas fa-refresh"></span>&nbsp;<span translate>Rescan</span>
-                      </button>
-                      <button type="button" class="btn btn-sm btn-default" ng-click="editFolderExisting(folder)">
-                        <span class="fas fa-pencil-alt"></span>&nbsp;<span translate>Edit</span>
+                      <button type="button" class="btn btn-default btn-xs" ng-click="restoreVersions.show(folder.id)" ng-if="folder.versioning.type && folder.versioning.type != 'external'" ng-disabled="folder.paused">
+                        <span class="fas fa-undo" aria-hidden="true"></span>&nbsp;<span translate>Versions</span>
                       </button>
                     </span>
                     <div class="clearfix"></div>
@@ -893,38 +1089,61 @@
               </div>
             </div>
           </div>
-          <span class="pull-right">
-            <button type="button" class="btn btn-sm btn-default" ng-click="setAllFoldersPause(true)" ng-if="isAtleastOneFolderPausedStateSetTo(false)">
-              <span class="fas fa-pause"></span>&nbsp;<span translate>Pause All</span>
+        </div>
+        <p class="text-muted" ng-if="folderList().length === 0" translate>
+          No sync folders configured yet. Click Quick Create to add your first folder.
+        </p>
+      </section>
+
+      <!-- Devices Workspace View -->
+      <section ng-if="authenticated && config && workspaceView === 'devices'" aria-label="{{'Devices' | translate}}" role="region">
+        <div class="st-view-header">
+          <div class="st-view-title-group">
+            <h2 id="st-section-devices"><span translate>Devices</span> <span class="badge st-tabular">{{connectedDevicesCount()}}/{{otherDevices().length}}</span></h2>
+            <p class="st-view-subtitle" translate>Inspect peer link topology (LAN / WAN / Relay), transfer speed, and sync completion.</p>
+          </div>
+          <div class="st-view-toolbar">
+            <div class="st-filter-bar input-group input-group-sm" ng-if="otherDevices().length > 0">
+              <input type="text" class="form-control" ng-model="$parent.deviceSearchQuery" placeholder="{{'Filter devices…' | translate}}" aria-label="{{'Filter devices…' | translate}}" autocomplete="off" spellcheck="false" />
+              <span class="input-group-btn" ng-if="deviceSearchQuery">
+                <button type="button" class="btn btn-default" ng-click="$parent.deviceSearchQuery = ''" aria-label="{{'Clear filter' | translate}}">
+                  <span class="fas fa-times" aria-hidden="true"></span>
+                </button>
+              </span>
+            </div>
+            <button type="button" class="btn btn-sm btn-default" ng-click="setAllDevicesPause(true)" ng-if="isAtleastOneDevicePausedStateSetTo(false)">
+              <span class="fas fa-pause" aria-hidden="true"></span>&nbsp;<span translate>Pause All</span>
             </button>
-            <button type="button" class="btn btn-sm btn-default" ng-click="setAllFoldersPause(false)" ng-if="isAtleastOneFolderPausedStateSetTo(true)">
-              <span class="fas fa-play"></span>&nbsp;<span translate>Resume All</span>
+            <button type="button" class="btn btn-sm btn-default" ng-click="setAllDevicesPause(false)" ng-if="isAtleastOneDevicePausedStateSetTo(true)">
+              <span class="fas fa-play" aria-hidden="true"></span>&nbsp;<span translate>Resume All</span>
             </button>
-            <button type="button" class="btn btn-sm btn-default" ng-click="rescanAllFolders()" ng-if="folderList().length > 0" ng-disabled="!isAtleastOneFolderPausedStateSetTo(false)">
-              <span class="fas fa-refresh"></span>&nbsp;<span translate>Rescan All</span>
+            <button type="button" class="btn btn-sm btn-default" ng-click="globalChanges()">
+              <span class="fas fa-info-circle" aria-hidden="true"></span>&nbsp;<span translate>Recent Changes</span>
             </button>
-            <button type="button" class="btn btn-sm btn-default" ng-click="addFolder()">
-              <span class="fas fa-plus"></span>&nbsp;<span translate>Add Folder</span>
+            <button type="button" class="btn btn-sm btn-primary" ng-click="addDevice()" ng-disabled="quickLock.role === 'viewer'">
+              <span class="fas fa-plus" aria-hidden="true"></span>&nbsp;<span translate>Add Remote Device</span>
             </button>
-          </span>
-          <div class="clearfix"></div>
-          <hr class="visible-sm"/>
+          </div>
         </div>
 
-        <!-- Device list (top right) -->
+        <div class="st-filter-chips" ng-if="otherDevices().length > 0" role="group" aria-label="{{'Filter devices by status' | translate}}">
+          <button type="button" class="btn btn-xs st-chip" ng-class="deviceStatusFilter === 'all' ? 'btn-primary' : 'btn-default'" ng-click="setDeviceStatusFilter('all')" translate>All</button>
+          <button type="button" class="btn btn-xs st-chip" ng-class="deviceStatusFilter === 'connected' ? 'btn-primary' : 'btn-default'" ng-click="setDeviceStatusFilter('connected')" translate>Connected</button>
+          <button type="button" class="btn btn-xs st-chip" ng-class="deviceStatusFilter === 'disconnected' ? 'btn-primary' : 'btn-default'" ng-click="setDeviceStatusFilter('disconnected')" translate>Disconnected</button>
+          <button type="button" class="btn btn-xs st-chip" ng-class="deviceStatusFilter === 'paused' ? 'btn-primary' : 'btn-default'" ng-click="setDeviceStatusFilter('paused')" translate>Paused</button>
+        </div>
 
-        <!-- This device -->
-
-        <div class="col-md-6" aria-label="{{'Devices' | translate}}" role="region">
-          <h3 translate>This Device</h3>
-          <div class="panel panel-default" ng-repeat="deviceCfg in [thisDevice()]">
-            <button class="btn panel-heading" data-toggle="collapse" data-target="#device-this" aria-expanded="true">
-              <h4 class="panel-title">
-                <identicon class="panel-icon" data-value="deviceCfg.deviceID"></identicon>
-                <div class="panel-title-text">{{deviceName(deviceCfg)}}</div>
-              </h4>
-            </button>
-            <div id="device-this" class="panel-collapse collapse in" lazy-collapse>
+        <div class="panel panel-default" style="margin-bottom: 14px;" ng-repeat="deviceCfg in [thisDevice()]">
+          <button class="btn panel-heading" data-toggle="collapse" data-target="#device-this" aria-expanded="false">
+            <h4 class="panel-title">
+              <identicon class="panel-icon" data-value="deviceCfg.deviceID"></identicon>
+              <div class="panel-status pull-right st-ltr-value st-tabular">
+                <span translate>This Device</span> &middot; {{deviceShortID(deviceCfg.deviceID)}}
+              </div>
+              <div class="panel-title-text">{{deviceName(deviceCfg)}}</div>
+            </h4>
+          </button>
+          <div id="device-this" class="panel-collapse collapse" lazy-collapse>
               <div class="panel-body less-padding" ng-if="lazyReady">
                 <table class="table table-condensed table-striped table-auto">
                   <tbody>
@@ -1028,55 +1247,71 @@
             </div>
           </div>
 
-          <!-- Remote devices -->
-          <div id="st-section-devices" class="st-section-header">
-            <h3><span translate>Remote Devices</span> <span ng-if="otherDevices().length > 1"> ({{otherDevices().length}})</span></h3>
-            <div class="st-filter-bar input-group input-group-sm" ng-if="otherDevices().length > 3">
-              <input type="text" class="form-control" ng-model="$parent.deviceSearchQuery" placeholder="{{'Filter devices…' | translate}}" aria-label="{{'Filter devices…' | translate}}" autocomplete="off" spellcheck="false" />
-              <span class="input-group-btn" ng-if="deviceSearchQuery">
-                <button type="button" class="btn btn-default" ng-click="$parent.deviceSearchQuery = ''" aria-label="{{'Clear filter' | translate}}">
-                  <span class="fas fa-times" aria-hidden="true"></span>
-                </button>
-              </span>
-            </div>
-          </div>
-          <div class="st-filter-chips" ng-if="otherDevices().length > 0" role="group" aria-label="{{'Filter devices by status' | translate}}">
-            <button type="button" class="btn btn-xs st-chip" ng-class="deviceStatusFilter === 'all' ? 'btn-primary' : 'btn-default'" ng-click="setDeviceStatusFilter('all')" translate>All</button>
-            <button type="button" class="btn btn-xs st-chip" ng-class="deviceStatusFilter === 'connected' ? 'btn-primary' : 'btn-default'" ng-click="setDeviceStatusFilter('connected')" translate>Connected</button>
-            <button type="button" class="btn btn-xs st-chip" ng-class="deviceStatusFilter === 'disconnected' ? 'btn-primary' : 'btn-default'" ng-click="setDeviceStatusFilter('disconnected')" translate>Disconnected</button>
-            <button type="button" class="btn btn-xs st-chip" ng-class="deviceStatusFilter === 'paused' ? 'btn-primary' : 'btn-default'" ng-click="setDeviceStatusFilter('paused')" translate>Paused</button>
-          </div>
           <div ng-repeat="(deviceGroupName, groupedDevices) in devicesGrouped">
-            <h4>{{ deviceGroupName }}
+            <h4 ng-if="deviceGroupName !== ''">{{ deviceGroupName }}
               <span ng-if="groupedDevices.length > 1 && deviceGroupName.length > 0"> ({{groupedDevices.length}})</span>
             </h4>
-            <div class="panel-group" id="devices-{{ $index }}">
-                <div class="panel panel-default" ng-repeat="deviceCfg in groupedDevices" ng-show="matchesDeviceFilter(deviceCfg)">
-                  <button class="btn panel-heading" data-toggle="collapse" data-parent="#devices-{{ $parent.$index }}" data-target="#device-{{$parent.$index}}-{{$index}}" aria-expanded="false">
-                    <div class="panel-progress" ng-show="deviceStatus(deviceCfg) == 'syncing'" ng-attr-style="width: {{completion[deviceCfg.deviceID]._total | percent}}"></div>
-                    <h4 class="panel-title">
+            <div class="st-entity-grid" id="devices-{{ $index }}">
+              <div class="st-entity-card st-device-card" ng-repeat="deviceCfg in groupedDevices" ng-show="matchesDeviceFilter(deviceCfg)">
+                <div class="st-entity-progress-line" ng-show="deviceStatus(deviceCfg) == 'syncing'">
+                  <div class="st-entity-progress-fill" ng-attr-style="width: {{completion[deviceCfg.deviceID]._total | percent}}"></div>
+                </div>
+                <div class="st-entity-card-body">
+                  <div class="st-entity-card-head">
+                    <div class="st-entity-ident">
                       <identicon class="panel-icon" data-value="deviceCfg.deviceID"></identicon>
-                      <div class="panel-status pull-right text-{{deviceClass(deviceCfg)}}" ng-switch="deviceStatus(deviceCfg)">
-                        <span ng-if="connections[deviceCfg.deviceID].connected" class="st-link-badge" ng-class="'is-' + deviceLinkKind(deviceCfg)">
-                          <span ng-if="deviceLinkKind(deviceCfg) === 'lan'" translate>Direct LAN</span>
-                          <span ng-if="deviceLinkKind(deviceCfg) === 'wan'" translate>Direct WAN</span>
-                          <span ng-if="deviceLinkKind(deviceCfg) === 'relay'" translate>Relay</span>
-                        </span>
-                        <span class="hidden-xs">{{deviceStatusText(deviceCfg)}}</span>
-                        <span ng-switch-when="syncing">({{completion[deviceCfg.deviceID]._total | percent}}, {{completion[deviceCfg.deviceID]._needBytes | binary}}B<span ng-if="deviceETA(deviceCfg)"> &middot; <span translate>ETA</span>: {{deviceETA(deviceCfg)}}</span>)</span>
-                        <span class="inline-icon">
-                          <span class="visible-xs fa fa-fw {{deviceStatusIcon(deviceCfg)}}" aria-label="{{deviceStatusText(deviceCfg)}}"></span>
-                        </span>
-                        <span class="inline-icon">
-                          <span ng-class="rdConnTypeIcon(rdConnType(deviceCfg.deviceID))" class="reception reception-theme"></span>
-                        </span>
+                      <div class="st-entity-titles">
+                        <h4 class="st-entity-title">{{deviceName(deviceCfg)}}</h4>
+                        <div class="st-entity-sub st-ltr-value">{{deviceShortID(deviceCfg.deviceID)}}</div>
                       </div>
-                      <div class="panel-title-text">{{deviceName(deviceCfg)}}</div>
-                    </h4>
-                  </button>
-                  <div id="device-{{$parent.$index}}-{{$index}}" class="panel-collapse collapse" lazy-collapse>
-                    <div class="panel-body less-padding" ng-if="lazyReady">
-                      <table class="table table-condensed table-striped table-auto">
+                    </div>
+                    <div class="text-{{deviceClass(deviceCfg)}}" style="flex-shrink: 0; text-align: end;" ng-switch="deviceStatus(deviceCfg)">
+                      <span ng-if="connections[deviceCfg.deviceID].connected" class="st-link-badge" ng-class="'is-' + deviceLinkKind(deviceCfg)">
+                        <span ng-if="deviceLinkKind(deviceCfg) === 'lan'" translate>Direct LAN</span>
+                        <span ng-if="deviceLinkKind(deviceCfg) === 'wan'" translate>Direct WAN</span>
+                        <span ng-if="deviceLinkKind(deviceCfg) === 'relay'" translate>Relay</span>
+                      </span>
+                      <span ng-if="!connections[deviceCfg.deviceID].connected" class="label" ng-class="'label-' + deviceClass(deviceCfg)">{{deviceStatusText(deviceCfg)}}</span>
+                      <div class="small st-ltr-value st-tabular" ng-switch-when="syncing">
+                        {{completion[deviceCfg.deviceID]._total | percent}} &middot; {{completion[deviceCfg.deviceID]._needBytes | binary}}B<span ng-if="deviceETA(deviceCfg)"> &middot; {{deviceETA(deviceCfg)}}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="st-entity-metrics st-tabular">
+                    <span ng-if="connections[deviceCfg.deviceID].connected" class="st-ltr-value">
+                      &darr; {{connections[deviceCfg.deviceID].inbps | binary}}B/s &middot; &uarr; {{connections[deviceCfg.deviceID].outbps | binary}}B/s
+                    </span>
+                    <span ng-if="!connections[deviceCfg.deviceID].connected">
+                      <span translate>Sync Status</span>: {{completion[deviceCfg.deviceID]._total | percent}}
+                    </span>
+                    <span><span class="far fa-folder" aria-hidden="true"></span>&nbsp;{{deviceFolders(deviceCfg).length}} <span translate>Folders</span></span>
+                  </div>
+
+                  <div class="st-entity-actions">
+                    <div class="st-entity-actions-group">
+                      <button type="button" class="btn btn-xs btn-default" ng-click="openDeviceDiagnostics(deviceCfg.deviceID)">
+                        <span class="fas fa-stethoscope" aria-hidden="true"></span>&nbsp;<span translate>Diagnose</span>
+                      </button>
+                      <button ng-if="!deviceCfg.paused" type="button" class="btn btn-xs btn-default" ng-click="setDevicePause(deviceCfg.deviceID, true)">
+                        <span class="fas fa-pause" aria-hidden="true"></span>&nbsp;<span translate>Pause</span>
+                      </button>
+                      <button ng-if="deviceCfg.paused" type="button" class="btn btn-xs btn-default" ng-click="setDevicePause(deviceCfg.deviceID, false)">
+                        <span class="fas fa-play" aria-hidden="true"></span>&nbsp;<span translate>Resume</span>
+                      </button>
+                      <button type="button" class="btn btn-xs btn-default" ng-click="editDeviceExisting(deviceCfg)">
+                        <span class="fas fa-pencil-alt" aria-hidden="true"></span>&nbsp;<span translate>Edit</span>
+                      </button>
+                    </div>
+                    <button type="button" class="btn btn-xs btn-link" data-toggle="collapse" data-target="#device-{{$parent.$index}}-{{$index}}" aria-expanded="false">
+                      <span translate>Details</span>&nbsp;<span class="fas fa-chevron-down" aria-hidden="true"></span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="device-{{$parent.$index}}-{{$index}}" class="panel-collapse collapse st-entity-details" lazy-collapse>
+                  <div class="less-padding" ng-if="lazyReady">
+                    <table class="table table-condensed table-striped table-auto">
                         <tbody>
                           <tr class="visible-xs">
                             <th><span class="fa fa-fw {{deviceStatusIcon(deviceCfg)}}"></span>&nbsp;<span translate>Device Status</span></th>
@@ -1247,68 +1482,124 @@
                         </tbody>
                       </table>
                     </div>
-                    <div class="panel-footer">
-                      <span class="pull-right">
-                        <button type="button" class="btn btn-sm btn-default" ng-click="openDeviceDiagnostics(deviceCfg.deviceID)">
-                          <span class="fas fa-stethoscope" aria-hidden="true"></span>&nbsp;<span translate>Diagnose</span>
-                        </button>
-                        <button ng-if="!deviceCfg.paused" type="button" class="btn btn-sm btn-default" ng-click="setDevicePause(deviceCfg.deviceID, true)">
-                          <span class="fas fa-pause"></span>&nbsp;<span translate>Pause</span>
-                        </button>
-                        <button ng-if="deviceCfg.paused" type="button" class="btn btn-sm btn-default" ng-click="setDevicePause(deviceCfg.deviceID, false)">
-                          <span class="fas fa-play"></span>&nbsp;<span translate>Resume</span>
-                        </button>
-                        <button type="button" class="btn btn-sm btn-default" ng-click="editDeviceExisting(deviceCfg)">
-                          <span class="fas fa-pencil-alt"></span>&nbsp;<span translate>Edit</span>
-                        </button>
-                      </span>
-                      <div class="clearfix"></div>
-                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          <div class="form-group">
-            <span class="pull-right">
-              <button type="button" class="btn btn-sm btn-default" ng-click="setAllDevicesPause(true)" ng-if="isAtleastOneDevicePausedStateSetTo(false)">
-                <span class="fas fa-pause"></span>&nbsp;<span translate>Pause All</span>
-              </button>
-              <button type="button" class="btn btn-sm btn-default" ng-click="setAllDevicesPause(false)" ng-if="isAtleastOneDevicePausedStateSetTo(true)">
-                <span class="fas fa-play"></span>&nbsp;<span translate>Resume All</span>
-              </button>
-              <button type="button" class="btn btn-sm btn-default" ng-click="globalChanges()">
-                <span class="fas fa-fw fa-info-circle"></span>&nbsp;<span translate>Recent Changes</span>
-              </button>
-              <button type="button" class="btn btn-sm btn-default" ng-click="addDevice()">
-                <span class="fas fa-plus"></span>&nbsp;<span translate>Add Remote Device</span>
-              </button>
-            </span>
-            <div class="clearfix"></div>
+          </div>
+        <p class="text-muted" ng-if="otherDevices().length === 0" translate>
+          No remote devices paired yet. Use Quick Invite or Add Remote Device to grow your fleet.
+        </p>
+      </section>
+
+      <!-- Security & Tools Hub View -->
+      <section ng-if="authenticated && config && workspaceView === 'security'" aria-label="{{'Security & Tools' | translate}}">
+        <div class="st-view-header">
+          <div class="st-view-title-group">
+            <h2 translate>Security &amp; Tools</h2>
+            <p class="st-view-subtitle" translate>Central command hub for tamper-evident audit logs, conflicts, backups, alerts, and service management.</p>
           </div>
         </div>
-      </div> <!-- /row -->
+        <div class="st-tools-hub-grid">
+          <button type="button" class="st-tool-card" ng-click="openAuditTrail()">
+            <div class="st-tool-card-head">
+              <span class="st-tool-card-icon"><span class="fas fa-shield-alt" aria-hidden="true"></span></span>
+              <span class="label" ng-class="auditState.chainValid ? 'label-success' : 'label-danger'">
+                <span ng-if="auditState.chainValid" translate>SHA-256 Chain Verified</span>
+                <span ng-if="!auditState.chainValid" translate>Chain Tamper Detected</span>
+              </span>
+            </div>
+            <div>
+              <strong translate>Security Audit Trail</strong>
+              <p class="text-muted small" style="margin: 4px 0 0;" translate>Verify SHA-256 tamper-evident audit log</p>
+            </div>
+          </button>
 
-    </div> <!-- /container -->
+          <button type="button" class="st-tool-card" ng-click="openConflictManager()">
+            <div class="st-tool-card-head">
+              <span class="st-tool-card-icon"><span class="fas fa-clone" aria-hidden="true"></span></span>
+              <span class="label st-tabular" ng-class="(conflictsState.items && conflictsState.items.length > 0) ? 'label-warning' : 'label-default'">
+                {{(conflictsState.items && conflictsState.items.length) || 0}}
+              </span>
+            </div>
+            <div>
+              <strong translate>Conflict Manager</strong>
+              <p class="text-muted small" style="margin: 4px 0 0;" translate>Review and resolve .sync-conflict files</p>
+            </div>
+          </button>
 
-    <!-- Responsive Mobile Bottom Dock -->
+          <button type="button" class="st-tool-card" ng-click="openAnalyticsModal()">
+            <div class="st-tool-card-head">
+              <span class="st-tool-card-icon"><span class="fas fa-chart-bar" aria-hidden="true"></span></span>
+              <span class="label label-info" translate>30d</span>
+            </div>
+            <div>
+              <strong translate>Sync Analytics</strong>
+              <p class="text-muted small" style="margin: 4px 0 0;" translate>View transfer charts and disk guard pruner</p>
+            </div>
+          </button>
+
+          <button type="button" class="st-tool-card" ng-click="showSettings('#settings-backup')">
+            <div class="st-tool-card-head">
+              <span class="st-tool-card-icon"><span class="fas fa-archive" aria-hidden="true"></span></span>
+              <span class="label label-default">.stbackup</span>
+            </div>
+            <div>
+              <strong translate>Backup &amp; Recovery</strong>
+              <p class="text-muted small" style="margin: 4px 0 0;" translate>Export encrypted config or restore snapshots</p>
+            </div>
+          </button>
+
+          <button type="button" class="st-tool-card" ng-click="showSettings('#settings-gui')">
+            <div class="st-tool-card-head">
+              <span class="st-tool-card-icon"><span class="fas fa-bell" aria-hidden="true"></span></span>
+              <span class="label" ng-class="quickLock.pinConfigured ? 'label-success' : 'label-default'">
+                <span ng-if="quickLock.pinConfigured" translate>PIN Enabled</span>
+                <span ng-if="!quickLock.pinConfigured" translate>Not Configured</span>
+              </span>
+            </div>
+            <div>
+              <strong translate>Quick Lock &amp; Remote Alerts</strong>
+              <p class="text-muted small" style="margin: 4px 0 0;" translate>Configure Admin/Viewer PIN RBAC, Telegram, Webhook, and SMTP alerts.</p>
+            </div>
+          </button>
+
+          <button type="button" class="st-tool-card" ng-click="showSettings('#settings-background')">
+            <div class="st-tool-card-head">
+              <span class="st-tool-card-icon"><span class="fas fa-server" aria-hidden="true"></span></span>
+              <span class="label label-primary st-ltr-value">{{daemonStatus.mode || 'standard'}}</span>
+            </div>
+            <div>
+              <strong translate>Background &amp; Startup</strong>
+              <p class="text-muted small" style="margin: 4px 0 0;" translate>Manage Windows background service, System Tray, and Firewall health.</p>
+            </div>
+          </button>
+        </div>
+      </section>
+
+        </div>
+      </main>
+    </div> <!-- /st-app-shell -->
+
+    <!-- Responsive Mobile Bottom Dock (5 tabs) -->
     <nav class="st-mobile-dock visible-xs" ng-if="authenticated && !quickLock.locked" aria-label="{{'Mobile Quick Navigation' | translate}}">
-      <button type="button" class="st-mobile-dock-btn" ng-click="scrollToSection('folder_list')">
+      <button type="button" class="st-mobile-dock-btn" ng-class="{'text-primary': workspaceView === 'overview'}" ng-click="setWorkspaceView('overview')">
+        <span class="fas fa-th-large" aria-hidden="true"></span>
+        <span translate>Overview</span>
+      </button>
+      <button type="button" class="st-mobile-dock-btn" ng-class="{'text-primary': workspaceView === 'folders'}" ng-click="setWorkspaceView('folders')">
         <span class="far fa-folder" aria-hidden="true"></span>
         <span translate>Folders</span>
       </button>
-      <button type="button" class="st-mobile-dock-btn" ng-click="scrollToSection('st-section-devices')">
+      <button type="button" class="st-mobile-dock-btn" ng-class="{'text-primary': workspaceView === 'devices'}" ng-click="setWorkspaceView('devices')">
         <span class="fas fa-laptop" aria-hidden="true"></span>
         <span translate>Devices</span>
       </button>
-      <button type="button" class="st-mobile-dock-btn" ng-click="openAnalyticsModal()">
-        <span class="fas fa-chart-bar" aria-hidden="true"></span>
-        <span translate>Analytics</span>
+      <button type="button" class="st-mobile-dock-btn" ng-click="openCommandPalette()" aria-label="{{'Quick Command & Search (Ctrl+K)' | translate}}">
+        <span class="fas fa-search" aria-hidden="true"></span>
+        <span translate>Search</span>
       </button>
-      <button type="button" class="st-mobile-dock-btn" ng-click="openConflictManager()">
-        <span class="fas fa-clone" aria-hidden="true"></span>
-        <span translate>Conflicts</span>
-      </button>
-      <button type="button" class="st-mobile-dock-btn" ng-click="toggleMobileDrawer(true)" aria-expanded="{{mobileDrawerOpen}}">
+      <button type="button" class="st-mobile-dock-btn" ng-class="{'text-primary': workspaceView === 'security'}" ng-click="toggleMobileDrawer(true)" aria-expanded="{{mobileDrawerOpen}}">
         <span class="fas fa-bars" aria-hidden="true"></span>
         <span translate>Menu</span>
       </button>
@@ -1326,6 +1617,15 @@
       <div class="st-mobile-drawer-body">
         <div class="st-mobile-drawer-section">
           <div class="small text-muted" translate>Quick Actions</div>
+          <button type="button" class="btn btn-primary btn-block st-touch-target" ng-click="toggleMobileDrawer(false); addFolder()" ng-disabled="quickLock.role === 'viewer'">
+            <span class="fas fa-folder-plus" aria-hidden="true"></span>&nbsp;<span translate>Add Folder</span>
+          </button>
+          <button type="button" class="btn btn-default btn-block st-touch-target" ng-click="toggleMobileDrawer(false); addDevice()" ng-disabled="quickLock.role === 'viewer'">
+            <span class="fas fa-laptop-medical" aria-hidden="true"></span>&nbsp;<span translate>Add Remote Device</span>
+          </button>
+          <button type="button" class="btn btn-default btn-block st-touch-target" ng-click="toggleMobileDrawer(false); setWorkspaceView('security')">
+            <span class="fas fa-shield-alt" aria-hidden="true"></span>&nbsp;<span translate>Security &amp; Tools</span>
+          </button>
           <button type="button" class="btn btn-default btn-block st-touch-target" ng-click="toggleMobileDrawer(false); openNotificationCenter()">
             <span class="fas fa-bell" aria-hidden="true"></span>&nbsp;<span translate>Notifications Center</span>
             <span class="badge st-notif-badge" ng-if="notificationCenterCount() > 0">{{ notificationCenterCount() }}</span>

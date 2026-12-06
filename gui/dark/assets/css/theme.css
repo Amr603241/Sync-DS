@@ -13,19 +13,21 @@ Modernized with CSS Design Tokens for Syncthing Web GUI.
 :root {
     color-scheme: dark;
 
-    --st-bg-canvas: #181a1f;
-    --st-bg-surface: #21252b;
-    --st-bg-surface-alt: #1c2026;
-    --st-bg-elevated: #282c34;
-    --st-bg-hover: #323842;
-    --st-bg-nav: #21252b;
-    --st-bg-input: #181a1f;
-    --st-bg-input-readonly: #282c34;
-    --st-bg-disabled: #2c313a;
+    --st-bg-canvas: #11141a;
+    --st-bg-sidebar: #161b22;
+    --st-bg-header: rgba(22, 27, 34, 0.94);
+    --st-bg-surface: #1c212b;
+    --st-bg-surface-alt: #161a23;
+    --st-bg-elevated: #232936;
+    --st-bg-hover: #2a3140;
+    --st-bg-nav: #161b22;
+    --st-bg-input: #11141a;
+    --st-bg-input-readonly: #232936;
+    --st-bg-disabled: #262c38;
 
-    --st-border: #3a404d;
-    --st-border-subtle: #2e333d;
-    --st-border-strong: #4b5263;
+    --st-border: #323948;
+    --st-border-subtle: #262c38;
+    --st-border-strong: #464f62;
 
     --st-text-primary: #e2e8f0;
     --st-text-secondary: #cbd5e1;
@@ -33,11 +35,13 @@ Modernized with CSS Design Tokens for Syncthing Web GUI.
     --st-text-disabled: #64748b;
     --st-text-inverse: #ffffff;
     --st-code-text: #fda4af;
-    --st-code-bg: #2c313a;
+    --st-code-bg: #262c38;
 
     --st-accent: #38bdf8;
     --st-accent-hover: #0ea5e9;
     --st-accent-soft: rgba(56, 189, 248, 0.14);
+    --st-accent-2: #2dd4bf;
+    --st-accent-2-soft: rgba(45, 212, 191, 0.14);
 
     --st-success: #4ade80;
     --st-success-bg: #14532d;

@@ -47,6 +47,24 @@
               <button type="button" class="btn btn-sm btn-default" ng-click="triggerProfileImport()">
                 <span class="fas fa-file-import" aria-hidden="true"></span>&nbsp;<span translate>Import Profile</span>
               </button>
+              <button type="button" class="btn btn-sm btn-default" ng-click="toggleDeviceWizardQR()" aria-expanded="{{deviceWizardQrVisible}}">
+                <span class="fas fa-qrcode" aria-hidden="true"></span>&nbsp;<span translate>Show My QR &amp; Token</span>
+              </button>
+            </div>
+            <div ng-if="deviceWizardQrVisible" class="st-wizard-qr-drawer">
+              <img ng-if="myID" class="img-thumbnail" ng-src="qr/?text={{myID}}" width="140" height="140" alt="{{'QR code' | translate}}" />
+              <div class="st-wizard-qr-info">
+                <div class="small"><strong translate>Your Device QR &amp; Quick Invite</strong></div>
+                <div class="text-monospace small st-ltr-value" ng-if="localInvite.inviteToken" style="word-break: break-all;">{{localInvite.inviteToken}}</div>
+                <div class="st-entity-actions-group" style="margin-top: 6px;">
+                  <button type="button" class="btn btn-xs btn-primary" ng-if="localInvite.inviteToken" ng-click="copyInviteToken($event)">
+                    <span class="fas fa-clone" aria-hidden="true"></span>&nbsp;<span translate>Copy Invite Token</span>
+                  </button>
+                  <button type="button" class="btn btn-xs btn-default" ng-click="copyToClipboard($event, myID)">
+                    <span class="fas fa-fingerprint" aria-hidden="true"></span>&nbsp;<span translate>Copy Device ID</span>
+                  </button>
+                </div>
+              </div>
             </div>
             <p class="text-success st-profile-import-msg" ng-if="profileImportMessage" aria-live="polite">{{ profileImportMessage }}</p>
             <p class="text-danger st-profile-import-msg" ng-if="profileImportError" aria-live="polite">{{ profileImportError }}</p>
@@ -111,10 +129,10 @@
                 <span ng-if="deviceIdStatus === 'duplicate'"><span class="fas fa-exclamation-triangle" aria-hidden="true"></span>&nbsp;<span translate>Already Added</span></span>
               </span>
             </div>
-            <div class="input-group">
+            <div ng-class="{'input-group': !editingDeviceNew()}">
               <input ng-if="editingDeviceNew()" name="deviceID" id="deviceID" class="form-control text-monospace" type="text" ng-model="currentDevice.deviceID" required="" valid-deviceid list="discovery-list" aria-required="true" placeholder="XXXXXXX-XXXXXXX-…" spellcheck="false" autocomplete="off" />
               <div ng-if="!editingDeviceNew()" class="well well-sm form-control text-monospace select-on-click" style="height: auto;">{{currentDevice.deviceID}}</div>
-              <div id="shareDeviceIdButtons" class="input-group-btn">
+              <div ng-if="!editingDeviceNew()" id="shareDeviceIdButtons" class="input-group-btn">
                 <button data-container="body" type="button" class="btn btn-default" ng-click="copyToClipboard($event, currentDevice.deviceID)" ng-disabled="editingDeviceNew() && !deviceEditor.deviceID.$valid" tooltip data-original-title="{{ 'Copy' | translate }}" aria-label="{{ 'Copy' | translate }}">
                   <span class="fa fa-lg fa-clone" aria-hidden="true"></span>
                 </button>
@@ -144,7 +162,7 @@
           </div>
 
           <div class="row">
-            <div class="col-md-6">
+            <div ng-class="editingDeviceNew() ? 'col-md-12' : 'col-md-6'">
               <div class="form-group">
                 <label translate for="name">Device Name</label>
                 <input id="name" class="form-control" type="text" ng-model="currentDevice.name" autocomplete="off" />
@@ -152,7 +170,7 @@
                 <p translate ng-if="currentDevice.deviceID != myID" class="help-block">Shown instead of Device ID in the cluster status. Will be updated to the name the device advertises if left empty.</p>
               </div>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-6" ng-if="!editingDeviceNew()">
               <div class="form-group" ng-class="{'has-error': deviceEditor.deviceGroup.$invalid && deviceEditor.deviceGroup.$dirty && !editingDeviceDefaults()}">
                 <label for="deviceGroup"><span translate>Device Group</span></label>
                 <input name="deviceGroup" id="deviceGroup" class="form-control" type="text" ng-model="currentDevice.group" value="{{currentDevice.group}}" list="device-group-list" autocomplete="off" />
@@ -184,12 +202,16 @@
 
           <!-- Collapsible Advanced Options for New Device -->
           <div ng-if="editingDeviceNew()" class="st-advanced-toggle-wrap">
-            <button type="button" class="btn btn-default btn-sm" ng-click="toggleDeviceAdvanced()" aria-expanded="{{showDeviceAdvanced}}">
-              <span class="fas" ng-class="showDeviceAdvanced ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></span>&nbsp;
-              <span translate>Advanced Options</span>
+            <button type="button" class="btn btn-default btn-sm" ng-click="toggleDeviceAdvanced()" aria-expanded="{{deviceWizardAdvanced}}">
+              <span class="fas" ng-class="deviceWizardAdvanced ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></span>&nbsp;
+              <span translate>Advanced Options for Experts</span>
             </button>
           </div>
-          <div ng-if="editingDeviceNew() && showDeviceAdvanced" class="st-advanced-panel">
+          <div ng-if="editingDeviceNew() && deviceWizardAdvanced" class="st-advanced-panel">
+            <div class="form-group" ng-class="{'has-error': deviceEditor.deviceGroup.$invalid && deviceEditor.deviceGroup.$dirty}">
+              <label for="deviceGroupNew"><span translate>Device Group</span></label>
+              <input name="deviceGroup" id="deviceGroupNew" class="form-control" type="text" ng-model="currentDevice.group" value="{{currentDevice.group}}" list="device-group-list" autocomplete="off" />
+            </div>
             <div class="row form-group">
               <div class="col-md-6">
                 <div class="form-group">

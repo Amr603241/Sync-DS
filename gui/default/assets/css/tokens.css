@@ -19,12 +19,14 @@
     --st-font-display: "Raleway", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Noto Sans Arabic", Tahoma, sans-serif;
     --st-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
-    /* Canvas & Surfaces */
-    --st-bg-canvas: #f8fafc;
+    /* Canvas & Surfaces (Design Tokens 2.0 Workspace) */
+    --st-bg-canvas: #f4f6f9;
+    --st-bg-sidebar: #ffffff;
+    --st-bg-header: rgba(255, 255, 255, 0.94);
     --st-bg-surface: #ffffff;
-    --st-bg-surface-alt: #f1f5f9;
+    --st-bg-surface-alt: #f8fafc;
     --st-bg-elevated: #f8fafc;
-    --st-bg-hover: #e2e8f0;
+    --st-bg-hover: #eef2f6;
     --st-bg-nav: #ffffff;
     --st-bg-input: #ffffff;
     --st-bg-input-readonly: #f1f5f9;
@@ -47,7 +49,9 @@
     /* Brand Accent (Sync DS Cobalt & Cyan) */
     --st-accent: #1d4ed8;
     --st-accent-hover: #1e40af;
-    --st-accent-soft: rgba(29, 78, 216, 0.12);
+    --st-accent-soft: rgba(29, 78, 216, 0.10);
+    --st-accent-2: #0891b2;
+    --st-accent-2-soft: rgba(8, 145, 178, 0.12);
 
     /* Semantic Status Colors (WCAG AA contrast) */
     --st-success: #15803d;
@@ -75,10 +79,14 @@
     --st-progress-track: #e2e8f0;
     --st-progress-text: #0f172a;
 
-    /* Radii, Shadows & Motion */
+    /* Radii, Shadows, Shell Metrics & Motion */
     --st-radius-sm: 6px;
     --st-radius-md: 10px;
+    --st-radius-lg: 14px;
     --st-radius-pill: 999px;
+    --st-sidebar-w: 236px;
+    --st-sidebar-rail-w: 72px;
+    --st-topbar-h: 58px;
     --st-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
     --st-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.10);
     --st-shadow-modal: 0 20px 45px rgba(15, 23, 42, 0.18);

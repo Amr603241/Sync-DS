@@ -11,6 +11,91 @@ angular.module('syncthing.syncds')
         $scope.deployKitState = { serviceHomeMode: 'shared', busy: false, message: '', error: '' };
         $scope.fleetSummaryState = { loading: false, data: null, error: '' };
         $scope.commandPalette = { query: '', all: [], filtered: [], selectedIndex: 0 };
+        $scope.folderActionToast = {};
+
+        var validViews = ['overview', 'folders', 'devices', 'security'];
+        var savedView = 'overview';
+        var savedCollapsed = false;
+        try {
+            savedView = $window.localStorage.getItem('syncdsWorkspaceView') || 'overview';
+            savedCollapsed = $window.localStorage.getItem('syncdsSidebarCollapsed') === '1';
+        } catch (e) { /* ignore storage restrictions */ }
+        if (validViews.indexOf(savedView) === -1) {
+            savedView = 'overview';
+        }
+        $scope.workspaceView = savedView;
+        $scope.sidebarCollapsed = savedCollapsed;
+
+        $scope.setWorkspaceView = function (view) {
+            if (validViews.indexOf(view) === -1) {
+                view = 'overview';
+            }
+            $scope.workspaceView = view;
+            $scope.mobileDrawerOpen = false;
+            try {
+                $window.localStorage.setItem('syncdsWorkspaceView', view);
+            } catch (e) { /* ignore */ }
+            if (view === 'overview' || view === 'devices') {
+                $scope.refreshFleetSummary();
+            } else if (view === 'security') {
+                if (typeof $scope.refreshConflicts === 'function') {
+                    $scope.refreshConflicts();
+                }
+                if (typeof $scope.refreshAuditTrail === 'function' && $scope.auditState && !$scope.auditState.loaded) {
+                    $scope.refreshAuditTrail('');
+                }
+            }
+            if ($window.scrollTo) {
+                $window.scrollTo(0, 0);
+            }
+        };
+
+        $scope.toggleSidebar = function () {
+            $scope.sidebarCollapsed = !$scope.sidebarCollapsed;
+            try {
+                $window.localStorage.setItem('syncdsSidebarCollapsed', $scope.sidebarCollapsed ? '1' : '0');
+            } catch (e) { /* ignore */ }
+        };
+
+        function copyTextFallback(text) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                return navigator.clipboard.writeText(text);
+            }
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) { /* ignore */ }
+            document.body.removeChild(ta);
+            return Promise.resolve();
+        }
+
+        $scope.openOrCopyFolderPath = function (folder, $event) {
+            if ($event && $event.stopPropagation) { $event.stopPropagation(); }
+            if (!folder || !folder.id) { return; }
+            var setToast = function (label) {
+                $scope.folderActionToast[folder.id] = label;
+                $timeout(function () {
+                    if ($scope.folderActionToast[folder.id] === label) {
+                        delete $scope.folderActionToast[folder.id];
+                    }
+                }, 2200);
+            };
+            SyncDSInsightsService.openLocalFolder(folder.id).then(function () {
+                setToast($translate.instant('Folder opened'));
+            }, function () {
+                if (folder.path) {
+                    Promise.resolve(copyTextFallback(folder.path)).then(function () {
+                        $scope.$applyAsync(function () {
+                            setToast($translate.instant('Path copied'));
+                        });
+                    });
+                }
+            });
+        };
 
         var savedDensity = 'standard';
         try {
