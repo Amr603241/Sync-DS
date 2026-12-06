@@ -148,6 +148,32 @@ func TestSmartFeaturesAPIEndpoints(t *testing.T) {
 		t.Fatalf("config MaxRecvKbps = %d, want 512", got)
 	}
 
+	// 4b. Scheduled Bandwidth QoS Rules & Snooze 1h
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/rest/system/bandwidth-schedule", bytes.NewBufferString(`{
+		"schedules": [{
+			"id": "work",
+			"name": "Office Hours",
+			"enabled": true,
+			"days": [0,1,2,3,4,5,6],
+			"startHHMM": "00:00",
+			"endHHMM": "23:59",
+			"maxSendKbps": 1024,
+			"maxRecvKbps": 2048,
+			"profile": "custom"
+		}],
+		"snoozeMinutes": 60
+	}`))
+	srv.postSystemBandwidthProfile(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST bandwidth-schedule: %d %s", rec.Code, rec.Body.String())
+	}
+	var schedState bandwidthProfileState
+	_ = json.Unmarshal(rec.Body.Bytes(), &schedState)
+	if len(schedState.Schedules) != 1 || !schedState.Snoozed || schedState.SnoozeUntil == "" {
+		t.Fatalf("expected 1 schedule with active snooze, got %+v", schedState)
+	}
+
 	// 5. Activity feed endpoint with real event logger
 	evLogger := events.NewLogger()
 	ctx, cancel := context.WithCancel(context.Background())

@@ -7,12 +7,13 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
-	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/syncthing/syncthing/lib/config"
 	"github.com/syncthing/syncthing/lib/locations"
@@ -31,37 +32,46 @@ type DaemonStatus struct {
 }
 
 type autoStartUpdateRequest struct {
-	Enabled bool `json:"enabled"`
+	Enabled     *bool `json:"enabled,omitempty"`
+	TrayEnabled *bool `json:"trayEnabled,omitempty"`
 }
 
 type daemonUpdateRequest struct {
 	Action          string `json:"action,omitempty"`
 	AlwaysOnEnabled *bool  `json:"alwaysOnEnabled,omitempty"`
 	Elevate         bool   `json:"elevate,omitempty"`
+	ServiceHomeMode string `json:"serviceHomeMode,omitempty"`
 }
 
 type daemonActionResponse struct {
 	DaemonStatus
 	ElevationRequested bool `json:"elevationRequested,omitempty"`
+	ElevationCancelled bool `json:"elevationCancelled,omitempty"`
 }
 
 func resolveLaunchDirArgs() []string {
-	confDir := filepath.Clean(locations.GetBaseDir(locations.ConfigBaseDir))
-	dataDir := filepath.Clean(locations.GetBaseDir(locations.DataBaseDir))
-	if confDir == "" && dataDir == "" {
-		return nil
+	exePath, _ := os.Executable()
+	return osutil.ResolveServiceDirArgs(osutil.ServiceDirOptions{
+		ExePath: exePath,
+		ConfDir: locations.GetBaseDir(locations.ConfigBaseDir),
+		DataDir: locations.GetBaseDir(locations.DataBaseDir),
+	})
+}
+
+func resolveServiceLaunchDirArgs(mode, exePath string) []string {
+	return osutil.ResolveServiceDirArgs(osutil.ServiceDirOptions{
+		OverrideHome: mode,
+		ExePath:      exePath,
+		ConfDir:      locations.GetBaseDir(locations.ConfigBaseDir),
+		DataDir:      locations.GetBaseDir(locations.DataBaseDir),
+	})
+}
+
+func (s *service) elevateServiceCommand(ctx context.Context, exePath string, args []string) (osutil.ElevationResult, error) {
+	if s.runElevated != nil {
+		return s.runElevated(ctx, exePath, args)
 	}
-	if confDir == dataDir && confDir != "." {
-		return []string{"--home=" + confDir}
-	}
-	var args []string
-	if confDir != "" && confDir != "." {
-		args = append(args, "--config="+confDir)
-	}
-	if dataDir != "" && dataDir != "." {
-		args = append(args, "--data="+dataDir)
-	}
-	return args
+	return osutil.RunElevatedServiceWithResult(ctx, exePath, args)
 }
 
 func (s *service) autoStartManager() osutil.AutoStartManager {
@@ -126,13 +136,26 @@ func (s *service) postSystemAutoStart(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mgr := s.autoStartManager()
-	if err := mgr.SetEnabled(r.Context(), req.Enabled, resolveLaunchDirArgs()); err != nil {
-		if errors.Is(err, osutil.ErrAutoStartUnsupported) {
-			http.Error(w, err.Error(), http.StatusNotImplemented)
+	dirArgs := resolveLaunchDirArgs()
+	if req.Enabled != nil {
+		if err := mgr.SetEnabled(r.Context(), *req.Enabled, dirArgs); err != nil {
+			if errors.Is(err, osutil.ErrAutoStartUnsupported) {
+				http.Error(w, err.Error(), http.StatusNotImplemented)
+				return
+			}
+			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+	}
+	if req.TrayEnabled != nil {
+		if err := mgr.SetTrayEnabled(r.Context(), *req.TrayEnabled, dirArgs); err != nil {
+			if errors.Is(err, osutil.ErrAutoStartUnsupported) {
+				http.Error(w, err.Error(), http.StatusNotImplemented)
+				return
+			}
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 	}
 
 	status, err := mgr.Status(r.Context())
@@ -179,7 +202,7 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 	svcMgr := s.serviceManager()
 	ctx := r.Context()
 	exePath, exeErr := os.Executable()
-	dirArgs := resolveLaunchDirArgs()
+	dirArgs := resolveServiceLaunchDirArgs(req.ServiceHomeMode, exePath)
 
 	var actionErr error
 	switch req.Action {
@@ -189,6 +212,15 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		actionErr = svcMgr.Install(ctx, exePath, dirArgs)
+	case "repair":
+		if exeErr != nil {
+			http.Error(w, exeErr.Error(), http.StatusInternalServerError)
+			return
+		}
+		actionErr = svcMgr.Repair(ctx, exePath, dirArgs)
+		if actionErr == nil {
+			actionErr = svcMgr.Start(ctx)
+		}
 	case "uninstall":
 		actionErr = svcMgr.Uninstall(ctx)
 	case "start":
@@ -216,21 +248,32 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 		}
 		if errors.Is(actionErr, osutil.ErrElevationRequired) {
 			if req.Elevate && exeErr == nil {
-				elevatedArgs := buildElevatedServiceArgs(req.Action, dirArgs)
-				if err := osutil.RunElevated(exePath, elevatedArgs); err != nil {
-					http.Error(w, err.Error(), http.StatusForbidden)
+				elevatedArgs := buildElevatedServiceArgs(req.Action, req.ServiceHomeMode, dirArgs)
+				res, err := s.elevateServiceCommand(ctx, exePath, elevatedArgs)
+				if err != nil {
+					if errors.Is(err, osutil.ErrElevationCancelled) {
+						writeJSONStatus(w, http.StatusForbidden, map[string]any{
+							"error":              err.Error(),
+							"elevationRequired":  true,
+							"elevationCancelled": true,
+						})
+						return
+					}
+					writeJSONStatus(w, http.StatusInternalServerError, map[string]any{
+						"error":           err.Error(),
+						"elevationFailed": true,
+						"exitCode":        res.ExitCode,
+						"output":          res.Output,
+					})
 					return
 				}
-				w.WriteHeader(http.StatusAccepted)
 				sendJSON(w, daemonActionResponse{
 					DaemonStatus:       s.buildDaemonStatus(r),
 					ElevationRequested: true,
 				})
 				return
 			}
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusForbidden)
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			writeJSONStatus(w, http.StatusForbidden, map[string]any{
 				"error":             actionErr.Error(),
 				"elevationRequired": true,
 			})
@@ -243,14 +286,25 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, daemonActionResponse{DaemonStatus: s.buildDaemonStatus(r)})
 }
 
-func buildElevatedServiceArgs(action string, dirArgs []string) []string {
+func writeJSONStatus(w http.ResponseWriter, statusCode int, payload map[string]any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func buildElevatedServiceArgs(action, serviceHomeMode string, dirArgs []string) []string {
 	var args []string
 	args = append(args, dirArgs...)
 	switch action {
 	case "installAndStart":
 		args = append(args, "service", "install", "--start")
+	case "repair":
+		args = append(args, "service", "repair", "--start")
 	default:
 		args = append(args, "service", action)
+	}
+	if mode := strings.TrimSpace(serviceHomeMode); mode != "" && (action == "install" || action == "installAndStart" || action == "repair") {
+		args = append(args, "--service-home="+mode)
 	}
 	return args
 }

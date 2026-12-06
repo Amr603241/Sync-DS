@@ -20,6 +20,7 @@ import (
 
 	"github.com/syncthing/syncthing/lib/build"
 	"github.com/syncthing/syncthing/lib/config"
+	"github.com/syncthing/syncthing/lib/diagnostics"
 	"github.com/syncthing/syncthing/lib/events"
 	"github.com/syncthing/syncthing/lib/locations"
 	"github.com/syncthing/syncthing/lib/osutil"
@@ -245,6 +246,24 @@ func checkPortsAndListeners(cfg config.Wrapper) doctorCheck {
 		busyCount++
 	}
 	details = append(details, fmt.Sprintf("Discovery UDP %s (%s)", localAnnouncePort, udpStatus))
+
+	if busyCount > 0 {
+		var targets []diagnostics.PortTarget
+		if p, err := strconv.Atoi(guiPort); err == nil {
+			targets = append(targets, diagnostics.PortTarget{Port: p, Role: "gui", Protocol: "tcp"})
+		}
+		for pStr := range seen {
+			if p, err := strconv.Atoi(pStr); err == nil {
+				targets = append(targets, diagnostics.PortTarget{Port: p, Role: "sync", Protocol: "tcp"})
+			}
+		}
+		portRep := diagnostics.DiagnosePorts(context.Background(), os.Getpid(), targets)
+		for _, diag := range portRep.Ports {
+			if diag.ConflictDetail != "" {
+				details = append(details, fmt.Sprintf("%s %d conflict: %s (suggested: %d)", strings.ToUpper(diag.Role), diag.Port, diag.ConflictDetail, diag.SuggestedPort))
+			}
+		}
+	}
 
 	status := doctorPass
 	summary := "Core Sync DS ports inspected"

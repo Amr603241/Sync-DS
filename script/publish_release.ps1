@@ -57,7 +57,7 @@ try {
 
     if (-not $SkipTests) {
         Write-Host "==> Running Sync DS verification test suites..." -ForegroundColor Cyan
-        go test -count=1 ./lib/build/... ./lib/upgrade/... ./lib/backup/... ./lib/conflicts/... ./lib/diagnostics/... ./lib/stats/... ./lib/config/... ./lib/osutil/... ./lib/api/... ./cmd/syncthing/...
+        go test -count=1 ./lib/build/... ./lib/upgrade/... ./lib/backup/... ./lib/conflicts/... ./lib/diagnostics/... ./lib/stats/... ./lib/config/... ./lib/osutil/... ./lib/tray/... ./lib/api/... ./cmd/syncthing/...
         Assert-LastExitCode "go test"
     }
 

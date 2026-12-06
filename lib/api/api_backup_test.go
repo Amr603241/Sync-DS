@@ -232,4 +232,23 @@ func TestBackupSnapshotsAndProfileEndpoints(t *testing.T) {
 	if len(snaps) != 1 || snaps[0].Reason != "config-change" {
 		t.Fatalf("expected config-change auto snapshot, got %+v", snaps)
 	}
+
+	// 6. Multi-PC deploy-kit generation endpoint
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/rest/backup/deploy-kit", bytes.NewBufferString(`{"serviceHomeMode":"shared","installDir":"C:\\SyncDS"}`))
+	srv.postBackupDeployKit(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST deploy-kit failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var deployResp struct {
+		ScriptName    string `json:"scriptName"`
+		ScriptContent string `json:"scriptContent"`
+		InviteToken   string `json:"inviteToken"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &deployResp); err != nil {
+		t.Fatal(err)
+	}
+	if deployResp.ScriptName != "SyncDS-Deploy.ps1" || !strings.Contains(deployResp.ScriptContent, deployResp.InviteToken) {
+		t.Fatalf("unexpected deploy-kit response: %+v", deployResp)
+	}
 }

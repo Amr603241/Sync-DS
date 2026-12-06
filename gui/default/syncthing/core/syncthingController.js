@@ -1977,7 +1977,10 @@ angular.module('syncthing.core')
                 autoStartEnabled: !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.enabled),
                 autoStartSupported: !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.supported),
                 autoStartCommand: ($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.command) || '',
-                serviceSupported: !!($scope.daemonStatus.service && $scope.daemonStatus.service.supported)
+                trayAutoStartEnabled: !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.trayEnabled),
+                trayCommand: ($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.trayCommand) || '',
+                serviceSupported: !!($scope.daemonStatus.service && $scope.daemonStatus.service.supported),
+                serviceHomeMode: ''
             };
             $scope.tmpPersistence = angular.copy($scope.origPersistence);
 
@@ -1985,9 +1988,13 @@ angular.module('syncthing.core')
                 $scope.origPersistence.autoStartEnabled = !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.enabled);
                 $scope.origPersistence.autoStartSupported = !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.supported);
                 $scope.origPersistence.autoStartCommand = ($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.command) || '';
+                $scope.origPersistence.trayAutoStartEnabled = !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.trayEnabled);
+                $scope.origPersistence.trayCommand = ($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.trayCommand) || '';
                 $scope.origPersistence.serviceSupported = !!($scope.daemonStatus.service && $scope.daemonStatus.service.supported);
                 $scope.tmpPersistence = angular.copy($scope.origPersistence);
+                $scope.tmpPersistence.serviceHomeMode = '';
             });
+            $scope.refreshBandwidthProfile();
 
             var targetTab = initialTab || '#settings-general';
             $('#settings').one('shown.bs.modal', function () {
@@ -2052,7 +2059,10 @@ angular.module('syncthing.core')
             var guiEquals = angular.equals($scope.config.gui, $scope.tmpGUI);
             var ignoredDevicesEquals = angular.equals($scope.config.remoteIgnoredDevices, $scope.tmpRemoteIgnoredDevices);
             var ignoredFoldersEquals = angular.equals($scope.config.devices, $scope.tmpDevices);
-            var persistenceEquals = ($scope.origPersistence.autoStartEnabled === $scope.tmpPersistence.autoStartEnabled);
+            var persistenceEquals = (
+                $scope.origPersistence.autoStartEnabled === $scope.tmpPersistence.autoStartEnabled &&
+                $scope.origPersistence.trayAutoStartEnabled === $scope.tmpPersistence.trayAutoStartEnabled
+            );
             console.log("settings equals - options: " + optionsEqual + " gui: " + guiEquals + " ignDev: " + ignoredDevicesEquals + " ignFol: " + ignoredFoldersEquals + " persist: " + persistenceEquals);
             return !optionsEqual || !guiEquals || !ignoredDevicesEquals || !ignoredFoldersEquals || !persistenceEquals;
         };
@@ -2060,7 +2070,10 @@ angular.module('syncthing.core')
         $scope.saveSettings = function () {
             // Make sure something changed
             if ($scope.settingsModified()) {
-                var autoStartChanged = ($scope.origPersistence.autoStartEnabled !== $scope.tmpPersistence.autoStartEnabled);
+                var autoStartChanged = (
+                    $scope.origPersistence.autoStartEnabled !== $scope.tmpPersistence.autoStartEnabled ||
+                    $scope.origPersistence.trayAutoStartEnabled !== $scope.tmpPersistence.trayAutoStartEnabled
+                );
                 var themeChanged = $scope.config.gui.theme !== $scope.tmpGUI.theme;
                 // Angular has issues with selects with numeric values, so we handle strings here.
                 $scope.tmpOptions.urAccepted = parseInt($scope.tmpOptions._urAcceptedStr);
@@ -2108,7 +2121,10 @@ angular.module('syncthing.core')
                 var savePromises = [$scope.saveConfig()];
                 if (autoStartChanged) {
                     savePromises.push(
-                        SyncDSPersistenceService.setAutoStart(!!$scope.tmpPersistence.autoStartEnabled).then(function () {
+                        SyncDSPersistenceService.setAutoStart(
+                            !!$scope.tmpPersistence.autoStartEnabled,
+                            !!$scope.tmpPersistence.trayAutoStartEnabled
+                        ).then(function () {
                             return refreshDaemonStatus();
                         }).catch($scope.emitHTTPError)
                     );
@@ -2134,18 +2150,30 @@ angular.module('syncthing.core')
             $scope.serviceActionMessage = '';
             $scope.serviceActionError = '';
             var needsElevation = !($scope.daemonStatus && $scope.daemonStatus.canManageService);
+            var serviceHomeMode = ($scope.tmpPersistence && $scope.tmpPersistence.serviceHomeMode) || '';
 
-            SyncDSPersistenceService.manageWindowsService(action, needsElevation).then(function (data) {
+            SyncDSPersistenceService.manageWindowsService(action, needsElevation, serviceHomeMode).then(function (data) {
                 $scope.daemonStatus = data;
                 if (data && data.elevationRequested) {
-                    $scope.serviceActionMessage = $translate.instant('Windows UAC elevation requested. Approve the prompt to apply service changes.');
-                    $timeout(refreshDaemonStatus, 2500);
+                    $scope.serviceActionMessage = $translate.instant('Windows service updated successfully via UAC elevation.');
+                    $timeout(refreshDaemonStatus, 800);
                 } else {
                     $scope.serviceActionMessage = $translate.instant('Windows service state updated.');
                 }
             }, function (errResp) {
-                var msg = (errResp && errResp.data && (errResp.data.error || errResp.data)) || $translate.instant('Failed to manage Windows service.');
+                var d = errResp && errResp.data;
+                var msg = '';
+                if (d && d.elevationCancelled) {
+                    msg = $translate.instant('Windows UAC prompt was cancelled. Please approve administrator elevation to manage the background service.');
+                } else if (d && (d.output || d.error)) {
+                    msg = d.output ? (d.error + ' — ' + d.output) : d.error;
+                } else if (typeof d === 'string' && d.trim()) {
+                    msg = d.trim();
+                } else {
+                    msg = $translate.instant('Failed to manage Windows service.');
+                }
                 $scope.serviceActionError = msg;
+                refreshDaemonStatus();
             }).finally(function () {
                 $scope.serviceActionBusy = false;
             });
@@ -4419,6 +4447,28 @@ angular.module('syncthing.core')
             SyncDSInviteService.downloadProfile($scope.myID).catch($scope.emitHTTPError);
         };
 
+        $scope.deployKitState = { serviceHomeMode: 'shared', busy: false, message: '', error: '' };
+        $scope.downloadMultiPCDeployKit = function () {
+            $scope.deployKitState.busy = true;
+            $scope.deployKitState.message = '';
+            $scope.deployKitState.error = '';
+            var folderIds = [];
+            if ($scope.inviteBundle && $scope.inviteBundle.selected) {
+                Object.keys($scope.inviteBundle.selected).forEach(function (fid) {
+                    if ($scope.inviteBundle.selected[fid]) {
+                        folderIds.push(fid);
+                    }
+                });
+            }
+            SyncDSInviteService.downloadDeployKit(folderIds, $scope.deployKitState.serviceHomeMode).then(function () {
+                $scope.deployKitState.message = $translate.instant('Downloaded SyncDS-Deploy.ps1. Run as Administrator on any new Windows PC.');
+            }, function (err) {
+                $scope.deployKitState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.deployKitState.busy = false;
+            });
+        };
+
         $scope.triggerProfileImport = function () {
             var input = document.getElementById('profileFileInput');
             if (input) { input.value = ''; input.click(); }
@@ -4467,9 +4517,67 @@ angular.module('syncthing.core')
             }, $scope.emitHTTPError);
         };
 
+        $scope.bwScheduleDraft = { name: 'Work Hours', startHHMM: '08:00', endHHMM: '17:00', maxSendKbps: 2048, maxRecvKbps: 5120 };
+        $scope.bwScheduleState = { busy: false, message: '', error: '' };
+
         $scope.refreshBandwidthProfile = function () {
             return SyncDSPersistenceService.getBandwidthProfile().then(function (data) {
                 $scope.bandwidthProfileState = data;
+                $scope.tmpBandwidthSchedules = angular.copy((data && data.schedules) || []);
+            });
+        };
+
+        $scope.addBandwidthScheduleRule = function () {
+            if (!Array.isArray($scope.tmpBandwidthSchedules)) {
+                $scope.tmpBandwidthSchedules = [];
+            }
+            var d = $scope.bwScheduleDraft || {};
+            $scope.tmpBandwidthSchedules.push({
+                id: 'rule-' + Date.now(),
+                name: d.name || 'Work Hours',
+                enabled: true,
+                days: [0, 1, 2, 3, 4],
+                startHHMM: d.startHHMM || '08:00',
+                endHHMM: d.endHHMM || '17:00',
+                maxSendKbps: parseInt(d.maxSendKbps, 10) || 0,
+                maxRecvKbps: parseInt(d.maxRecvKbps, 10) || 0,
+                profile: 'custom'
+            });
+        };
+
+        $scope.removeBandwidthScheduleRule = function (idx) {
+            if (Array.isArray($scope.tmpBandwidthSchedules)) {
+                $scope.tmpBandwidthSchedules.splice(idx, 1);
+            }
+        };
+
+        $scope.saveBandwidthSchedules = function () {
+            $scope.bwScheduleState.busy = true;
+            $scope.bwScheduleState.message = '';
+            $scope.bwScheduleState.error = '';
+            SyncDSPersistenceService.saveBandwidthSchedule($scope.tmpBandwidthSchedules || []).then(function (data) {
+                $scope.bandwidthProfileState = data;
+                $scope.tmpBandwidthSchedules = angular.copy((data && data.schedules) || []);
+                $scope.bwScheduleState.message = $translate.instant('Bandwidth schedule rules saved.');
+            }, function (err) {
+                $scope.bwScheduleState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.bwScheduleState.busy = false;
+            });
+        };
+
+        $scope.snoozeBandwidthSchedule = function (minutes) {
+            $scope.bwScheduleState.busy = true;
+            $scope.bwScheduleState.error = '';
+            SyncDSPersistenceService.saveBandwidthSchedule(null, minutes).then(function (data) {
+                $scope.bandwidthProfileState = data;
+                $scope.bwScheduleState.message = minutes > 0
+                    ? $translate.instant('Scheduled throttling snoozed for 1 hour.')
+                    : $translate.instant('Bandwidth schedule snooze cleared.');
+            }, function (err) {
+                $scope.bwScheduleState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.bwScheduleState.busy = false;
             });
         };
 
@@ -4616,6 +4724,9 @@ angular.module('syncthing.core')
             showModal('#deviceDiagnostics');
         };
 
+        $scope.portDiagState = { loading: false, report: null, message: '', error: '' };
+        $scope.storageHealthState = { loading: false, report: null, pruneResult: null, error: '' };
+
         $scope.refreshDeviceDiagnostics = function (deviceID) {
             $scope.diagnosticsState.loading = true;
             $scope.diagnosticsState.error = '';
@@ -4626,6 +4737,26 @@ angular.module('syncthing.core')
                 $scope.diagnosticsState.error = extractHttpErrorMessage(err);
             }).finally(function () {
                 $scope.diagnosticsState.loading = false;
+            });
+
+            $scope.portDiagState.loading = true;
+            SyncDSInsightsService.getPortDiagnostics().then(function (rep) {
+                $scope.portDiagState.report = rep;
+            }).finally(function () {
+                $scope.portDiagState.loading = false;
+            });
+        };
+
+        $scope.resolveGUIPortConflict = function (targetPort) {
+            $scope.portDiagState.loading = true;
+            $scope.portDiagState.message = '';
+            $scope.portDiagState.error = '';
+            SyncDSInsightsService.resolveGUIPort(targetPort).then(function (res) {
+                $scope.portDiagState.message = $translate.instant('GUI port updated to {%url%}. Restart Sync DS to bind the new port.', { url: res.url || res.address });
+            }, function (err) {
+                $scope.portDiagState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.portDiagState.loading = false;
             });
         };
 
@@ -4850,6 +4981,12 @@ angular.module('syncthing.core')
             $scope.analyticsState.days = windowDays;
             $scope.analyticsState.loading = true;
             $scope.analyticsState.error = '';
+            $scope.storageHealthState.loading = true;
+            SyncDSInsightsService.getStorageHealth().then(function (rep) {
+                $scope.storageHealthState.report = rep;
+            }).finally(function () {
+                $scope.storageHealthState.loading = false;
+            });
             return SyncDSInsightsService.getAnalytics(windowDays).then(function (data) {
                 $scope.analyticsState.data = data;
                 $scope.analyticsState.bars = SyncDSInsightsService.buildAnalyticsBars(data.daily || []);
@@ -4857,6 +4994,23 @@ angular.module('syncthing.core')
                 $scope.analyticsState.error = extractHttpErrorMessage(err);
             }).finally(function () {
                 $scope.analyticsState.loading = false;
+            });
+        };
+
+        $scope.pruneOldVersions = function (days, dryRun, folderId) {
+            $scope.storageHealthState.loading = true;
+            $scope.storageHealthState.error = '';
+            SyncDSInsightsService.pruneOldVersions(days || 30, !!dryRun, folderId || '').then(function (res) {
+                $scope.storageHealthState.pruneResult = res;
+                if (!dryRun) {
+                    return SyncDSInsightsService.getStorageHealth().then(function (rep) {
+                        $scope.storageHealthState.report = rep;
+                    });
+                }
+            }, function (err) {
+                $scope.storageHealthState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.storageHealthState.loading = false;
             });
         };
 

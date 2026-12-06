@@ -23,9 +23,12 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/profile", s.getSystemProfile)                       // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/diagnostics/devices", s.getSystemDiagnosticsDevices) // [device]
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/bandwidth-profile", s.getSystemBandwidthProfile)    // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/system/bandwidth-schedule", s.getSystemBandwidthProfile)   // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/activity", s.getSystemActivity)                     // [limit]
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/conflicts", s.getSystemConflicts)                   // [folder]
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/analytics", s.getSystemAnalytics)                   // [days]
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/ports/diagnose", s.getSyncDSPortsDiagnose)          // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/storage/health", s.getSyncDSStorageHealth)          // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/lock", s.getNoAuthLockStatus)                       // -
 
 	// POST handlers
@@ -37,11 +40,16 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/snapshots/restore", s.postSystemBackupSnapshotRestore) // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/schedule/run", s.postSystemBackupScheduleRun)       // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/devices/import", s.postSystemBackupDevicesImport)   // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/backup/deploy-kit", s.postBackupDeployKit)                       // [download]
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/deploy-kit", s.postBackupDeployKit)                // [download]
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/invite/parse", s.postSystemInviteParse)                    // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/bandwidth-profile", s.postSystemBandwidthProfile)          // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/bandwidth-schedule", s.postSystemBandwidthProfile)         // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/lock", s.postSystemLock)                                   // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/lock/pin", s.postSystemLockPIN)                            // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/conflicts/resolve", s.postSystemConflictsResolve)          // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/ports/resolve-gui", s.postSyncDSPortsResolveGUI)           // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/storage/prune", s.postSyncDSStoragePrune)                  // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock", s.postNoAuthUnlock)                               // -
 
 	// DELETE handlers

@@ -42,6 +42,36 @@ angular.module('syncthing.syncds')
                 });
             },
 
+            getPortDiagnostics: function () {
+                return $http.get(urlbase + '/syncds/ports/diagnose').then(function (resp) {
+                    return resp.data || { ports: [], hasConflict: false };
+                });
+            },
+
+            resolveGUIPort: function (targetPort) {
+                return $http.post(urlbase + '/syncds/ports/resolve-gui', {
+                    targetPort: targetPort || 0
+                }).then(function (resp) {
+                    return resp.data || {};
+                });
+            },
+
+            getStorageHealth: function () {
+                return $http.get(urlbase + '/syncds/storage/health').then(function (resp) {
+                    return resp.data || { folders: [] };
+                });
+            },
+
+            pruneOldVersions: function (olderThanDays, dryRun, folderId) {
+                return $http.post(urlbase + '/syncds/storage/prune', {
+                    olderThanDays: olderThanDays || 30,
+                    dryRun: !!dryRun,
+                    folderId: folderId || ''
+                }).then(function (resp) {
+                    return resp.data || {};
+                });
+            },
+
             buildAnalyticsBars: function (daily) {
                 if (!daily || daily.length === 0) {
                     return [];

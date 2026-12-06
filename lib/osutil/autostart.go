@@ -18,23 +18,38 @@ var ErrAutoStartUnsupported = errors.New("auto-start management is not supported
 
 // AutoStartStatus describes the current OS login auto-start registration state.
 type AutoStartStatus struct {
-	Supported bool   `json:"supported"`
-	Enabled   bool   `json:"enabled"`
-	Command   string `json:"command,omitempty"`
-	Scope     string `json:"scope,omitempty"`
+	Supported   bool   `json:"supported"`
+	Enabled     bool   `json:"enabled"`
+	Command     string `json:"command,omitempty"`
+	TrayEnabled bool   `json:"trayEnabled"`
+	TrayCommand string `json:"trayCommand,omitempty"`
+	Scope       string `json:"scope,omitempty"`
 }
 
-// AutoStartManager manages OS-level auto-start registration for Syncthing.
+// AutoStartManager manages OS-level auto-start registration for Syncthing and its tray icon.
 type AutoStartManager interface {
 	Status(ctx context.Context) (AutoStartStatus, error)
 	SetEnabled(ctx context.Context, enabled bool, launchArgs []string) error
+	SetTrayEnabled(ctx context.Context, enabled bool, launchArgs []string) error
 }
 
 // BuildLaunchCommand constructs a properly quoted command line for launching
 // Syncthing silently in the background with optional directory flags.
 func BuildLaunchCommand(exePath string, extraArgs []string) string {
+	return buildSubcommandLine(exePath, []string{"serve", "--no-console", "--no-browser"}, extraArgs)
+}
+
+// BuildTrayCommand constructs a properly quoted command line for launching
+// Sync DS system tray in the user's desktop session.
+func BuildTrayCommand(exePath string, extraArgs []string) string {
+	return buildSubcommandLine(exePath, []string{"tray"}, extraArgs)
+}
+
+func buildSubcommandLine(exePath string, baseArgs, extraArgs []string) string {
 	cleanExe := filepath.Clean(exePath)
-	parts := []string{quoteWindowsArg(cleanExe), "serve", "--no-console", "--no-browser"}
+	parts := make([]string, 0, 1+len(baseArgs)+len(extraArgs))
+	parts = append(parts, quoteWindowsArg(cleanExe))
+	parts = append(parts, baseArgs...)
 	for _, arg := range extraArgs {
 		if strings.TrimSpace(arg) == "" {
 			continue

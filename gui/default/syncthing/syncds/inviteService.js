@@ -21,6 +21,18 @@ angular.module('syncthing.syncds')
                 });
             },
 
+            downloadDeployKit: function (folderIds, serviceHomeMode) {
+                return $http.post(urlbase + '/backup/deploy-kit?download=1', {
+                    folders: Array.isArray(folderIds) ? folderIds : [],
+                    serviceHomeMode: serviceHomeMode || 'shared',
+                    enableTray: true,
+                    installService: true,
+                    configureFirewall: true
+                }, { responseType: 'arraybuffer' }).then(function (resp) {
+                    SyncDSUtils.triggerBlobDownload(new Blob([resp.data], { type: 'text/plain;charset=utf-8' }), 'SyncDS-Deploy.ps1');
+                });
+            },
+
             parseInviteToken: function (token) {
                 return $http.post(urlbase + '/system/invite/parse', { token: token }).then(function (resp) {
                     return resp.data;

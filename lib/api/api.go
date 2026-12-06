@@ -103,6 +103,7 @@ type service struct {
 
 	autoStartMgr    osutil.AutoStartManager
 	serviceMgr      osutil.ServiceManager
+	runElevated     func(context.Context, string, []string) (osutil.ElevationResult, error)
 	backupPaths     *backup.ConfigPaths
 	snapshotMgr     *backup.SnapshotManager
 	backupScheduler *backup.Scheduler
@@ -448,6 +449,10 @@ func (s *service) Serve(ctx context.Context) error {
 	}
 
 	// Serve in the background
+
+	bwCtx, bwCancel := context.WithCancel(ctx)
+	defer bwCancel()
+	go s.runBandwidthScheduleLoop(bwCtx)
 
 	serveError := make(chan error, 1)
 	go func() {

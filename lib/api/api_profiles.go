@@ -7,6 +7,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/syncthing/syncthing/lib/config"
+	"github.com/syncthing/syncthing/lib/stats"
 )
 
 type bandwidthPreset struct {
@@ -30,25 +32,82 @@ var bandwidthPresets = map[string]bandwidthPreset{
 }
 
 type bandwidthProfileState struct {
-	Profile             string            `json:"profile"`
-	MaxSendKbps         int               `json:"maxSendKbps"`
-	MaxRecvKbps         int               `json:"maxRecvKbps"`
-	LimitBandwidthInLan bool              `json:"limitBandwidthInLan"`
-	QuietHoursEnabled   bool              `json:"quietHoursEnabled"`
-	QuietHoursStart     string            `json:"quietHoursStart"`
-	QuietHoursEnd       string            `json:"quietHoursEnd"`
-	InQuietHours        bool              `json:"inQuietHours"`
-	Presets             []bandwidthPreset `json:"presets"`
+	Profile             string                `json:"profile"`
+	MaxSendKbps         int                   `json:"maxSendKbps"`
+	MaxRecvKbps         int                   `json:"maxRecvKbps"`
+	LimitBandwidthInLan bool                  `json:"limitBandwidthInLan"`
+	QuietHoursEnabled   bool                  `json:"quietHoursEnabled"`
+	QuietHoursStart     string                `json:"quietHoursStart"`
+	QuietHoursEnd       string                `json:"quietHoursEnd"`
+	InQuietHours        bool                  `json:"inQuietHours"`
+	Schedules           []stats.BandwidthRule `json:"schedules"`
+	ActiveSchedule      *stats.BandwidthRule  `json:"activeSchedule,omitempty"`
+	Snoozed             bool                  `json:"snoozed"`
+	SnoozeUntil         string                `json:"snoozeUntil,omitempty"`
+	Presets             []bandwidthPreset     `json:"presets"`
 }
 
 type bandwidthProfileUpdateRequest struct {
-	Profile             string `json:"profile"`
-	MaxSendKbps         *int   `json:"maxSendKbps,omitempty"`
-	MaxRecvKbps         *int   `json:"maxRecvKbps,omitempty"`
-	LimitBandwidthInLan *bool  `json:"limitBandwidthInLan,omitempty"`
-	QuietHoursEnabled   *bool  `json:"quietHoursEnabled,omitempty"`
-	QuietHoursStart     string `json:"quietHoursStart,omitempty"`
-	QuietHoursEnd       string `json:"quietHoursEnd,omitempty"`
+	Profile             string                 `json:"profile"`
+	MaxSendKbps         *int                   `json:"maxSendKbps,omitempty"`
+	MaxRecvKbps         *int                   `json:"maxRecvKbps,omitempty"`
+	LimitBandwidthInLan *bool                  `json:"limitBandwidthInLan,omitempty"`
+	QuietHoursEnabled   *bool                  `json:"quietHoursEnabled,omitempty"`
+	QuietHoursStart     string                 `json:"quietHoursStart,omitempty"`
+	QuietHoursEnd       string                 `json:"quietHoursEnd,omitempty"`
+	Schedules           *[]stats.BandwidthRule `json:"schedules,omitempty"`
+	SnoozeMinutes       *int                   `json:"snoozeMinutes,omitempty"`
+}
+
+func toStatsBandwidthRules(in []config.BandwidthScheduleRule) []stats.BandwidthRule {
+	out := make([]stats.BandwidthRule, len(in))
+	for i, r := range in {
+		out[i] = stats.BandwidthRule{
+			ID:          r.ID,
+			Name:        r.Name,
+			Enabled:     r.Enabled,
+			Days:        append([]int(nil), r.Days...),
+			StartHHMM:   r.StartHHMM,
+			EndHHMM:     r.EndHHMM,
+			MaxSendKbps: r.MaxSendKbps,
+			MaxRecvKbps: r.MaxRecvKbps,
+			Profile:     r.Profile,
+		}
+	}
+	return out
+}
+
+func toConfigBandwidthRules(in []stats.BandwidthRule) []config.BandwidthScheduleRule {
+	out := make([]config.BandwidthScheduleRule, len(in))
+	for i, r := range in {
+		id := strings.TrimSpace(r.ID)
+		if id == "" {
+			id = fmt.Sprintf("rule-%d", i+1)
+		}
+		out[i] = config.BandwidthScheduleRule{
+			ID:          id,
+			Name:        strings.TrimSpace(r.Name),
+			Enabled:     r.Enabled,
+			Days:        append([]int(nil), r.Days...),
+			StartHHMM:   strings.TrimSpace(r.StartHHMM),
+			EndHHMM:     strings.TrimSpace(r.EndHHMM),
+			MaxSendKbps: r.MaxSendKbps,
+			MaxRecvKbps: r.MaxRecvKbps,
+			Profile:     strings.TrimSpace(r.Profile),
+		}
+	}
+	return out
+}
+
+func parseSnoozeUntil(raw string) time.Time {
+	if strings.TrimSpace(raw) == "" {
+		return time.Time{}
+	}
+	t, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return time.Time{}
+	}
+	return t
 }
 
 func (s *service) buildBandwidthProfileState() bandwidthProfileState {
@@ -63,6 +122,10 @@ func (s *service) buildBandwidthProfileState() bandwidthProfileState {
 		end = "07:00"
 	}
 
+	rules := toStatsBandwidthRules(opts.BandwidthSchedules)
+	snoozeTime := parseSnoozeUntil(opts.BandwidthSnoozeUntil)
+	decision := stats.EvaluateBandwidthSchedule(time.Now(), rules, snoozeTime)
+
 	return bandwidthProfileState{
 		Profile:             profile,
 		MaxSendKbps:         opts.MaxSendKbps,
@@ -72,6 +135,10 @@ func (s *service) buildBandwidthProfileState() bandwidthProfileState {
 		QuietHoursStart:     start,
 		QuietHoursEnd:       end,
 		InQuietHours:        opts.QuietHoursEnabled && isWithinQuietHours(time.Now(), start, end),
+		Schedules:           rules,
+		ActiveSchedule:      decision.ActiveRule,
+		Snoozed:             decision.Snoozed,
+		SnoozeUntil:         opts.BandwidthSnoozeUntil,
 		Presets: []bandwidthPreset{
 			bandwidthPresets["unlimited"],
 			bandwidthPresets["balanced"],
@@ -148,6 +215,14 @@ func (s *service) postSystemBandwidthProfile(w http.ResponseWriter, r *http.Requ
 		writeJSONError(w, http.StatusBadRequest, fmt.Errorf("invalid quietHoursEnd %q (expected HH:MM)", req.QuietHoursEnd))
 		return
 	}
+	if req.Schedules != nil {
+		for _, rule := range *req.Schedules {
+			if err := stats.ValidateBandwidthRule(rule); err != nil {
+				writeJSONError(w, http.StatusBadRequest, err)
+				return
+			}
+		}
+	}
 
 	waiter, err := s.cfg.Modify(func(cfg *config.Configuration) {
 		if preset, ok := bandwidthPresets[profile]; ok {
@@ -175,16 +250,74 @@ func (s *service) postSystemBandwidthProfile(w http.ResponseWriter, r *http.Requ
 		if req.QuietHoursEnd != "" {
 			cfg.Options.QuietHoursEnd = req.QuietHoursEnd
 		}
+		if req.Schedules != nil {
+			cfg.Options.BandwidthSchedules = toConfigBandwidthRules(*req.Schedules)
+		}
+		if req.SnoozeMinutes != nil {
+			if *req.SnoozeMinutes <= 0 {
+				cfg.Options.BandwidthSnoozeUntil = ""
+			} else {
+				cfg.Options.BandwidthSnoozeUntil = time.Now().UTC().Add(time.Duration(*req.SnoozeMinutes) * time.Minute).Format(time.RFC3339)
+			}
+		}
 	})
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, err)
 		return
 	}
 	waiter.Wait()
+	_ = s.applyScheduledBandwidth(time.Now())
 	if err := s.cfg.Save(); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, err)
 		return
 	}
 	s.maybeCreateAutoSnapshot()
 	sendJSON(w, s.buildBandwidthProfileState())
+}
+
+func (s *service) applyScheduledBandwidth(now time.Time) bool {
+	if s.cfg == nil {
+		return false
+	}
+	opts := s.cfg.Options()
+	if len(opts.BandwidthSchedules) == 0 {
+		return false
+	}
+	rules := toStatsBandwidthRules(opts.BandwidthSchedules)
+	dec := stats.EvaluateBandwidthSchedule(now, rules, parseSnoozeUntil(opts.BandwidthSnoozeUntil))
+	if !dec.Matched {
+		return false
+	}
+	if opts.MaxSendKbps == dec.MaxSendKbps && opts.MaxRecvKbps == dec.MaxRecvKbps {
+		return false
+	}
+	waiter, err := s.cfg.Modify(func(cfg *config.Configuration) {
+		cfg.Options.MaxSendKbps = dec.MaxSendKbps
+		cfg.Options.MaxRecvKbps = dec.MaxRecvKbps
+		if dec.Profile != "" {
+			cfg.Options.BandwidthProfile = dec.Profile
+		}
+	})
+	if err != nil {
+		return false
+	}
+	waiter.Wait()
+	return true
+}
+
+func (s *service) runBandwidthScheduleLoop(ctx context.Context) {
+	_ = s.applyScheduledBandwidth(time.Now())
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case t := <-ticker.C:
+			if s.applyScheduledBandwidth(t) {
+				_ = s.cfg.Save()
+			}
+		}
+	}
 }

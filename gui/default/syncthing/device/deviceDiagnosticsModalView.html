@@ -67,6 +67,41 @@
         </div>
       </div>
     </div>
+
+    <div class="st-persistence-card" ng-if="portDiagState.report" style="margin-top: 14px;">
+      <h5><span class="fas fa-plug" aria-hidden="true"></span>&nbsp;<span translate>Local Port Conflict &amp; Hyper-V Check</span></h5>
+      <table class="table table-condensed">
+        <thead>
+          <tr>
+            <th translate>Role</th>
+            <th translate>Port</th>
+            <th translate>Status</th>
+            <th translate>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr ng-repeat="p in portDiagState.report.ports">
+            <td class="st-ltr-value">{{ p.role.toUpperCase() }} ({{ p.protocol.toUpperCase() }})</td>
+            <td class="st-ltr-value"><strong>{{ p.port }}</strong></td>
+            <td>
+              <span class="label" ng-class="p.available ? 'label-success' : 'label-danger'">
+                {{ p.available ? ('OK' | translate) : ('Conflict' | translate) }}
+              </span>
+            </td>
+            <td>
+              <span ng-if="p.ownedBySelf" class="text-success" translate>Bound cleanly by Sync DS</span>
+              <span ng-if="!p.ownedBySelf && p.available" class="text-muted" translate>Available</span>
+              <span ng-if="!p.available && p.conflictDetail" class="text-danger st-ltr-value">{{ p.conflictDetail }}</span>
+              <button type="button" class="btn btn-xs btn-warning" ng-if="!p.available && p.role === 'gui' && p.suggestedPort > 0" ng-click="resolveGUIPortConflict(p.suggestedPort)">
+                <span translate>Switch GUI to</span>&nbsp;<span class="st-ltr-value">{{ p.suggestedPort }}</span>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="text-success small" ng-if="portDiagState.message">{{ portDiagState.message }}</p>
+      <p class="text-danger small" ng-if="portDiagState.error">{{ portDiagState.error }}</p>
+    </div>
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-default btn-sm" ng-if="diagnosticsState.filterDeviceID" ng-click="refreshDeviceDiagnostics('')">

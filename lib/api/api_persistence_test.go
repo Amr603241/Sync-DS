@@ -10,9 +10,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -23,19 +25,23 @@ import (
 )
 
 type fakeAutoStartMgr struct {
-	mu      sync.Mutex
-	enabled bool
-	cmd     string
+	mu          sync.Mutex
+	enabled     bool
+	cmd         string
+	trayEnabled bool
+	trayCmd     string
 }
 
 func (f *fakeAutoStartMgr) Status(_ context.Context) (osutil.AutoStartStatus, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return osutil.AutoStartStatus{
-		Supported: true,
-		Enabled:   f.enabled,
-		Command:   f.cmd,
-		Scope:     "hkcu_run",
+		Supported:   true,
+		Enabled:     f.enabled,
+		Command:     f.cmd,
+		TrayEnabled: f.trayEnabled,
+		TrayCommand: f.trayCmd,
+		Scope:       "hkcu_run",
 	}, nil
 }
 
@@ -47,6 +53,18 @@ func (f *fakeAutoStartMgr) SetEnabled(_ context.Context, enabled bool, args []st
 		f.cmd = osutil.BuildLaunchCommand(`C:\Syncthing\syncthing.exe`, args)
 	} else {
 		f.cmd = ""
+	}
+	return nil
+}
+
+func (f *fakeAutoStartMgr) SetTrayEnabled(_ context.Context, enabled bool, args []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.trayEnabled = enabled
+	if enabled {
+		f.trayCmd = osutil.BuildTrayCommand(`C:\Syncthing\syncthing.exe`, args)
+	} else {
+		f.trayCmd = ""
 	}
 	return nil
 }
@@ -72,6 +90,16 @@ func (f *fakeServiceMgr) Status(_ context.Context) (osutil.ServiceStatus, error)
 }
 
 func (f *fakeServiceMgr) Install(_ context.Context, _ string, _ []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.elevated {
+		return osutil.ErrElevationRequired
+	}
+	f.installed = true
+	return nil
+}
+
+func (f *fakeServiceMgr) Repair(_ context.Context, _ string, _ []string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !f.elevated {
@@ -156,7 +184,7 @@ func TestAutoStartEndpoints(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/rest/system/autostart", bytes.NewBufferString(`{"enabled":true}`))
+	req = httptest.NewRequest(http.MethodPost, "/rest/system/autostart", bytes.NewBufferString(`{"enabled":true,"trayEnabled":true}`))
 	srv.postSystemAutoStart(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("POST autostart status = %d, want 200: %s", rec.Code, rec.Body.String())
@@ -164,8 +192,8 @@ func TestAutoStartEndpoints(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
 		t.Fatal(err)
 	}
-	if !st.Enabled || st.Command == "" {
-		t.Fatalf("expected enabled autostart with command, got %+v", st)
+	if !st.Enabled || st.Command == "" || !st.TrayEnabled || !strings.Contains(st.TrayCommand, " tray") {
+		t.Fatalf("expected enabled autostart and tray with commands, got %+v", st)
 	}
 }
 
@@ -220,5 +248,48 @@ func TestDaemonElevationRequired(t *testing.T) {
 	srv.postSystemDaemon(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("expected 403 Forbidden when non-elevated, got %d", rec.Code)
+	}
+
+	// Test UAC cancellation outcome
+	srv.runElevated = func(_ context.Context, _ string, _ []string) (osutil.ElevationResult, error) {
+		return osutil.ElevationResult{ExitCode: 1223}, osutil.ErrElevationCancelled
+	}
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/rest/system/daemon", bytes.NewBufferString(`{"action":"repair","elevate":true,"serviceHomeMode":"shared"}`))
+	srv.postSystemDaemon(rec, req)
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"elevationCancelled":true`) {
+		t.Fatalf("expected 403 with elevationCancelled=true, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Test elevated failure captures real error
+	srv.runElevated = func(_ context.Context, _ string, _ []string) (osutil.ElevationResult, error) {
+		return osutil.ElevationResult{ExitCode: 5, Output: "icacls access denied"}, fmt.Errorf("%w: icacls access denied", osutil.ErrElevationFailed)
+	}
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/rest/system/daemon", bytes.NewBufferString(`{"action":"repair","elevate":true}`))
+	srv.postSystemDaemon(rec, req)
+	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "icacls access denied") {
+		t.Fatalf("expected 500 with real output, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Test elevated repair succeeds and returns refreshed status
+	var capturedArgs []string
+	svcFake := srv.serviceMgr.(*fakeServiceMgr)
+	srv.runElevated = func(_ context.Context, _ string, args []string) (osutil.ElevationResult, error) {
+		capturedArgs = append([]string(nil), args...)
+		svcFake.mu.Lock()
+		svcFake.installed = true
+		svcFake.running = true
+		svcFake.mu.Unlock()
+		return osutil.ElevationResult{ExitCode: 0}, nil
+	}
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/rest/system/daemon", bytes.NewBufferString(`{"action":"repair","elevate":true,"serviceHomeMode":"portable"}`))
+	srv.postSystemDaemon(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK after successful elevated repair, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(strings.Join(capturedArgs, " "), "--service-home=portable") {
+		t.Fatalf("expected --service-home=portable in elevated args, got %v", capturedArgs)
 	}
 }

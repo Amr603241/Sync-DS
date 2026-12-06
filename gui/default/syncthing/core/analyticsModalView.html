@@ -74,6 +74,51 @@
         </tbody>
       </table>
     </div>
+
+    <div class="st-persistence-card" ng-if="storageHealthState.report" style="margin-top: 14px;">
+      <div class="st-toolbar-row" style="margin-bottom: 8px;">
+        <h5 style="margin: 0;"><span class="fas fa-hdd" aria-hidden="true"></span>&nbsp;<span translate>Smart Disk Guard &amp; Versions Pruner</span></h5>
+        <div>
+          <button type="button" class="btn btn-xs btn-default" ng-disabled="storageHealthState.loading" ng-click="pruneOldVersions(30, true)">
+            <span class="fas fa-eye"></span>&nbsp;<span translate>Preview Prune (&gt;30d)</span>
+          </button>
+          <button type="button" class="btn btn-xs btn-warning" ng-disabled="storageHealthState.loading" ng-click="pruneOldVersions(30, false)">
+            <span class="fas fa-broom"></span>&nbsp;<span translate>Prune Old Versions (&gt;30d)</span>
+          </button>
+        </div>
+      </div>
+      <div class="alert alert-info small" ng-if="storageHealthState.pruneResult">
+        <span ng-if="storageHealthState.pruneResult.dryRun" translate>Preview:</span>
+        <strong>{{ storageHealthState.pruneResult.deletedFiles }}</strong> <span translate>archived files</span>
+        (<span class="st-ltr-value">{{ storageHealthState.pruneResult.reclaimedBytes | binary }}B</span>)
+        <span ng-if="!storageHealthState.pruneResult.dryRun" translate>reclaimed cleanly.</span>
+      </div>
+      <div class="alert alert-danger small" ng-if="storageHealthState.error">{{ storageHealthState.error }}</div>
+      <table class="table table-condensed table-striped">
+        <thead>
+          <tr>
+            <th translate>Folder</th>
+            <th translate>Drive Free</th>
+            <th translate>.stversions</th>
+            <th translate>Conflicts</th>
+            <th translate>Health</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr ng-repeat="f in storageHealthState.report.folders track by f.id">
+            <td><strong>{{ f.label || f.id }}</strong></td>
+            <td class="st-ltr-value">{{ f.driveFreeBytes | binary }}B ({{ f.freePct | number:1 }}%)</td>
+            <td class="st-ltr-value">{{ f.versionsBytes | binary }}B ({{ f.versionsFiles }})</td>
+            <td class="st-ltr-value">{{ f.conflictBytes | binary }}B ({{ f.conflictFiles }})</td>
+            <td>
+              <span class="label" ng-class="f.status === 'critical' ? 'label-danger' : (f.status === 'warn' ? 'label-warning' : 'label-success')">
+                {{ f.status.toUpperCase() }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">

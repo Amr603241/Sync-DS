@@ -46,7 +46,12 @@
           <button type="button" class="btn btn-sm btn-default" ng-click="quickShareInvite($event)">
             <span class="fas fa-share-alt" aria-hidden="true"></span>&nbsp;<span translate>Quick Share</span>
           </button>
+          <button type="button" class="btn btn-sm btn-info" ng-disabled="deployKitState.busy" ng-click="downloadMultiPCDeployKit()">
+            <span class="fas fa-laptop-medical" aria-hidden="true"></span>&nbsp;<span translate>Export Multi-PC Deploy Script (.ps1)</span>
+          </button>
         </div>
+        <p class="text-success small" ng-if="deployKitState.message">{{ deployKitState.message }}</p>
+        <p class="text-danger small" ng-if="deployKitState.error">{{ deployKitState.error }}</p>
         <p class="help-block st-qr-profile-note" translate>
           Send this single token to your other device and paste it in "Add Remote Device" for instant pairing without private keys.
         </p>

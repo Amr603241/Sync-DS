@@ -25,3 +25,7 @@ func (unsupportedAutoStartManager) Status(_ context.Context) (AutoStartStatus, e
 func (unsupportedAutoStartManager) SetEnabled(_ context.Context, _ bool, _ []string) error {
 	return ErrAutoStartUnsupported
 }
+
+func (unsupportedAutoStartManager) SetTrayEnabled(_ context.Context, _ bool, _ []string) error {
+	return ErrAutoStartUnsupported
+}

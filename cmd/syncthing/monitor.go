@@ -46,45 +46,50 @@ const (
 	panicUploadNoticeWait = 10 * time.Second
 )
 
+func (c *serveCmd) openLogFileWriter() (io.Writer, string) {
+	logFile := locations.Get(locations.LogFile)
+	if logFile == "-" {
+		return nil, ""
+	}
+	if expanded, err := fs.ExpandTilde(logFile); err == nil {
+		logFile = expanded
+	}
+	var fileDst io.Writer
+	var err error
+	open := func(name string) (io.WriteCloser, error) {
+		return newAutoclosedFile(name, logFileAutoCloseDelay, logFileMaxOpenTime)
+	}
+	if c.LogMaxSize > 0 {
+		fileDst, err = newRotatedFile(logFile, open, int64(c.LogMaxSize), c.LogMaxFiles)
+	} else {
+		fileDst, err = open(logFile)
+	}
+	if err != nil {
+		slog.Error("Failed to set up logging to file, proceeding with logging to stdout only", slogutil.Error(err))
+		return nil, ""
+	}
+	if build.IsWindows {
+		// Translate line breaks to Windows standard
+		fileDst = osutil.ReplacingWriter{
+			Writer: fileDst,
+			From:   '\n',
+			To:     []byte{'\r', '\n'},
+		}
+	}
+	return fileDst, logFile
+}
+
 func (c *serveCmd) monitorMain() {
 	var dst io.Writer = os.Stdout
 
-	logFile := locations.Get(locations.LogFile)
-	if logFile != "-" {
-		if expanded, err := fs.ExpandTilde(logFile); err == nil {
-			logFile = expanded
-		}
-		var fileDst io.Writer
-		var err error
-		open := func(name string) (io.WriteCloser, error) {
-			return newAutoclosedFile(name, logFileAutoCloseDelay, logFileMaxOpenTime)
-		}
-		if c.LogMaxSize > 0 {
-			fileDst, err = newRotatedFile(logFile, open, int64(c.LogMaxSize), c.LogMaxFiles)
-		} else {
-			fileDst, err = open(logFile)
-		}
-		if err != nil {
-			slog.Error("Failed to set up logging to file, proceeding with logging to stdout only", slogutil.Error(err))
-		} else {
-			if build.IsWindows {
-				// Translate line breaks to Windows standard
-				fileDst = osutil.ReplacingWriter{
-					Writer: fileDst,
-					From:   '\n',
-					To:     []byte{'\r', '\n'},
-				}
-			}
-
-			// Log to both stdout and file. Unlike io.MultiWriter, this
-			// does not abort writing to the remaining writers if one of
-			// them fails, which matters because stdout may not be a
-			// valid writer at all (e.g. when started detached from any
-			// console on Windows).
-			dst = osutil.TolerantMultiWriter{dst, fileDst}
-
-			slog.Info("Saved log output", slogutil.FilePath(logFile))
-		}
+	if fileDst, logFile := c.openLogFileWriter(); fileDst != nil {
+		// Log to both stdout and file. Unlike io.MultiWriter, this
+		// does not abort writing to the remaining writers if one of
+		// them fails, which matters because stdout may not be a
+		// valid writer at all (e.g. when started detached from any
+		// console on Windows).
+		dst = osutil.TolerantMultiWriter{dst, fileDst}
+		slog.Info("Saved log output", slogutil.FilePath(logFile))
 	}
 
 	args := os.Args

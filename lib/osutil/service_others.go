@@ -33,11 +33,25 @@ func RunElevated(_ string, _ []string) error {
 	return ErrServiceUnsupported
 }
 
+// RunElevatedWithResult returns ErrServiceUnsupported on non-Windows platforms.
+func RunElevatedWithResult(_ context.Context, _ string, _ []string) (ElevationResult, error) {
+	return ElevationResult{}, ErrServiceUnsupported
+}
+
+// RunElevatedServiceWithResult returns ErrServiceUnsupported on non-Windows platforms.
+func RunElevatedServiceWithResult(_ context.Context, _ string, _ []string) (ElevationResult, error) {
+	return ElevationResult{}, ErrServiceUnsupported
+}
+
 func (unsupportedServiceManager) Status(_ context.Context) (ServiceStatus, error) {
 	return ServiceStatus{Supported: false}, nil
 }
 
 func (unsupportedServiceManager) Install(_ context.Context, _ string, _ []string) error {
+	return ErrServiceUnsupported
+}
+
+func (unsupportedServiceManager) Repair(_ context.Context, _ string, _ []string) error {
 	return ErrServiceUnsupported
 }
 

@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -21,17 +20,23 @@ import (
 )
 
 type serviceCmd struct {
-	Install   serviceInstallCmd   `cmd:"" help:"Install Sync DS as a Windows background service"`
-	Uninstall serviceUninstallCmd `cmd:"" help:"Uninstall the Sync DS Windows background service"`
-	Start     serviceStartCmd     `cmd:"" help:"Start the Sync DS Windows background service"`
-	Stop      serviceStopCmd      `cmd:"" help:"Stop the Sync DS Windows background service"`
+	Install          serviceInstallCmd          `cmd:"" help:"Install Sync DS as a Windows background service"`
+	Repair           serviceRepairCmd           `cmd:"" help:"Repair Sync DS Windows background service configuration and directory ACLs"`
+	Uninstall        serviceUninstallCmd        `cmd:"" help:"Uninstall the Sync DS Windows background service"`
+	Start            serviceStartCmd            `cmd:"" help:"Start the Sync DS Windows background service"`
+	Stop             serviceStopCmd             `cmd:"" help:"Stop the Sync DS Windows background service"`
 	Status           serviceStatusCmd           `cmd:"" help:"Show Sync DS Windows background service status"`
 	RestartAfterExit serviceRestartAfterExitCmd `cmd:"restart-after-exit" hidden:"1" help:"Wait for Windows service stop and start it again"`
 }
 
 type serviceInstallCmd struct {
 	Start       bool   `help:"Start the service immediately after installation"`
-	ServiceHome string `name:"service-home" placeholder:"PATH" help:"Persist explicit configuration and data directory for the service (defaults to --home or portable config.xml)"`
+	ServiceHome string `name:"service-home" placeholder:"PATH" help:"Persist explicit configuration and data directory (or 'portable' / 'shared')"`
+}
+
+type serviceRepairCmd struct {
+	Start       bool   `help:"Start the service immediately after repair"`
+	ServiceHome string `name:"service-home" placeholder:"PATH" help:"Override configuration and data directory (or 'portable' / 'shared')"`
 }
 
 type serviceUninstallCmd struct{}
@@ -41,41 +46,16 @@ type serviceStatusCmd struct{}
 type serviceRestartAfterExitCmd struct{}
 
 func resolveServiceDirArgs(overrideHome, exePath, confDir, dataDir string) []string {
-	if trimmed := strings.TrimSpace(overrideHome); trimmed != "" {
-		clean := filepath.Clean(trimmed)
-		if abs, err := filepath.Abs(clean); err == nil {
-			clean = abs
-		}
-		return []string{"--home=" + clean}
-	}
-
-	if exePath != "" {
-		exeDir := filepath.Clean(filepath.Dir(exePath))
-		if exeDir != "" && exeDir != "." {
-			portableCfg := filepath.Join(exeDir, "config.xml")
-			if info, err := os.Stat(portableCfg); err == nil && !info.IsDir() {
-				return []string{"--home=" + exeDir}
-			}
-		}
-	}
-
-	cleanConf := filepath.Clean(confDir)
-	cleanData := filepath.Clean(dataDir)
-	if cleanConf == cleanData && cleanConf != "" && cleanConf != "." {
-		return []string{"--home=" + cleanConf}
-	}
-	var args []string
-	if cleanConf != "" && cleanConf != "." {
-		args = append(args, "--config="+cleanConf)
-	}
-	if cleanData != "" && cleanData != "." {
-		args = append(args, "--data="+cleanData)
-	}
-	return args
+	return osutil.ResolveServiceDirArgs(osutil.ServiceDirOptions{
+		OverrideHome: overrideHome,
+		ExePath:      exePath,
+		ConfDir:      confDir,
+		DataDir:      dataDir,
+	})
 }
 
-func (c *serviceInstallCmd) Run() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+func runServiceInstallOrRepair(repair bool, start bool, overrideHome string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
 
 	exePath, err := os.Executable()
@@ -83,23 +63,38 @@ func (c *serviceInstallCmd) Run() error {
 		return fmt.Errorf("resolve executable: %w", err)
 	}
 	dirArgs := resolveServiceDirArgs(
-		c.ServiceHome,
+		overrideHome,
 		exePath,
 		locations.GetBaseDir(locations.ConfigBaseDir),
 		locations.GetBaseDir(locations.DataBaseDir),
 	)
 	mgr := osutil.DefaultServiceManager(osutil.DefaultServiceName)
-	if err := mgr.Install(ctx, exePath, dirArgs); err != nil {
-		return err
+	if repair {
+		if err := mgr.Repair(ctx, exePath, dirArgs); err != nil {
+			return err
+		}
+		fmt.Printf("Sync DS Windows service repaired (%s).\n", strings.Join(dirArgs, " "))
+	} else {
+		if err := mgr.Install(ctx, exePath, dirArgs); err != nil {
+			return err
+		}
+		fmt.Printf("Sync DS Windows service installed (%s).\n", strings.Join(dirArgs, " "))
 	}
-	fmt.Printf("Sync DS Windows service installed (%s).\n", strings.Join(dirArgs, " "))
-	if c.Start {
+	if start {
 		if err := mgr.Start(ctx); err != nil {
 			return err
 		}
 		fmt.Println("Sync DS Windows service started.")
 	}
 	return nil
+}
+
+func (c *serviceInstallCmd) Run() error {
+	return runServiceInstallOrRepair(false, c.Start, c.ServiceHome)
+}
+
+func (c *serviceRepairCmd) Run() error {
+	return runServiceInstallOrRepair(true, c.Start, c.ServiceHome)
 }
 
 func (*serviceUninstallCmd) Run() error {

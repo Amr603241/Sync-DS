@@ -309,8 +309,7 @@ func (s *service) deleteSystemBackupSnapshot(w http.ResponseWriter, r *http.Requ
 	sendJSON(w, map[string]bool{"ok": true})
 }
 
-func (s *service) getSystemProfile(w http.ResponseWriter, r *http.Request) {
-	name := ""
+func (s *service) buildLocalInviteBundle(folderFilter []string) (name string, uniqueAddrs []string, inviteTok string) {
 	var addrs []string
 	if dev, ok := s.cfg.Device(s.id); ok {
 		name = dev.Name
@@ -334,7 +333,7 @@ func (s *service) getSystemProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	seen := make(map[string]bool, len(addrs)+1)
-	uniqueAddrs := make([]string, 0, len(addrs)+1)
+	uniqueAddrs = make([]string, 0, len(addrs)+1)
 	for _, a := range addrs {
 		a = strings.TrimSpace(a)
 		if a == "" || seen[a] {
@@ -348,10 +347,10 @@ func (s *service) getSystemProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var folderHints []backup.InviteFolderHint
-	if rawFolders := strings.TrimSpace(r.URL.Query().Get("folders")); rawFolders != "" && s.cfg != nil {
+	if len(folderFilter) > 0 && s.cfg != nil {
 		cfgFolders := s.cfg.Folders()
-		for _, part := range strings.Split(rawFolders, ",") {
-			fid := strings.TrimSpace(part)
+		for _, raw := range folderFilter {
+			fid := strings.TrimSpace(raw)
 			if fid == "" {
 				continue
 			}
@@ -364,7 +363,16 @@ func (s *service) getSystemProfile(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	inviteTok, _, _ := backup.EncodeInviteTokenWithFolders(s.id, name, uniqueAddrs, folderHints)
+	inviteTok, _, _ = backup.EncodeInviteTokenWithFolders(s.id, name, uniqueAddrs, folderHints)
+	return name, uniqueAddrs, inviteTok
+}
+
+func (s *service) getSystemProfile(w http.ResponseWriter, r *http.Request) {
+	var folderFilter []string
+	if rawFolders := strings.TrimSpace(r.URL.Query().Get("folders")); rawFolders != "" {
+		folderFilter = strings.Split(rawFolders, ",")
+	}
+	name, uniqueAddrs, inviteTok := s.buildLocalInviteBundle(folderFilter)
 
 	profile := ConnectionProfile{
 		FormatVersion: 1,
@@ -381,6 +389,59 @@ func (s *service) getSystemProfile(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="sync-ds-profile-%s.syncthing-profile.json"`, shortID))
 	}
 	sendJSON(w, profile)
+}
+
+type deployKitRequest struct {
+	Folders           []string `json:"folders,omitempty"`
+	ServiceHomeMode   string   `json:"serviceHomeMode,omitempty"`
+	InstallDir        string   `json:"installDir,omitempty"`
+	EnableTray        *bool    `json:"enableTray,omitempty"`
+	InstallService    *bool    `json:"installService,omitempty"`
+	ConfigureFirewall *bool    `json:"configureFirewall,omitempty"`
+}
+
+func (s *service) postBackupDeployKit(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+	var req deployKitRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	_, _, inviteTok := s.buildLocalInviteBundle(req.Folders)
+	enableTray := true
+	if req.EnableTray != nil {
+		enableTray = *req.EnableTray
+	}
+	installSvc := true
+	if req.InstallService != nil {
+		installSvc = *req.InstallService
+	}
+	cfgFirewall := true
+	if req.ConfigureFirewall != nil {
+		cfgFirewall = *req.ConfigureFirewall
+	}
+
+	bundle, err := backup.GenerateDeployScript(backup.DeployKitOptions{
+		InviteToken:       inviteTok,
+		ServiceHomeMode:   req.ServiceHomeMode,
+		InstallDir:        req.InstallDir,
+		EnableTray:        enableTray,
+		InstallService:    installSvc,
+		ConfigureFirewall: cfgFirewall,
+	})
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	if dl := r.URL.Query().Get("download"); dl == "1" || dl == "true" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, bundle.ScriptName))
+		_, _ = io.WriteString(w, bundle.ScriptContent)
+		return
+	}
+	sendJSON(w, bundle)
 }
 
 func (s *service) postSystemInviteParse(w http.ResponseWriter, r *http.Request) {

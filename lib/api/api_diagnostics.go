@@ -7,9 +7,18 @@
 package api
 
 import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
 	"net/http"
+	"net/url"
+	"os"
+	"strconv"
 	"strings"
+	"time"
 
+	"github.com/syncthing/syncthing/lib/config"
 	"github.com/syncthing/syncthing/lib/diagnostics"
 	"github.com/syncthing/syncthing/lib/model"
 	"github.com/syncthing/syncthing/lib/protocol"
@@ -71,4 +80,151 @@ func (s *service) getSystemDiagnosticsDevices(w http.ResponseWriter, r *http.Req
 	sendJSON(w, map[string]any{
 		"devices": results,
 	})
+}
+
+func (s *service) buildPortTargets() []diagnostics.PortTarget {
+	targets := make([]diagnostics.PortTarget, 0, 4)
+
+	guiPort := 8384
+	guiAddr := s.cfg.GUI().Address()
+	if _, pStr, err := net.SplitHostPort(guiAddr); err == nil {
+		if p, err := strconv.Atoi(pStr); err == nil && p > 0 {
+			guiPort = p
+		}
+	}
+	targets = append(targets, diagnostics.PortTarget{Port: guiPort, Role: "gui", Protocol: "tcp"})
+
+	opts := s.cfg.Options()
+	seenSync := make(map[int]bool)
+	for _, rawAddr := range opts.RawListenAddresses {
+		p := 0
+		if rawAddr == "default" {
+			p = 22000
+		} else if u, err := url.Parse(rawAddr); err == nil && u.Port() != "" {
+			p, _ = strconv.Atoi(u.Port())
+		}
+		if p > 0 && !seenSync[p] {
+			seenSync[p] = true
+			targets = append(targets, diagnostics.PortTarget{Port: p, Role: "sync", Protocol: "tcp"})
+		}
+	}
+	if len(seenSync) == 0 {
+		targets = append(targets, diagnostics.PortTarget{Port: 22000, Role: "sync", Protocol: "tcp"})
+	}
+
+	if opts.LocalAnnEnabled && opts.LocalAnnPort > 0 {
+		targets = append(targets, diagnostics.PortTarget{Port: opts.LocalAnnPort, Role: "discovery", Protocol: "udp"})
+	}
+	return targets
+}
+
+func (s *service) getSyncDSPortsDiagnose(w http.ResponseWriter, r *http.Request) {
+	report := diagnostics.DiagnosePorts(r.Context(), os.Getpid(), s.buildPortTargets())
+	sendJSON(w, report)
+}
+
+type resolveGUIPortRequest struct {
+	TargetPort int `json:"targetPort,omitempty"`
+}
+
+func (s *service) postSyncDSPortsResolveGUI(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+	var req resolveGUIPortRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&req); err != nil && err != io.EOF {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	nextPort := req.TargetPort
+	if nextPort <= 0 {
+		report := diagnostics.DiagnosePorts(r.Context(), os.Getpid(), s.buildPortTargets())
+		for _, p := range report.Ports {
+			if p.Role == "gui" && p.SuggestedPort > 0 {
+				nextPort = p.SuggestedPort
+				break
+			}
+		}
+		if nextPort <= 0 {
+			nextPort = diagnostics.FindNextAvailablePort("tcp", 8384, nil)
+		}
+	}
+	if nextPort < 1024 || nextPort > 65535 {
+		writeJSONError(w, http.StatusBadRequest, fmt.Errorf("no valid fallback port available (%d)", nextPort))
+		return
+	}
+
+	curAddr := s.cfg.GUI().Address()
+	host, _, err := net.SplitHostPort(curAddr)
+	if err != nil || host == "" {
+		host = "127.0.0.1"
+	}
+	newAddr := net.JoinHostPort(host, strconv.Itoa(nextPort))
+
+	waiter, err := s.cfg.Modify(func(cfg *config.Configuration) {
+		cfg.GUI.RawAddress = newAddr
+	})
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err)
+		return
+	}
+	waiter.Wait()
+	if err := s.cfg.Save(); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err)
+		return
+	}
+	s.maybeCreateAutoSnapshot()
+
+	scheme := "http"
+	if s.cfg.GUI().UseTLS() {
+		scheme = "https"
+	}
+	sendJSON(w, map[string]any{
+		"address":         newAddr,
+		"port":            nextPort,
+		"url":             scheme + "://" + newAddr,
+		"requiresRestart": true,
+	})
+}
+
+func (s *service) buildStorageInputs() []diagnostics.FolderStorageInput {
+	folders := s.cfg.Folders()
+	inputs := make([]diagnostics.FolderStorageInput, 0, len(folders))
+	for _, f := range folders {
+		inputs = append(inputs, diagnostics.FolderStorageInput{
+			ID:             f.ID,
+			Label:          f.Label,
+			Path:           f.Path,
+			MinDiskFreePct: f.MinDiskFree.BaseValue(),
+		})
+	}
+	return inputs
+}
+
+func (s *service) getSyncDSStorageHealth(w http.ResponseWriter, _ *http.Request) {
+	report := diagnostics.AnalyzeStorageHealth(s.buildStorageInputs(), time.Now())
+	sendJSON(w, report)
+}
+
+type storagePruneRequest struct {
+	FolderID      string `json:"folderId,omitempty"`
+	OlderThanDays int    `json:"olderThanDays"`
+	DryRun        bool   `json:"dryRun"`
+}
+
+func (s *service) postSyncDSStoragePrune(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+	var req storagePruneRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+	if req.OlderThanDays <= 0 {
+		req.OlderThanDays = 30
+	}
+	res, err := diagnostics.PruneOldVersions(s.buildStorageInputs(), strings.TrimSpace(req.FolderID), req.OlderThanDays, req.DryRun, time.Now())
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+	sendJSON(w, res)
 }

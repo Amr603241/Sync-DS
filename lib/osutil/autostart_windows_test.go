@@ -101,4 +101,26 @@ func TestRegistryAutoStartManager(t *testing.T) {
 	if status.Enabled {
 		t.Fatalf("expected Enabled=false after SetEnabled(false), got %+v", status)
 	}
+
+	// Verify Tray autostart registration independently
+	if trayCmd := BuildTrayCommand(`C:\SyncDS\sync-ds.exe`, []string{`--home=C:\ProgramData\SyncDS`}); trayCmd != `C:\SyncDS\sync-ds.exe tray --home=C:\ProgramData\SyncDS` {
+		t.Fatalf("unexpected BuildTrayCommand (unquoted): %q", trayCmd)
+	}
+	if trayCmdSpaced := BuildTrayCommand(`C:\Program Files\SyncDS\sync-ds.exe`, []string{`--home=C:\Program Data\SyncDS`}); trayCmdSpaced != `"C:\Program Files\SyncDS\sync-ds.exe" tray "--home=C:\Program Data\SyncDS"` {
+		t.Fatalf("unexpected BuildTrayCommand (spaced): %q", trayCmdSpaced)
+	}
+	if err := mgr.SetTrayEnabled(ctx, true, []string{"--home=C:\\Test Home"}); err != nil {
+		t.Fatalf("SetTrayEnabled(true) failed: %v", err)
+	}
+	status, err = mgr.Status(ctx)
+	if err != nil || !status.TrayEnabled || !strings.Contains(status.TrayCommand, " tray ") {
+		t.Fatalf("expected TrayEnabled=true with tray command, got %+v err=%v", status, err)
+	}
+	if err := mgr.SetTrayEnabled(ctx, false, nil); err != nil {
+		t.Fatalf("SetTrayEnabled(false) failed: %v", err)
+	}
+	status, err = mgr.Status(ctx)
+	if err != nil || status.TrayEnabled {
+		t.Fatalf("expected TrayEnabled=false after disable, got %+v err=%v", status, err)
+	}
 }

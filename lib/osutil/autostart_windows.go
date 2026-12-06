@@ -59,19 +59,35 @@ func (m *registryAutoStartManager) Status(ctx context.Context) (AutoStartStatus,
 	defer key.Close()
 
 	val, _, err := key.GetStringValue(m.valueName)
-	if err != nil {
-		if errors.Is(err, registry.ErrNotExist) {
-			return status, nil
-		}
+	if err == nil {
+		status.Enabled = val != ""
+		status.Command = val
+	} else if !errors.Is(err, registry.ErrNotExist) {
 		return status, fmt.Errorf("read registry Run value %q: %w", m.valueName, err)
 	}
 
-	status.Enabled = val != ""
-	status.Command = val
+	if trayVal, _, trayErr := key.GetStringValue(m.trayValueName()); trayErr == nil {
+		status.TrayEnabled = trayVal != ""
+		status.TrayCommand = trayVal
+	} else if !errors.Is(trayErr, registry.ErrNotExist) {
+		return status, fmt.Errorf("read registry Run tray value %q: %w", m.trayValueName(), trayErr)
+	}
 	return status, nil
 }
 
+func (m *registryAutoStartManager) trayValueName() string {
+	return m.valueName + "Tray"
+}
+
 func (m *registryAutoStartManager) SetEnabled(ctx context.Context, enabled bool, launchArgs []string) error {
+	return m.setRegistryCommand(ctx, m.valueName, enabled, launchArgs, BuildLaunchCommand, m.valueName == "SyncDS")
+}
+
+func (m *registryAutoStartManager) SetTrayEnabled(ctx context.Context, enabled bool, launchArgs []string) error {
+	return m.setRegistryCommand(ctx, m.trayValueName(), enabled, launchArgs, BuildTrayCommand, false)
+}
+
+func (m *registryAutoStartManager) setRegistryCommand(ctx context.Context, valueName string, enabled bool, launchArgs []string, buildFn func(string, []string) string, migrateLegacySyncthing bool) error {
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("autostart update cancelled: %w", err)
 	}
@@ -86,8 +102,8 @@ func (m *registryAutoStartManager) SetEnabled(ctx context.Context, enabled bool,
 		}
 		defer key.Close()
 
-		if err := key.DeleteValue(m.valueName); err != nil && !errors.Is(err, registry.ErrNotExist) {
-			return fmt.Errorf("delete registry Run value %q: %w", m.valueName, err)
+		if err := key.DeleteValue(valueName); err != nil && !errors.Is(err, registry.ErrNotExist) {
+			return fmt.Errorf("delete registry Run value %q: %w", valueName, err)
 		}
 		return nil
 	}
@@ -96,7 +112,7 @@ func (m *registryAutoStartManager) SetEnabled(ctx context.Context, enabled bool,
 	if err != nil {
 		return fmt.Errorf("resolve executable path: %w", err)
 	}
-	cmdLine := BuildLaunchCommand(exePath, launchArgs)
+	cmdLine := buildFn(exePath, launchArgs)
 
 	key, _, err := registry.CreateKey(registry.CURRENT_USER, m.keyPath, registry.SET_VALUE)
 	if err != nil {
@@ -104,11 +120,11 @@ func (m *registryAutoStartManager) SetEnabled(ctx context.Context, enabled bool,
 	}
 	defer key.Close()
 
-	if err := key.SetStringValue(m.valueName, cmdLine); err != nil {
-		return fmt.Errorf("write registry Run value %q: %w", m.valueName, err)
+	if err := key.SetStringValue(valueName, cmdLine); err != nil {
+		return fmt.Errorf("write registry Run value %q: %w", valueName, err)
 	}
 	// Clean up legacy upstream autostart entry if migrating to SyncDS so the app doesn't launch twice.
-	if m.valueName == "SyncDS" {
+	if migrateLegacySyncthing {
 		_ = key.DeleteValue("Syncthing")
 	}
 	return nil

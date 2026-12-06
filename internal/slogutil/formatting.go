@@ -42,6 +42,12 @@ func SetLineFormat(f LineFormat) {
 	globalFormatter.LineFormat = f
 }
 
+// SetOutput replaces the destination writer used by the global slog handler.
+// It must be called during single-threaded startup before spawning background loggers.
+func SetOutput(w io.Writer) {
+	globalFormatter.out = w
+}
+
 var _ slog.Handler = (*formattingHandler)(nil)
 
 func (h *formattingHandler) Enabled(context.Context, slog.Level) bool {

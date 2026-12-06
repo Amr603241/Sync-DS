@@ -22,6 +22,7 @@ import (
 	"golang.org/x/sys/windows/svc/mgr"
 
 	"github.com/syncthing/syncthing/internal/slogutil"
+	"github.com/syncthing/syncthing/lib/locations"
 	"github.com/syncthing/syncthing/lib/osutil"
 	"github.com/syncthing/syncthing/lib/svcutil"
 )
@@ -37,9 +38,17 @@ func (s *syncthingWindowsService) Execute(_ []string, r <-chan svc.ChangeRequest
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// Ensure headless execution under Windows SCM.
+	// Ensure headless execution under Windows SCM and persist logs/errors cleanly.
 	s.cmd.NoBrowser = true
 	s.cmd.HideConsole = true
+
+	dataDir := locations.GetBaseDir(locations.DataBaseDir)
+	osutil.ClearServiceLastError(dataDir)
+	startTime := time.Now()
+	if fileDst, logFile := s.cmd.openLogFileWriter(); fileDst != nil {
+		slogutil.SetOutput(fileDst)
+		slog.Info("Windows service logging initialized", slogutil.FilePath(logFile))
+	}
 
 	done := make(chan svcutil.ExitStatus, 1)
 	go func() {
@@ -52,6 +61,13 @@ func (s *syncthingWindowsService) Execute(_ []string, r <-chan svc.ChangeRequest
 		select {
 		case status := <-done:
 			changes <- svc.Status{State: svc.StopPending}
+			if status == svcutil.ExitError {
+				if lines := slogutil.ErrorRecorder.Since(startTime); len(lines) > 0 {
+					osutil.WriteServiceLastError(dataDir, lines[len(lines)-1].Message)
+				} else {
+					osutil.WriteServiceLastError(dataDir, "Sync DS service exited unexpectedly; inspect syncthing.log for details")
+				}
+			}
 			if shouldAutoRestartService(status) {
 				if err := launchDetachedServiceRestart(); err != nil {
 					slog.Warn("Failed to launch detached Windows service restart helper; falling back to SCM recovery", slogutil.Error(err))

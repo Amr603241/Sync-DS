@@ -41,10 +41,12 @@ type OptionsConfiguration struct {
 	ScheduledBackupDir          string   `json:"scheduledBackupDir" xml:"scheduledBackupDir"`
 	ScheduledBackupPassphrase   string   `json:"scheduledBackupPassphrase" xml:"scheduledBackupPassphrase"`
 	ScheduledBackupRetention    int      `json:"scheduledBackupRetention" xml:"scheduledBackupRetention" default:"7"`
-	BandwidthProfile            string   `json:"bandwidthProfile" xml:"bandwidthProfile"`
-	QuietHoursEnabled           bool     `json:"quietHoursEnabled" xml:"quietHoursEnabled"`
-	QuietHoursStart             string   `json:"quietHoursStart" xml:"quietHoursStart" default:"23:00"`
-	QuietHoursEnd               string   `json:"quietHoursEnd" xml:"quietHoursEnd" default:"07:00"`
+	BandwidthProfile            string                  `json:"bandwidthProfile" xml:"bandwidthProfile"`
+	BandwidthSchedules          []BandwidthScheduleRule `json:"bandwidthSchedules,omitempty" xml:"bandwidthSchedule"`
+	BandwidthSnoozeUntil        string                  `json:"bandwidthSnoozeUntil,omitempty" xml:"bandwidthSnoozeUntil"`
+	QuietHoursEnabled           bool                    `json:"quietHoursEnabled" xml:"quietHoursEnabled"`
+	QuietHoursStart             string                  `json:"quietHoursStart" xml:"quietHoursStart" default:"23:00"`
+	QuietHoursEnd               string                  `json:"quietHoursEnd" xml:"quietHoursEnd" default:"07:00"`
 	NATEnabled                  bool     `json:"natEnabled" xml:"natEnabled" default:"true"`
 	NATLeaseM                   int      `json:"natLeaseMinutes" xml:"natLeaseMinutes" default:"60"`
 	NATRenewalM                 int      `json:"natRenewalMinutes" xml:"natRenewalMinutes" default:"30"`
@@ -103,6 +105,19 @@ type OptionsConfiguration struct {
 	DeprecatedMaxConcurrentScans int      `json:"-" xml:"maxConcurrentScans,omitempty"` // Deprecated: Do not use.
 }
 
+// BandwidthScheduleRule defines a recurring day/time bandwidth QoS rule persisted in config.xml.
+type BandwidthScheduleRule struct {
+	ID          string `json:"id" xml:"id,attr"`
+	Name        string `json:"name" xml:"name"`
+	Enabled     bool   `json:"enabled" xml:"enabled"`
+	Days        []int  `json:"days,omitempty" xml:"day"`
+	StartHHMM   string `json:"startHHMM" xml:"startHHMM"`
+	EndHHMM     string `json:"endHHMM" xml:"endHHMM"`
+	MaxSendKbps int    `json:"maxSendKbps" xml:"maxSendKbps"`
+	MaxRecvKbps int    `json:"maxRecvKbps" xml:"maxRecvKbps"`
+	Profile     string `json:"profile,omitempty" xml:"profile"`
+}
+
 func (opts OptionsConfiguration) Copy() OptionsConfiguration {
 	optsCopy := opts
 	optsCopy.RawListenAddresses = make([]string, len(opts.RawListenAddresses))
@@ -113,6 +128,15 @@ func (opts OptionsConfiguration) Copy() OptionsConfiguration {
 	copy(optsCopy.AlwaysLocalNets, opts.AlwaysLocalNets)
 	optsCopy.UnackedNotificationIDs = make([]string, len(opts.UnackedNotificationIDs))
 	copy(optsCopy.UnackedNotificationIDs, opts.UnackedNotificationIDs)
+	if len(opts.BandwidthSchedules) > 0 {
+		optsCopy.BandwidthSchedules = make([]BandwidthScheduleRule, len(opts.BandwidthSchedules))
+		for i, r := range opts.BandwidthSchedules {
+			optsCopy.BandwidthSchedules[i] = r
+			if len(r.Days) > 0 {
+				optsCopy.BandwidthSchedules[i].Days = slices.Clone(r.Days)
+			}
+		}
+	}
 	return optsCopy
 }
 

@@ -9,14 +9,19 @@ angular.module('syncthing.syncds')
                 });
             },
 
-            setAutoStart: function (enabled) {
-                return $http.post(urlbase + '/system/autostart', { enabled: !!enabled });
+            setAutoStart: function (enabled, trayEnabled) {
+                var payload = { enabled: !!enabled };
+                if (typeof trayEnabled === 'boolean') {
+                    payload.trayEnabled = trayEnabled;
+                }
+                return $http.post(urlbase + '/system/autostart', payload);
             },
 
-            manageWindowsService: function (action, elevate) {
+            manageWindowsService: function (action, elevate, serviceHomeMode) {
                 return $http.post(urlbase + '/system/daemon', {
                     action: action,
-                    elevate: !!elevate
+                    elevate: !!elevate,
+                    serviceHomeMode: serviceHomeMode || ''
                 }).then(function (resp) {
                     return resp.data;
                 });
@@ -31,6 +36,19 @@ angular.module('syncthing.syncds')
             setBandwidthProfile: function (profile) {
                 return $http.post(urlbase + '/system/bandwidth-profile', { profile: profile }).then(function (resp) {
                     return resp.data || { profile: profile };
+                });
+            },
+
+            saveBandwidthSchedule: function (schedules, snoozeMinutes) {
+                var payload = {};
+                if (Array.isArray(schedules)) {
+                    payload.schedules = schedules;
+                }
+                if (typeof snoozeMinutes === 'number') {
+                    payload.snoozeMinutes = snoozeMinutes;
+                }
+                return $http.post(urlbase + '/system/bandwidth-schedule', payload).then(function (resp) {
+                    return resp.data || {};
                 });
             },
 

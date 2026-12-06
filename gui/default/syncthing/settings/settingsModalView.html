@@ -352,6 +352,65 @@
               </div>
             </div>
           </div>
+
+          <div class="st-persistence-card">
+            <h5><span class="fas fa-calendar-alt" aria-hidden="true"></span>&nbsp;<span translate>Weekly QoS Bandwidth Schedules</span></h5>
+            <p class="help-block" translate>
+              Automatically throttle bandwidth during work hours and unlock full speed overnight or on weekends (0 KB/s = unlimited).
+            </p>
+            <div class="form-group">
+              <span class="label label-info" ng-if="bandwidthProfileState.activeSchedule">
+                <span translate>Active Rule:</span> {{ bandwidthProfileState.activeSchedule.name }}
+              </span>
+              <span class="label label-warning" ng-if="bandwidthProfileState.snoozed">
+                <span translate>Schedule Snoozed</span>
+              </span>
+            </div>
+            <div class="row" style="margin-bottom: 8px;">
+              <div class="col-sm-3"><input class="form-control input-sm" type="text" ng-model="bwScheduleDraft.name" placeholder="Work Hours" /></div>
+              <div class="col-sm-2"><input class="form-control input-sm st-ltr-value" type="text" ng-model="bwScheduleDraft.startHHMM" placeholder="08:00" /></div>
+              <div class="col-sm-2"><input class="form-control input-sm st-ltr-value" type="text" ng-model="bwScheduleDraft.endHHMM" placeholder="17:00" /></div>
+              <div class="col-sm-2"><input class="form-control input-sm st-ltr-value" type="number" min="0" ng-model="bwScheduleDraft.maxSendKbps" placeholder="Send KB/s" /></div>
+              <div class="col-sm-3">
+                <button type="button" class="btn btn-sm btn-default" ng-click="addBandwidthScheduleRule()">
+                  <span class="fas fa-plus"></span>&nbsp;<span translate>Add Rule</span>
+                </button>
+              </div>
+            </div>
+            <table class="table table-condensed" ng-if="tmpBandwidthSchedules && tmpBandwidthSchedules.length > 0">
+              <thead>
+                <tr>
+                  <th translate>Enabled</th>
+                  <th translate>Rule Name</th>
+                  <th translate>Window</th>
+                  <th translate>Send / Recv (KB/s)</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr ng-repeat="rule in tmpBandwidthSchedules track by $index">
+                  <td><input type="checkbox" ng-model="rule.enabled" /></td>
+                  <td><input class="form-control input-sm" type="text" ng-model="rule.name" /></td>
+                  <td class="st-ltr-value">{{ rule.startHHMM }} - {{ rule.endHHMM }}</td>
+                  <td class="st-ltr-value">{{ rule.maxSendKbps }} / {{ rule.maxRecvKbps }}</td>
+                  <td><button type="button" class="btn btn-xs btn-danger" ng-click="removeBandwidthScheduleRule($index)"><span class="fas fa-trash"></span></button></td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="form-group">
+              <button type="button" class="btn btn-sm btn-primary" ng-disabled="bwScheduleState.busy" ng-click="saveBandwidthSchedules()">
+                <span class="fas fa-save"></span>&nbsp;<span translate>Save QoS Schedules</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-warning" ng-if="!bandwidthProfileState.snoozed" ng-disabled="bwScheduleState.busy" ng-click="snoozeBandwidthSchedule(60)">
+                <span class="fas fa-pause-circle"></span>&nbsp;<span translate>Snooze 1 Hour</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-default" ng-if="bandwidthProfileState.snoozed" ng-disabled="bwScheduleState.busy" ng-click="snoozeBandwidthSchedule(0)">
+                <span class="fas fa-play-circle"></span>&nbsp;<span translate>Resume Schedule</span>
+              </button>
+            </div>
+            <p class="text-success small" ng-if="bwScheduleState.message">{{ bwScheduleState.message }}</p>
+            <p class="text-danger small" ng-if="bwScheduleState.error">{{ bwScheduleState.error }}</p>
+          </div>
         </div>
 
         <div id="settings-background" class="tab-pane">
@@ -365,7 +424,16 @@
                 </label>
               </div>
               <p class="help-block" ng-if="tmpPersistence.autoStartCommand">
-                <span translate>Startup command:</span> <code class="ng-binding">{{ tmpPersistence.autoStartCommand }}</code>
+                <span translate>Startup command:</span> <code class="ng-binding st-ltr-value">{{ tmpPersistence.autoStartCommand }}</code>
+              </p>
+              <div class="checkbox">
+                <label>
+                  <input id="AutoStartTrayWindows" type="checkbox" ng-model="tmpPersistence.trayAutoStartEnabled" />
+                  <span translate>Show Sync DS icon in Windows System Tray at login (sync-ds.exe tray)</span>
+                </label>
+              </div>
+              <p class="help-block" ng-if="tmpPersistence.trayCommand">
+                <span translate>Tray startup command:</span> <code class="ng-binding st-ltr-value">{{ tmpPersistence.trayCommand }}</code>
               </p>
             </div>
           </div>
@@ -403,9 +471,40 @@
                 Administrator UAC Required
               </span>
             </div>
+
+            <div class="form-group" ng-if="daemonStatus.service.installed">
+              <div class="small text-muted" ng-if="daemonStatus.service.binaryPath">
+                <span translate>Registered Service Command:</span>
+                <code class="st-ltr-value">{{ daemonStatus.service.binaryPath }}</code>
+              </div>
+              <div class="small text-muted" ng-if="daemonStatus.service.serviceHome">
+                <span translate>Service Data Directory:</span>
+                <code class="st-ltr-value">{{ daemonStatus.service.serviceHome }}</code>
+              </div>
+            </div>
+
+            <div class="alert alert-warning" ng-if="daemonStatus.service.lastError || daemonStatus.service.repairRecommended">
+              <strong translate>Service Diagnostics:</strong>
+              <span ng-if="daemonStatus.service.lastError">{{ daemonStatus.service.lastError }}</span>
+              <span ng-if="!daemonStatus.service.lastError && daemonStatus.service.repairReason">{{ daemonStatus.service.repairReason }}</span>
+              <span class="small text-muted" ng-if="daemonStatus.service.win32ExitCode"> (Win32 Exit {{ daemonStatus.service.win32ExitCode }})</span>
+            </div>
+
+            <div class="form-group">
+              <label for="ServiceHomeMode" translate>Service Data Directory Mode</label>
+              <select id="ServiceHomeMode" class="form-control input-sm" ng-model="tmpPersistence.serviceHomeMode">
+                <option value="" translate>Auto-detect (Current Profile or Portable config.xml)</option>
+                <option value="portable" translate>Portable (Store config &amp; data beside sync-ds.exe)</option>
+                <option value="shared" translate>Shared Machine Folder (C:\ProgramData\SyncDS)</option>
+              </select>
+            </div>
+
             <div class="form-group">
               <button type="button" class="btn btn-sm btn-primary" ng-if="!daemonStatus.service.installed" ng-disabled="serviceActionBusy" ng-click="manageWindowsService('installAndStart')">
                 <span class="fas fa-download"></span>&nbsp;<span translate>Install &amp; Start Service</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-primary" ng-if="daemonStatus.service.installed" ng-disabled="serviceActionBusy" ng-click="manageWindowsService('repair')">
+                <span class="fas fa-wrench"></span>&nbsp;<span translate>Repair &amp; Start Service</span>
               </button>
               <button type="button" class="btn btn-sm btn-success" ng-if="daemonStatus.service.installed && !daemonStatus.service.running" ng-disabled="serviceActionBusy" ng-click="manageWindowsService('start')">
                 <span class="fas fa-play"></span>&nbsp;<span translate>Start Service</span>

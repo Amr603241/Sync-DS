@@ -75,7 +75,7 @@
 
 ### 1. واجهة حديثة بـ 4 ثيمات ودعم عربي كامل (`RTL`)
 - **أربعة ثيمات مدمجة:** التبديل الفوري من الشريط العلوي بين `Auto` و`Light` و`Dark` و`Black OLED`.
-- **تعريب شامل واتجاه `RTL`:** دعم كامل للغة العربية عبر **`838` مفتاح ترجمة** متزامنة في [lang-ar.json](gui/default/assets/lang/lang-ar.json) و[lang-en.json](gui/default/assets/lang/lang-en.json)، مع عزل اتجاه المعرّفات والمسارات والأرقام التقنية (`Bidi Isolation`).
+- **تعريب شامل واتجاه `RTL`:** دعم كامل للغة العربية عبر **`902` مفتاح ترجمة** متزامنة في [lang-ar.json](gui/default/assets/lang/lang-ar.json) و[lang-en.json](gui/default/assets/lang/lang-en.json)، مع عزل اتجاه المعرّفات والمسارات والأرقام التقنية (`Bidi Isolation`).
 - **لوحة قياس وتشغيل فورية:** شريط ملخص حي (`Telemetry Strip`) يعرض حالة المزامنة، معدل الرفع والتنزيل، الأجهزة المتصلة، وحجم التخزين المحلي، مع حساب الوقت المتبقي للمزامنة (**Live ETA**) وقوالب المجلدات الذكية مع المشاركة الفورية.
 
 ### 2. الاقتران السريع وإدارة أسطول الأجهزة
@@ -94,10 +94,13 @@
 - **إحصائيات المزامنة (`Sync Analytics`):** تتبّع حجم التنزيل والرفع والملفات المتزامنة يومياً لمدة `30` يوماً مع مخطط بياني `SVG` مدمج وترتيب أكثر المجلدات نشاطاً.
 - **مركز الإشعارات وسجل النشاط وصحة الاتصال:** تجميع التنبيهات الحرجة وأوضاع السرعة السريعة (`Max Speed` / `Balanced` / `Eco`) وساعات الهدوء ومراقب حالة الاتصال مع كل جهاز.
 
-### 5. خدمة Windows دائمة والتحديث التلقائي المباشر
-- **خدمة خلفية أصلية (`SyncDS`):** تثبيت وإدارة Sync DS كخدمة Windows تعمل باستمرار حتى قبل تسجيل الدخول، إلى جانب وضع الحارس (`--always-on`).
-- **فحص البيئة الذكي (`sync-ds doctor`):** أداة تشخيص قرائية شاملة للتحقق من الهوية والمنافذ وجدار حماية Windows وحالة الخدمة ومساحة القرص الحرة مع دعم `--json`.
-- **تحديثات موقّعة من المستودع:** تحقق وتحديث مباشر من [Amr603241/Sync-DS Releases](https://github.com/Amr603241/Sync-DS/releases) مع التحقق بتوقيع ECDSA مدمج.
+### 5. خدمة Windows دائمة، أيقونة شريط المهام، وميزات الشركات
+- **خدمة خلفية أصلية موثوقة (`SyncDS`):** تثبيت وإدارة وإصلاح Sync DS كخدمة Windows عبر `--service-home=<path|portable|shared>` مع ضبط أذونات NTFS لحساب `LocalSystem` تلقائياً، ورفع صلاحيات UAC تفاعلي يلتقط رمز الخروج ورسالة الخطأ الحقيقية، وتشخيص أسباب التوقف من `Event Log` مع زر **"إصلاح وتشغيل الخدمة بنقرة واحدة"**.
+- **أيقونة شريط المهام الأصلية (`sync-ds tray`):** أيقونة Windows خفيفة بدون اعتماديات خارجية (`Pure Go / Win32 API`) بأربع حالات حية، قائمة سريعة عربية/إنجليزية (فتح اللوحة، إدارة الخدمة، `Pause/Resume All`، نسخ `STINV1` للحافظة، وفحص التحديثات)، وإشعارات سطح المكتب الأصلية.
+- **حزمة النشر السريع للأجهزة الجديدة (`sync-ds deploy-kit generate`):** تصدير سكربت `SyncDS-Deploy.ps1` ذاتي التشغيل لتهيئة الأجهزة الجديدة وضبط الجدار الناري والخدمة والأيقونة والاقتران التلقائي بضغطة واحدة.
+- **جدولة حدود السرعة الأسبوعية (`QoS Schedules`):** قواعد زمنية حسب الأيام والساعات (بما فيها القواعد العابرة لمنتصف الليل) مع خيار تجاوز مؤقت لمدة ساعة (`Snooze 1h`).
+- **كاشف تعارض المنافذ ومراقب القرص الذكي:** تحديد العملية أو نطاق `Hyper-V` الذي يحجز المنافذ (`8384` / `22000`) مع انتقال فوري لمنفذ آمن، ومراقبة مساحة القرص وحجم `.stversions` مع تنظيف انتقائي آمن للنسخ القديمة.
+- **فحص البيئة الذكي (`sync-ds doctor`) والتحديث الموقّع:** أداة تشخيص قرائية شاملة وتحديث مباشر موقّع بـ ECDSA من [Amr603241/Sync-DS Releases](https://github.com/Amr603241/Sync-DS/releases) مع آلية رجوع تلقائي عبر الويب عند تقييد GitHub API.
 
 ---
 
@@ -145,6 +148,15 @@
 # استعادة النسخة مع أخذ لقطة أمان مسبقة تلقائياً
 .\sync-ds.exe backup restore --in="D:\Backups\syncds-identity.stbackup" --passphrase="StrongPassword"
 
+# فحص وإصلاح خدمة Windows وتشغيلها كمسؤول
+.\sync-ds.exe service repair --service-home="shared" --start
+
+# تشغيل أيقونة شريط المهام في جلسة المستخدم
+.\sync-ds.exe tray
+
+# توليد سكربت نشر جاهز للأجهزة الجديدة
+.\sync-ds.exe deploy-kit generate --out="SyncDS-Deploy.ps1" --service-home="shared"
+
 # استعراض اللقطات التلقائية المحلية
 .\sync-ds.exe backup list
 ```
@@ -171,11 +183,11 @@ go run build.go build sync-ds
 
 | Area | Highlights |
 | :--- | :--- |
-| **UI & Bilingual RTL** | 4 themes (`Auto`, `Light`, `Dark`, `Black OLED`), live Telemetry Strip, real-time Sync ETA, Smart Folder Templates, and `838` synchronized `EN`/`AR` keys with Bidi isolation. |
-| **Quick Pairing & Fleet** | One-click `STINV1-...` invite tokens, rich device discovery cards (`LAN`/`WAN`/`Relay`), real-time Device ID validation, and `.syncds-devices.json` fleet roster import/export. |
+| **UI & Bilingual RTL** | 4 themes (`Auto`, `Light`, `Dark`, `Black OLED`), live Telemetry Strip, real-time Sync ETA, Smart Folder Templates, and `902` synchronized `EN`/`AR` keys with Bidi isolation. |
+| **Quick Pairing & Fleet** | One-click `STINV1-...` invite tokens, One-Click Multi-PC `SyncDS-Deploy.ps1` kit, rich device discovery cards (`LAN`/`WAN`/`Relay`), and `.syncds-devices.json` fleet roster import/export. |
 | **Encrypted Backups** | Password-protected `.stbackup` bundles (`PBKDF2-SHA256` + `AES-256-GCM`), Zip-Slip protection, automatic local snapshots, and scheduled directory backups. |
-| **Security & Insights** | `bcrypt`-hashed Quick Lock PIN with idle auto-lock & HTTP `423 Locked` guard, Conflict Manager (`.sync-conflict-*`), 30-day SVG Sync Analytics, Notification Center, and Bandwidth Profiles. |
-| **Windows Native & CLI** | Persistent `SyncDS` Windows Service + `--always-on` watchdog, read-only `sync-ds doctor` diagnostics (`--json`), and signed self-updates from `Amr603241/Sync-DS`. |
+| **Security & Insights** | `bcrypt`-hashed Quick Lock PIN (`423 Locked`), Conflict Manager (`.sync-conflict-*`), 30-day SVG Sync Analytics, Smart Disk Guard & `.stversions` Pruner, Weekly QoS Bandwidth Schedules, and Port Conflict Detector. |
+| **Windows Native & CLI** | Persistent `SyncDS` Windows Service (`--service-home`, NTFS ACL repair, UAC error capture, Event Log diagnostics), Pure-Go `sync-ds tray` system tray icon, `sync-ds doctor`, and signed self-updates from `Amr603241/Sync-DS`. |
 
 ### Quick Commands
 

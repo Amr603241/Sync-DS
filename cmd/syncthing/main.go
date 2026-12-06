@@ -125,6 +125,7 @@ type CLI struct {
 	ConfDir     string `name:"config" short:"C" placeholder:"PATH" env:"STCONFDIR" help:"Set configuration directory (config and keys)"`
 	DataDir     string `name:"data" short:"D" placeholder:"PATH" env:"STDATADIR" help:"Set data directory (database and logs)"`
 	HomeDir     string `name:"home" short:"H" placeholder:"PATH" env:"STHOMEDIR" help:"Set configuration and data directory"`
+	ElevateLog  string `name:"elevate-log" hidden:"1" help:"Internal path to write elevated command errors"`
 	VersionFlag bool   `name:"version" help:"Show current version, then exit"`
 
 	Serve serveCmd `cmd:"" help:"Run Syncthing (default)" default:"withargs"`
@@ -132,12 +133,14 @@ type CLI struct {
 
 	Browser  browserCmd   `cmd:"" help:"Open GUI in browser, then exit"`
 	Backup   backupCmd    `cmd:"" help:"Export, inspect, or restore configuration backups"`
-	Decrypt  decrypt.CLI  `cmd:"" help:"Decrypt or verify an encrypted folder"`
-	DeviceID deviceIDCmd  `cmd:"" help:"Show device ID, then exit"`
+	Decrypt   decrypt.CLI  `cmd:"" help:"Decrypt or verify an encrypted folder"`
+	DeployKit deployKitCmd `cmd:"deploy-kit" help:"Generate Multi-PC Windows deployment kits"`
+	DeviceID  deviceIDCmd  `cmd:"" help:"Show device ID, then exit"`
 	Doctor   doctorCmd    `cmd:"" help:"Run read-only local health and environment diagnostics"`
 	Generate generate.CLI `cmd:"" help:"Generate key and config, then exit"`
 	Paths    pathsCmd     `cmd:"" help:"Show configuration paths, then exit"`
 	Service  serviceCmd   `cmd:"" help:"Manage Sync DS Windows background service"`
+	Tray     trayCmd      `cmd:"" help:"Show Sync DS status and quick controls in the Windows system tray"`
 	Upgrade  upgradeCmd   `cmd:"" help:"Perform or check for upgrade, then exit"`
 	Version  versionCmd   `cmd:"" help:"Show current version, then exit"`
 	Debug    debugCmd     `cmd:"" help:"Various debugging commands"`
@@ -242,6 +245,9 @@ func main() {
 	}
 
 	err = ctx.Run()
+	if entrypoint.ElevateLog != "" && err != nil {
+		_ = os.WriteFile(entrypoint.ElevateLog, []byte(err.Error()), 0o600)
+	}
 	parser.FatalIfErrorf(err)
 }
 
