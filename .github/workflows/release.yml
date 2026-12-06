@@ -38,7 +38,7 @@ jobs:
         run: go vet ./...
 
       - name: Run Tests with Race Detector
-        run: go test -race ./lib/build/... ./lib/upgrade/... ./lib/backup/... ./lib/config/... ./lib/osutil/... ./lib/api/... ./cmd/syncthing/...
+        run: go test -race ./lib/build/... ./lib/upgrade/... ./lib/backup/... ./lib/stats/... ./lib/config/... ./lib/osutil/... ./lib/api/... ./cmd/syncthing/...
 
   build-release:
     name: Build ${{ matrix.goos }}-${{ matrix.goarch }}
@@ -133,8 +133,10 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.inputs.version || github.ref_name }}
+          name: Sync DS ${{ github.event.inputs.version || github.ref_name }}
           files: |
             dist/sync-ds-*
             dist/SHA256SUMS
           generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(github.event.inputs.version || github.ref_name, '-') }}
