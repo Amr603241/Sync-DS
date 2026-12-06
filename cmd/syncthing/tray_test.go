@@ -6,9 +6,12 @@
 
 package main
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
-func TestTrayCmdBuildOptions(t *testing.T) {
+func TestTrayCmdBuildOptionsAndWorkerArgs(t *testing.T) {
 	t.Parallel()
 	cmd := trayCmd{
 		GUIAddress: "http://127.0.0.1:8384",
@@ -18,5 +21,18 @@ func TestTrayCmdBuildOptions(t *testing.T) {
 	opts := cmd.buildOptions()
 	if opts.GUIAddress != "http://127.0.0.1:8384" || opts.APIKey != "abc123" || opts.Lang != "ar" {
 		t.Fatalf("unexpected tray options: %+v", opts)
+	}
+
+	gotArgs := cmd.workerArgs(`C:\ProgramData\SyncDS`)
+	wantArgs := []string{
+		`--home=C:\ProgramData\SyncDS`,
+		"tray",
+		"--tray-worker",
+		"--gui-address=http://127.0.0.1:8384",
+		"--api-key=abc123",
+		"--lang=ar",
+	}
+	if !slices.Equal(gotArgs, wantArgs) {
+		t.Fatalf("workerArgs mismatch: got %v, want %v", gotArgs, wantArgs)
 	}
 }

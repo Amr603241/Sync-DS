@@ -25,6 +25,7 @@ var (
 	user32               = windows.NewLazySystemDLL("user32.dll")
 	shell32              = windows.NewLazySystemDLL("shell32.dll")
 	kernel32             = windows.NewLazySystemDLL("kernel32.dll")
+	procFreeConsole      = kernel32.NewProc("FreeConsole")
 	procGetModuleHandleW = kernel32.NewProc("GetModuleHandleW")
 	procRegisterClassExW = user32.NewProc("RegisterClassExW")
 	procCreateWindowExW  = user32.NewProc("CreateWindowExW")
@@ -47,6 +48,7 @@ var (
 
 const (
 	wmNull           = 0x0000
+	wsExToolWindow   = 0x00000080
 	wmDestroy        = 0x0002
 	wmCommand        = 0x0111
 	wmLButtonDblClk  = 0x0203
@@ -154,6 +156,9 @@ var (
 )
 
 func runPlatformTray(ctx context.Context, opts Options) error {
+	// Detach from any inherited console host so only the system tray icon exists.
+	_, _, _ = procFreeConsole.Call()
+
 	mutex, err := acquireTrayMutex()
 	if err != nil {
 		return err
@@ -274,7 +279,7 @@ func (rt *trayRuntime) createWindow() (windows.Handle, error) {
 	}
 
 	hwnd, _, err := procCreateWindowExW.Call(
-		0,
+		wsExToolWindow,
 		uintptr(unsafe.Pointer(clsName)),
 		uintptr(unsafe.Pointer(wndName)),
 		0,

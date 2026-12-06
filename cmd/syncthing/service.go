@@ -107,8 +107,22 @@ func runServiceInstallOrRepair(repair bool, start bool, handoffPID int, override
 			return err
 		}
 		fmt.Println("Sync DS Windows service started.")
+		launchDetachedTrayIfInteractive(ctx, exePath, dirArgs)
 	}
 	return nil
+}
+
+func launchDetachedTrayIfInteractive(ctx context.Context, exePath string, dirArgs []string) {
+	if isSvc, err := osutil.IsRunningAsWindowsService(); err == nil && isSvc {
+		return
+	}
+	if exePath == "" {
+		return
+	}
+	// Enable HKCU tray autostart cleanly and launch the windowless tray icon in the user's session.
+	_ = osutil.DefaultAutoStartManager("SyncDS").SetTrayEnabled(ctx, true, dirArgs)
+	trayArgs := append(append([]string(nil), dirArgs...), "tray", "--tray-worker")
+	_ = osutil.LaunchDetachedCommand(exePath, trayArgs)
 }
 
 func launchDetachedHandoffStart(exePath string, dirArgs []string, waitPID int, homeDir string) error {

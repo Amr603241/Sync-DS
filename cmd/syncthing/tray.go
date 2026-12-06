@@ -8,7 +8,10 @@ package main
 
 import (
 	"context"
+	"os"
 	"os/signal"
+	"runtime"
+	"strings"
 	"syscall"
 
 	"github.com/syncthing/syncthing/lib/locations"
@@ -21,6 +24,7 @@ type trayCmd struct {
 	APIKey      string `name:"api-key" placeholder:"KEY" help:"Override Sync DS API key"`
 	Lang        string `name:"lang" placeholder:"CODE" help:"Preferred tray language (ar or en)"`
 	ShowConsole bool   `name:"console" help:"Keep console window attached instead of hiding it"`
+	Worker      bool   `name:"tray-worker" hidden:"1" help:"Run tray message loop detached without a console window"`
 }
 
 func (c *trayCmd) buildOptions() tray.Options {
@@ -32,7 +36,34 @@ func (c *trayCmd) buildOptions() tray.Options {
 	}
 }
 
+func (c *trayCmd) workerArgs(homeDir string) []string {
+	var args []string
+	if cleanHome := strings.TrimSpace(homeDir); cleanHome != "" {
+		args = append(args, "--home="+cleanHome)
+	}
+	args = append(args, "tray", "--tray-worker")
+	if v := strings.TrimSpace(c.GUIAddress); v != "" {
+		args = append(args, "--gui-address="+v)
+	}
+	if v := strings.TrimSpace(c.APIKey); v != "" {
+		args = append(args, "--api-key="+v)
+	}
+	if v := strings.TrimSpace(c.Lang); v != "" {
+		args = append(args, "--lang="+v)
+	}
+	return args
+}
+
 func (c *trayCmd) Run() error {
+	// Detach immediately on Windows so launching from Explorer, Run key, or Terminal
+	// leaves ONLY the small notification-area icon and zero console/terminal window.
+	if !c.ShowConsole && !c.Worker && runtime.GOOS == "windows" {
+		if exePath, err := os.Executable(); err == nil && exePath != "" {
+			if err := osutil.LaunchDetachedCommand(exePath, c.workerArgs(locations.GetBaseDir(locations.ConfigBaseDir))); err == nil {
+				return nil
+			}
+		}
+	}
 	if !c.ShowConsole {
 		osutil.HideConsole()
 	}

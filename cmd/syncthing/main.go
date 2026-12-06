@@ -446,7 +446,16 @@ func (c *serveCmd) runSyncthingApp(serviceCtx context.Context) svcutil.ExitStatu
 		return svcutil.ExitError
 
 	case !locked:
-		slog.Info("Seems to already be running, launching GUI instead (use --no-browser to prevent)")
+		slog.Info("Seems to already be running, launching GUI and tray icon instead (use --no-browser to prevent)")
+		if build.IsWindows {
+			if exePath, exeErr := os.Executable(); exeErr == nil && exePath != "" {
+				trayArgs := []string{"tray", "--tray-worker"}
+				if cfgDir := locations.GetBaseDir(locations.ConfigBaseDir); cfgDir != "" {
+					trayArgs = append([]string{"--home=" + cfgDir}, trayArgs...)
+				}
+				_ = osutil.LaunchDetachedCommand(exePath, trayArgs)
+			}
+		}
 		cmd := browserCmd{Verify: true}
 		if err := cmd.Run(); err != nil {
 			slog.Error("Failed to open browser", slogutil.Error(err))
