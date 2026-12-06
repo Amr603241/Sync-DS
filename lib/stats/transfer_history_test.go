@@ -162,3 +162,30 @@ func TestTransferHistoryServeEventsAndSampling(t *testing.T) {
 		t.Fatalf("unexpected persisted summary after shutdown: %+v", sum)
 	}
 }
+
+func BenchmarkTransferHistorySummary(b *testing.B) {
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.Local)
+	th := newTransferHistoryWithFuncs(
+		nil,
+		nil,
+		func() (int64, int64) { return 0, 0 },
+		func() time.Time { return now },
+		time.Second,
+		time.Second,
+	)
+	for i := range 30 {
+		cur := now.AddDate(0, 0, -i)
+		th.now = func() time.Time { return cur }
+		th.RecordTransfer(1024*int64(i+1), 2048*int64(i+1))
+		th.RecordFileSynced("docs")
+	}
+	th.now = func() time.Time { return now }
+
+	b.ResetTimer()
+	for range b.N {
+		sum := th.Summary(30)
+		if len(sum.Daily) != 30 {
+			b.Fatalf("expected 30 days, got %d", len(sum.Daily))
+		}
+	}
+}

@@ -24,6 +24,7 @@
   <link href="assets/css/tree.css" rel="stylesheet"/>
   <link href="assets/css/tokens.css" rel="stylesheet"/>
   <link href="assets/css/overrides.css" rel="stylesheet"/>
+  <link href="assets/css/syncds-features.css" rel="stylesheet"/>
   <link href="assets/css/theme.css" rel="stylesheet"/>
 </head>
 
@@ -967,7 +968,7 @@
           </div>
 
           <!-- Remote devices -->
-          <div class="st-section-header">
+          <div id="st-section-devices" class="st-section-header">
             <h3><span translate>Remote Devices</span> <span ng-if="otherDevices().length > 1"> ({{otherDevices().length}})</span></h3>
             <div class="st-filter-bar input-group input-group-sm" ng-if="otherDevices().length > 3">
               <input type="text" class="form-control" ng-model="$parent.deviceSearchQuery" placeholder="{{'Filter devices…' | translate}}" aria-label="{{'Filter devices…' | translate}}" autocomplete="off" spellcheck="false" />
@@ -1227,6 +1228,78 @@
       </div> <!-- /row -->
 
     </div> <!-- /container -->
+
+    <!-- Responsive Mobile Bottom Dock -->
+    <nav class="st-mobile-dock visible-xs" ng-if="authenticated && !quickLock.locked" aria-label="{{'Mobile Quick Navigation' | translate}}">
+      <button type="button" class="st-mobile-dock-btn" ng-click="scrollToSection('folder_list')">
+        <span class="far fa-folder" aria-hidden="true"></span>
+        <span translate>Folders</span>
+      </button>
+      <button type="button" class="st-mobile-dock-btn" ng-click="scrollToSection('st-section-devices')">
+        <span class="fas fa-laptop" aria-hidden="true"></span>
+        <span translate>Devices</span>
+      </button>
+      <button type="button" class="st-mobile-dock-btn" ng-click="openAnalyticsModal()">
+        <span class="fas fa-chart-bar" aria-hidden="true"></span>
+        <span translate>Analytics</span>
+      </button>
+      <button type="button" class="st-mobile-dock-btn" ng-click="openConflictManager()">
+        <span class="fas fa-clone" aria-hidden="true"></span>
+        <span translate>Conflicts</span>
+      </button>
+      <button type="button" class="st-mobile-dock-btn" ng-click="toggleMobileDrawer(true)" aria-expanded="{{mobileDrawerOpen}}">
+        <span class="fas fa-bars" aria-hidden="true"></span>
+        <span translate>Menu</span>
+      </button>
+    </nav>
+
+    <!-- Slide-out Mobile Drawer (RTL/LTR aware) -->
+    <div class="st-mobile-drawer-backdrop visible-xs" ng-if="authenticated && mobileDrawerOpen" ng-click="toggleMobileDrawer(false)"></div>
+    <aside class="st-mobile-drawer visible-xs" ng-if="authenticated" ng-class="{'is-open': mobileDrawerOpen}" aria-label="{{'Mobile Navigation Drawer' | translate}}">
+      <div class="st-mobile-drawer-head">
+        <strong>Sync DS &middot; {{thisDeviceName()}}</strong>
+        <button type="button" class="btn btn-xs btn-default st-touch-target" ng-click="toggleMobileDrawer(false)" aria-label="{{'Close' | translate}}">
+          <span class="fas fa-times" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="st-mobile-drawer-body">
+        <div class="st-mobile-drawer-section">
+          <div class="small text-muted" translate>Quick Actions</div>
+          <button type="button" class="btn btn-default btn-block st-touch-target" ng-click="toggleMobileDrawer(false); openNotificationCenter()">
+            <span class="fas fa-bell" aria-hidden="true"></span>&nbsp;<span translate>Notifications Center</span>
+            <span class="badge st-notif-badge" ng-if="notificationCenterCount() > 0">{{ notificationCenterCount() }}</span>
+          </button>
+          <button type="button" class="btn btn-default btn-block st-touch-target" ng-click="toggleMobileDrawer(false); openDeviceDiagnostics()">
+            <span class="fas fa-stethoscope" aria-hidden="true"></span>&nbsp;<span translate>Connection Health</span>
+          </button>
+          <button type="button" class="btn btn-default btn-block st-touch-target" ng-click="toggleMobileDrawer(false); openActivityModal()">
+            <span class="fas fa-stream" aria-hidden="true"></span>&nbsp;<span translate>Activity Feed</span>
+          </button>
+          <button type="button" class="btn btn-default btn-block st-touch-target" ng-if="quickLock.pinConfigured" ng-click="toggleMobileDrawer(false); lockGUI()">
+            <span class="fas fa-lock" aria-hidden="true"></span>&nbsp;<span translate>Lock Screen</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-block st-touch-target" ng-click="toggleMobileDrawer(false); showSettings()">
+            <span class="fas fa-cog" aria-hidden="true"></span>&nbsp;<span translate>Settings</span>
+          </button>
+        </div>
+        <div class="st-mobile-drawer-section" ng-if="themes.length > 1">
+          <div class="small text-muted" translate>GUI Theme</div>
+          <div class="st-quick-share-grid">
+            <button type="button" class="btn btn-sm st-touch-target" ng-repeat="theme in ['auto', 'light', 'dark', 'black', 'default']" ng-if="themes.indexOf(theme) !== -1" ng-class="config.gui.theme === theme ? 'btn-primary' : 'btn-default'" ng-click="setQuickTheme(theme)">
+              {{ themeName(theme) }}
+            </button>
+          </div>
+        </div>
+        <div class="st-mobile-drawer-section">
+          <div class="small text-muted" translate>Bandwidth Profile</div>
+          <div class="st-quick-share-grid">
+            <button type="button" class="btn btn-sm st-touch-target" ng-class="!bandwidthProfileState.profile || bandwidthProfileState.profile === 'unlimited' ? 'btn-primary' : 'btn-default'" ng-click="setBandwidthProfile('unlimited')" translate>Max Speed</button>
+            <button type="button" class="btn btn-sm st-touch-target" ng-class="bandwidthProfileState.profile === 'balanced' ? 'btn-primary' : 'btn-default'" ng-click="setBandwidthProfile('balanced')" translate>Balanced</button>
+            <button type="button" class="btn btn-sm st-touch-target" ng-class="bandwidthProfileState.profile === 'eco' ? 'btn-primary' : 'btn-default'" ng-click="setBandwidthProfile('eco')" translate>Eco Mode</button>
+          </div>
+        </div>
+      </div>
+    </aside>
   </div> <!-- /ng-cloak -->
 
   <ng-include src="'syncthing/core/networkErrorDialogView.html'"></ng-include>
@@ -1298,6 +1371,13 @@
   <script type="text/javascript" src="syncthing/core/notificationDirective.js"></script>
   <script type="text/javascript" src="syncthing/core/pathIsSubDirDirective.js"></script>
   <script type="text/javascript" src="syncthing/core/popoverDirective.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/module.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/backupService.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/inviteService.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/securityLockService.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/insightsService.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/persistenceService.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/telemetryHelpers.js"></script>
   <script type="text/javascript" src="syncthing/core/syncthingController.js"></script>
   <script type="text/javascript" src="syncthing/core/tooltipDirective.js"></script>
   <script type="text/javascript" src="syncthing/core/lazyCollapseDirective.js"></script>

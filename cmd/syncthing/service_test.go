@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/syncthing/syncthing/lib/svcutil"
 )
 
 func TestResolveServiceDirArgs(t *testing.T) {
@@ -50,5 +52,32 @@ func TestResolveServiceDirArgs(t *testing.T) {
 	want = []string{"--config=" + cfgDir, "--data=" + dataDir}
 	if !slices.Equal(got, want) {
 		t.Fatalf("split dir mismatch: got %v, want %v", got, want)
+	}
+}
+
+func TestShouldAutoRestartService(t *testing.T) {
+	t.Parallel()
+	if !shouldAutoRestartService(svcutil.ExitUpgrade) {
+		t.Fatal("expected ExitUpgrade to trigger service restart")
+	}
+	if !shouldAutoRestartService(svcutil.ExitRestart) {
+		t.Fatal("expected ExitRestart to trigger service restart")
+	}
+	if shouldAutoRestartService(svcutil.ExitSuccess) || shouldAutoRestartService(svcutil.ExitError) {
+		t.Fatal("did not expect normal stop or error to trigger restart helper")
+	}
+}
+
+func TestCleanupOldUpgradeBinaryForPath(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "sync-ds.exe")
+	old := bin + ".old"
+	if err := os.WriteFile(old, []byte("old-bytes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cleanupOldUpgradeBinaryForPath(bin)
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatalf("expected .old binary cleaned up, stat err=%v", err)
 	}
 }

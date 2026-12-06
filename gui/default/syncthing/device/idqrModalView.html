@@ -26,6 +26,17 @@
           <span class="label label-info st-ltr-value" ng-if="localInvite.code">{{ localInvite.code }}</span>
         </div>
         <div class="well well-sm text-monospace select-on-click st-ltr-value st-invite-token-box">{{ localInvite.inviteToken }}</div>
+        <div class="st-invite-bundle-picker" ng-if="folderList().length > 0">
+          <div class="small text-muted" style="margin-bottom: 6px;">
+            <span class="fas fa-folder-plus" aria-hidden="true"></span>&nbsp;<span translate>Include Folders in Quick Bundle (Optional)</span>:
+          </div>
+          <div class="st-quick-share-grid">
+            <label class="st-quick-share-pill" ng-repeat="folder in folderList() track by folder.id">
+              <input type="checkbox" ng-model="inviteBundle.selected[folder.id]" ng-change="refreshLocalInviteBundle()" />
+              <span>{{ folder.label || folder.id }}</span>
+            </label>
+          </div>
+        </div>
         <div class="st-invite-actions">
           <button type="button" class="btn btn-sm" ng-class="inviteCopied ? 'btn-success' : 'btn-primary'" ng-click="copyInviteToken($event)">
             <span class="fa" ng-class="inviteCopied ? 'fa-check' : 'fa-clone'" aria-hidden="true"></span>&nbsp;

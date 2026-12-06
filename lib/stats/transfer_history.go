@@ -227,7 +227,7 @@ func (h *TransferHistory) Summary(days int) AnalyticsSummary {
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 
 	daily := make([]DailyTransferStat, 0, days)
-	folderTotals := make(map[string]int64)
+	var folderTotals map[string]int64
 	var totalIn, totalOut, totalFiles int64
 
 	for offset := days - 1; offset >= 0; offset-- {
@@ -240,7 +240,9 @@ func (h *TransferHistory) Summary(days int) AnalyticsSummary {
 				FilesSynced: existing.FilesSynced,
 			}
 			if len(existing.Folders) > 0 {
-				entry.Folders = maps.Clone(existing.Folders)
+				if folderTotals == nil {
+					folderTotals = make(map[string]int64, len(existing.Folders))
+				}
 				for folderID, count := range existing.Folders {
 					folderTotals[folderID] += count
 				}
@@ -254,23 +256,28 @@ func (h *TransferHistory) Summary(days int) AnalyticsSummary {
 		}
 	}
 
-	topFolders := make([]FolderTransferRank, 0, len(folderTotals))
-	for folderID, count := range folderTotals {
-		if count > 0 {
-			topFolders = append(topFolders, FolderTransferRank{
-				FolderID:    folderID,
-				FilesSynced: count,
-			})
+	var topFolders []FolderTransferRank
+	if len(folderTotals) > 0 {
+		topFolders = make([]FolderTransferRank, 0, len(folderTotals))
+		for folderID, count := range folderTotals {
+			if count > 0 {
+				topFolders = append(topFolders, FolderTransferRank{
+					FolderID:    folderID,
+					FilesSynced: count,
+				})
+			}
 		}
-	}
-	slices.SortFunc(topFolders, func(a, b FolderTransferRank) int {
-		if c := cmp.Compare(b.FilesSynced, a.FilesSynced); c != 0 {
-			return c
+		slices.SortFunc(topFolders, func(a, b FolderTransferRank) int {
+			if c := cmp.Compare(b.FilesSynced, a.FilesSynced); c != 0 {
+				return c
+			}
+			return cmp.Compare(a.FolderID, b.FolderID)
+		})
+		if len(topFolders) > analyticsMaxTopFolders {
+			topFolders = topFolders[:analyticsMaxTopFolders]
 		}
-		return cmp.Compare(a.FolderID, b.FolderID)
-	})
-	if len(topFolders) > analyticsMaxTopFolders {
-		topFolders = topFolders[:analyticsMaxTopFolders]
+	} else {
+		topFolders = []FolderTransferRank{}
 	}
 
 	return AnalyticsSummary{

@@ -280,16 +280,44 @@ func upgradeToURLWithSHA(archiveName, binary, url, expectedSHA256 string) error 
 	defer os.Remove(fname)
 
 	old := binary + ".old"
-	os.Remove(old)
-	err = os.Rename(binary, old)
-	if err != nil {
+	_ = retryFileOp(4, 250*time.Millisecond, func() error {
+		err := os.Remove(old)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	})
+	if err := retryFileOp(4, 250*time.Millisecond, func() error {
+		return os.Rename(binary, old)
+	}); err != nil {
 		return err
 	}
-	if err := os.Rename(fname, binary); err != nil {
-		os.Rename(old, binary)
+	if err := retryFileOp(4, 250*time.Millisecond, func() error {
+		return os.Rename(fname, binary)
+	}); err != nil {
+		_ = retryFileOp(3, 150*time.Millisecond, func() error {
+			return os.Rename(old, binary)
+		})
 		return err
 	}
 	return nil
+}
+
+func retryFileOp(attempts int, delay time.Duration, op func() error) error {
+	if attempts < 1 {
+		attempts = 1
+	}
+	var lastErr error
+	for i := range attempts {
+		lastErr = op()
+		if lastErr == nil {
+			return nil
+		}
+		if i < attempts-1 && delay > 0 {
+			time.Sleep(delay)
+		}
+	}
+	return lastErr
 }
 
 func readRelease(archiveName, dir, url, expectedSHA256 string) (string, error) {

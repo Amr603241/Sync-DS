@@ -44,6 +44,32 @@ func TestInviteTokenRoundTripAndValidation(t *testing.T) {
 			t.Fatalf("bad token %q: expected ErrInvalidInviteToken, got %v", bad, err)
 		}
 	}
+
+	// Quick Bundle with optional folder hints & deduplication
+	bundleStr, bundleMeta, err := EncodeInviteTokenWithFolders(
+		devID,
+		"Studio NAS",
+		[]string{"tcp://10.0.0.1:22000"},
+		[]InviteFolderHint{
+			{ID: "docs", Label: "Documents"},
+			{ID: "docs", Label: "Duplicate"},
+			{ID: " ", Label: "Blank"},
+			{ID: "media", Label: "Media"},
+		},
+	)
+	if err != nil {
+		t.Fatalf("EncodeInviteTokenWithFolders: %v", err)
+	}
+	if len(bundleMeta.Folders) != 2 {
+		t.Fatalf("expected 2 deduplicated folder hints, got %+v", bundleMeta.Folders)
+	}
+	parsedBundle, err := ParseInviteToken(bundleStr)
+	if err != nil {
+		t.Fatalf("ParseInviteToken bundle: %v", err)
+	}
+	if len(parsedBundle.Folders) != 2 || parsedBundle.Folders[0].ID != "docs" || parsedBundle.Folders[1].Label != "Media" {
+		t.Fatalf("unexpected parsed bundle folders: %+v", parsedBundle.Folders)
+	}
 }
 
 func TestDeviceRosterExportInspectAndImport(t *testing.T) {

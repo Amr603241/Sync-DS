@@ -49,6 +49,35 @@ func TestSmartFeaturesAPIEndpoints(t *testing.T) {
 		t.Fatalf("POST invite/parse: %d %s", rec.Code, rec.Body.String())
 	}
 
+	// 1b. Quick Bundle with ?folders=... in /rest/system/profile
+	fw, err := w.Modify(func(cfg *config.Configuration) {
+		cfg.Folders = append(cfg.Folders, config.FolderConfiguration{
+			ID:    "bundle-work",
+			Label: "Work Bundle",
+			Path:  t.TempDir(),
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fw.Wait()
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/rest/system/profile?folders=bundle-work,missing-folder", nil)
+	srv.getSystemProfile(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET profile with folders: %d %s", rec.Code, rec.Body.String())
+	}
+	var profBundle ConnectionProfile
+	_ = json.Unmarshal(rec.Body.Bytes(), &profBundle)
+	parsedBundle, err := backup.ParseInviteToken(profBundle.InviteToken)
+	if err != nil {
+		t.Fatalf("ParseInviteToken bundle: %v", err)
+	}
+	if len(parsedBundle.Folders) != 1 || parsedBundle.Folders[0].ID != "bundle-work" || parsedBundle.Folders[0].Label != "Work Bundle" {
+		t.Fatalf("expected 1 bundle folder hint, got %+v", parsedBundle.Folders)
+	}
+
 	// 2. Device roster export & dry-run import & apply
 	otherID := protocol.NewDeviceID([]byte{1, 2, 3, 4})
 	rosterPayload, _ := json.Marshal(backup.DeviceRoster{

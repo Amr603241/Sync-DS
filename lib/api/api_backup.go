@@ -347,7 +347,24 @@ func (s *service) getSystemProfile(w http.ResponseWriter, r *http.Request) {
 		uniqueAddrs = append(uniqueAddrs, "dynamic")
 	}
 
-	inviteTok, _, _ := backup.EncodeInviteToken(s.id, name, uniqueAddrs)
+	var folderHints []backup.InviteFolderHint
+	if rawFolders := strings.TrimSpace(r.URL.Query().Get("folders")); rawFolders != "" && s.cfg != nil {
+		cfgFolders := s.cfg.Folders()
+		for _, part := range strings.Split(rawFolders, ",") {
+			fid := strings.TrimSpace(part)
+			if fid == "" {
+				continue
+			}
+			if fCfg, ok := cfgFolders[fid]; ok {
+				folderHints = append(folderHints, backup.InviteFolderHint{
+					ID:    fCfg.ID,
+					Label: fCfg.Label,
+				})
+			}
+		}
+	}
+
+	inviteTok, _, _ := backup.EncodeInviteTokenWithFolders(s.id, name, uniqueAddrs, folderHints)
 
 	profile := ConnectionProfile{
 		FormatVersion: 1,

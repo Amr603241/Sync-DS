@@ -250,8 +250,32 @@
               <input type="checkbox" ng-model="currentFolder._addIgnores" >&nbsp;<span translate>Add ignore patterns</span>
             </label>
             <p translate class="help-block">Ignore patterns can only be added after the folder is created. If checked, an input field to enter ignore patterns will be presented after saving.</p>
+            <div class="st-ignore-presets-box" ng-if="ignorePresets.length > 0">
+              <strong class="st-ignore-presets-title"><span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Smart Ignore Presets (Apply Immediately on Save)</span></strong>
+              <div class="st-quick-share-grid">
+                <label class="st-quick-share-pill" ng-repeat="preset in ignorePresets track by preset.id" title="{{ preset.summary }}">
+                  <input type="checkbox" ng-model="currentFolder._presetIgnores[preset.id]" />
+                  <span>{{ preset.titleKey | translate }}</span>
+                  <small class="text-muted st-ltr-value">({{ preset.patterns.length }})</small>
+                </label>
+              </div>
+            </div>
           </div>
           <div ng-switch-default>
+            <div class="st-ignore-presets-box" ng-if="ignorePresets.length > 0">
+              <div class="st-toolbar-row">
+                <strong class="st-ignore-presets-title"><span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Smart Ignore Presets (1-Click Append)</span></strong>
+                <button type="button" class="btn btn-xs btn-default" ng-if="ignorePresetUndoStack.length > 0" ng-click="undoIgnorePreset()">
+                  <span class="fas fa-undo" aria-hidden="true"></span>&nbsp;<span translate>Undo Preset</span>
+                </button>
+              </div>
+              <div class="st-ignore-preset-chips">
+                <button type="button" class="btn btn-xs btn-default st-chip" ng-repeat="preset in ignorePresets track by preset.id" ng-click="applyIgnorePreset(preset)" tooltip data-original-title="{{ preset.summary }}">
+                  <span class="fas fa-plus-circle" aria-hidden="true"></span>&nbsp;<span>{{ preset.titleKey | translate }}</span>
+                </button>
+              </div>
+              <p class="help-block text-success st-preset-msg" ng-if="ignorePresetMessage" aria-live="polite">{{ ignorePresetMessage }}</p>
+            </div>
             <p translate>Enter ignore patterns, one per line.</p>
             <div ng-class="{'has-error': ignores.error != null}">
               <textarea class="form-control" name="ignoresText" rows="5" ng-model="ignores.text" ng-disabled="ignores.disabled"></textarea>

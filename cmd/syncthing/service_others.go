@@ -8,8 +8,16 @@
 
 package main
 
-import "github.com/syncthing/syncthing/lib/osutil"
+import (
+	"context"
+
+	"github.com/syncthing/syncthing/lib/osutil"
+)
 
 func runWindowsService(_ *serveCmd) error {
+	return osutil.ErrServiceUnsupported
+}
+
+func restartWindowsServiceAfterStop(_ context.Context, _ string) error {
 	return osutil.ErrServiceUnsupported
 }

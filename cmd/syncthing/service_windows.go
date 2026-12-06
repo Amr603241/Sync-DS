@@ -10,9 +10,16 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"os"
+	"os/exec"
+	"syscall"
+	"time"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
+	"golang.org/x/sys/windows/svc/mgr"
 
 	"github.com/syncthing/syncthing/internal/slogutil"
 	"github.com/syncthing/syncthing/lib/osutil"
@@ -45,6 +52,13 @@ func (s *syncthingWindowsService) Execute(_ []string, r <-chan svc.ChangeRequest
 		select {
 		case status := <-done:
 			changes <- svc.Status{State: svc.StopPending}
+			if shouldAutoRestartService(status) {
+				if err := launchDetachedServiceRestart(); err != nil {
+					slog.Warn("Failed to launch detached Windows service restart helper; falling back to SCM recovery", slogutil.Error(err))
+					changes <- svc.Status{State: svc.Stopped}
+					return false, 1
+				}
+			}
 			changes <- svc.Status{State: svc.Stopped}
 			if status == svcutil.ExitError {
 				return false, 1
@@ -75,6 +89,58 @@ func runWindowsService(c *serveCmd) error {
 	if err := svc.Run(osutil.DefaultServiceName, &syncthingWindowsService{cmd: c}); err != nil {
 		slog.Error("Windows service execution failed", slogutil.Error(err))
 		return err
+	}
+	return nil
+}
+
+func launchDetachedServiceRestart() error {
+	exePath, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("resolve executable: %w", err)
+	}
+	cmd := exec.Command(exePath, "service", "restart-after-exit")
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NO_WINDOW,
+	}
+	return cmd.Start()
+}
+
+func restartWindowsServiceAfterStop(ctx context.Context, serviceName string) error {
+	if serviceName == "" {
+		serviceName = osutil.DefaultServiceName
+	}
+	scm, err := mgr.Connect()
+	if err != nil {
+		return fmt.Errorf("connect SCM: %w", err)
+	}
+	defer scm.Disconnect()
+
+	s, err := scm.OpenService(serviceName)
+	if err != nil {
+		return fmt.Errorf("open service %q: %w", serviceName, err)
+	}
+	defer s.Close()
+
+	ticker := time.NewTicker(250 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		st, err := s.Query()
+		if err != nil {
+			return fmt.Errorf("query service %q: %w", serviceName, err)
+		}
+		if st.State == svc.Stopped {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("timed out waiting for service %q to stop: %w", serviceName, ctx.Err())
+		case <-ticker.C:
+		}
+	}
+
+	if err := s.Start(); err != nil {
+		return fmt.Errorf("start service %q: %w", serviceName, err)
 	}
 	return nil
 }

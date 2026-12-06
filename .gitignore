@@ -9,6 +9,7 @@
 *.stbackup
 sync-ds.sig
 cmd/syncthing/resource.syso
+/dist-release
 .jshintrc
 coverage.out
 files/pidx

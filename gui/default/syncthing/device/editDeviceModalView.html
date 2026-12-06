@@ -50,6 +50,20 @@
             </div>
             <p class="text-success st-profile-import-msg" ng-if="profileImportMessage" aria-live="polite">{{ profileImportMessage }}</p>
             <p class="text-danger st-profile-import-msg" ng-if="profileImportError" aria-live="polite">{{ profileImportError }}</p>
+            <div ng-if="inviteBundle.incomingFolders.length > 0" class="st-invite-bundle-confirm">
+              <div class="st-invite-bundle-confirm-head">
+                <span class="fas fa-folder-open" aria-hidden="true"></span>&nbsp;<strong translate>Folders Included in Invite Bundle</strong>
+              </div>
+              <p class="help-block small" translate>Confirm which matching local folders should be shared immediately when saving this device.</p>
+              <div class="st-quick-share-grid">
+                <label class="st-quick-share-pill" ng-repeat="f in inviteBundle.incomingFolders track by f.id">
+                  <input type="checkbox" ng-model="inviteBundle.accepted[f.id]" ng-disabled="!folders[f.id]" />
+                  <span>{{ f.label || f.id }}</span>
+                  <span class="label label-success" ng-if="folders[f.id]" translate>Share Now</span>
+                  <span class="label label-default" ng-if="!folders[f.id]" translate>Await Offer</span>
+                </label>
+              </div>
+            </div>
           </div>
 
           <!-- One-Click Nearby Discovery Cards -->

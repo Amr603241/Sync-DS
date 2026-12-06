@@ -310,6 +310,8 @@ func (c *serveCmd) Run() error {
 		}
 	}
 
+	cleanupOldUpgradeBinary()
+
 	if isSvc, err := osutil.IsRunningAsWindowsService(); err == nil && isSvc {
 		return runWindowsService(c)
 	}

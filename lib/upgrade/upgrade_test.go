@@ -295,3 +295,30 @@ func TestUpgradeVerificationModes(t *testing.T) {
 		})
 	}
 }
+
+func TestRetryFileOp(t *testing.T) {
+	t.Parallel()
+	attempts := 0
+	err := retryFileOp(3, 1, func() error {
+		attempts++
+		if attempts < 3 {
+			return os.ErrPermission
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("expected eventual success, got %v", err)
+	}
+	if attempts != 3 {
+		t.Fatalf("expected 3 attempts, got %d", attempts)
+	}
+
+	failAttempts := 0
+	err = retryFileOp(2, 1, func() error {
+		failAttempts++
+		return os.ErrExist
+	})
+	if err == nil || failAttempts != 2 {
+		t.Fatalf("expected bounded failure after 2 attempts, got attempts=%d err=%v", failAttempts, err)
+	}
+}

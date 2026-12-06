@@ -17,6 +17,7 @@ import (
 
 	"github.com/syncthing/syncthing/lib/locations"
 	"github.com/syncthing/syncthing/lib/osutil"
+	"github.com/syncthing/syncthing/lib/svcutil"
 )
 
 type serviceCmd struct {
@@ -24,7 +25,8 @@ type serviceCmd struct {
 	Uninstall serviceUninstallCmd `cmd:"" help:"Uninstall the Sync DS Windows background service"`
 	Start     serviceStartCmd     `cmd:"" help:"Start the Sync DS Windows background service"`
 	Stop      serviceStopCmd      `cmd:"" help:"Stop the Sync DS Windows background service"`
-	Status    serviceStatusCmd    `cmd:"" help:"Show Sync DS Windows background service status"`
+	Status           serviceStatusCmd           `cmd:"" help:"Show Sync DS Windows background service status"`
+	RestartAfterExit serviceRestartAfterExitCmd `cmd:"restart-after-exit" hidden:"1" help:"Wait for Windows service stop and start it again"`
 }
 
 type serviceInstallCmd struct {
@@ -36,6 +38,7 @@ type serviceUninstallCmd struct{}
 type serviceStartCmd struct{}
 type serviceStopCmd struct{}
 type serviceStatusCmd struct{}
+type serviceRestartAfterExitCmd struct{}
 
 func resolveServiceDirArgs(overrideHome, exePath, confDir, dataDir string) []string {
 	if trimmed := strings.TrimSpace(overrideHome); trimmed != "" {
@@ -150,4 +153,32 @@ func (*serviceStatusCmd) Run() error {
 	}
 	fmt.Println(string(bs))
 	return nil
+}
+
+func (*serviceRestartAfterExitCmd) Run() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	return restartWindowsServiceAfterStop(ctx, osutil.DefaultServiceName)
+}
+
+func shouldAutoRestartService(status svcutil.ExitStatus) bool {
+	return status == svcutil.ExitUpgrade || status == svcutil.ExitRestart
+}
+
+func cleanupOldUpgradeBinary() {
+	exePath, err := os.Executable()
+	if err != nil || exePath == "" {
+		return
+	}
+	cleanupOldUpgradeBinaryForPath(exePath)
+}
+
+func cleanupOldUpgradeBinaryForPath(exePath string) {
+	if exePath == "" {
+		return
+	}
+	oldPath := exePath + ".old"
+	if _, err := os.Stat(oldPath); err == nil {
+		_ = os.Remove(oldPath)
+	}
 }

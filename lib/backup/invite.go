@@ -20,24 +20,37 @@ import (
 
 const (
 	// InvitePrefix identifies Sync DS one-click pairing invite tokens.
-	InvitePrefix   = "STINV1-"
-	maxInviteBytes = 8 << 10
+	InvitePrefix         = "STINV1-"
+	maxInviteBytes       = 8 << 10
+	maxInviteFolderHints = 24
 )
 
 var ErrInvalidInviteToken = errors.New("invalid Sync DS invite token")
 
-// InviteToken carries the public identity and reachable endpoints needed for 1-click pairing.
+// InviteFolderHint carries optional shared folder metadata inside a Quick Bundle invite token.
+type InviteFolderHint struct {
+	ID    string `json:"id"`
+	Label string `json:"label,omitempty"`
+}
+
+// InviteToken carries the public identity, endpoints, and optional folder hints for 1-click pairing.
 type InviteToken struct {
-	Version   int      `json:"v"`
-	DeviceID  string   `json:"id"`
-	Name      string   `json:"n,omitempty"`
-	Addresses []string `json:"a,omitempty"`
-	CreatedAt int64    `json:"t,omitempty"`
-	Code      string   `json:"c,omitempty"`
+	Version   int                `json:"v"`
+	DeviceID  string             `json:"id"`
+	Name      string             `json:"n,omitempty"`
+	Addresses []string           `json:"a,omitempty"`
+	Folders   []InviteFolderHint `json:"f,omitempty"`
+	CreatedAt int64              `json:"t,omitempty"`
+	Code      string             `json:"c,omitempty"`
 }
 
 // EncodeInviteToken packs public device identity and endpoints into a copy-friendly STINV1-... token.
 func EncodeInviteToken(deviceID protocol.DeviceID, name string, addresses []string) (string, InviteToken, error) {
+	return EncodeInviteTokenWithFolders(deviceID, name, addresses, nil)
+}
+
+// EncodeInviteTokenWithFolders packs device identity, endpoints, and optional folder share hints into an STINV1-... token.
+func EncodeInviteTokenWithFolders(deviceID protocol.DeviceID, name string, addresses []string, folders []InviteFolderHint) (string, InviteToken, error) {
 	if deviceID == protocol.EmptyDeviceID {
 		return "", InviteToken{}, fmt.Errorf("%w: empty device ID", ErrInvalidInviteToken)
 	}
@@ -56,6 +69,26 @@ func EncodeInviteToken(deviceID protocol.DeviceID, name string, addresses []stri
 		}
 	}
 
+	var cleanedFolders []InviteFolderHint
+	if len(folders) > 0 {
+		seenFolders := make(map[string]bool, len(folders))
+		cleanedFolders = make([]InviteFolderHint, 0, len(folders))
+		for _, f := range folders {
+			fid := strings.TrimSpace(f.ID)
+			if fid == "" || seenFolders[fid] {
+				continue
+			}
+			seenFolders[fid] = true
+			cleanedFolders = append(cleanedFolders, InviteFolderHint{
+				ID:    fid,
+				Label: strings.TrimSpace(f.Label),
+			})
+			if len(cleanedFolders) >= maxInviteFolderHints {
+				break
+			}
+		}
+	}
+
 	now := time.Now().UTC().Unix()
 	sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%d", deviceID.String(), now)))
 	welcomeCode := strings.ToUpper(fmt.Sprintf("%x", sum[:2]))
@@ -65,6 +98,7 @@ func EncodeInviteToken(deviceID protocol.DeviceID, name string, addresses []stri
 		DeviceID:  deviceID.String(),
 		Name:      strings.TrimSpace(name),
 		Addresses: cleanedAddrs,
+		Folders:   cleanedFolders,
 		CreatedAt: now,
 		Code:      welcomeCode,
 	}
