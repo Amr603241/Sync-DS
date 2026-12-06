@@ -398,3 +398,110 @@ func TestGitHubWebFallbackOnRateLimit(t *testing.T) {
 		t.Fatalf("unexpected binary asset %q: %+v", assetName, pkg)
 	}
 }
+
+func TestUpgradeWithLockedOldBackup(t *testing.T) {
+	privKey, pubKey, err := signature.GenerateKeys()
+	if err != nil {
+		t.Fatal(err)
+	}
+	prevKey := SigningKey
+	SigningKey = pubKey
+	t.Cleanup(func() { SigningKey = prevKey })
+
+	tag := "v4.1.1-ds.1"
+	assetName := releaseNames(tag)[0] + "zip"
+	binName := "sync-ds"
+	if runtime.GOOS == "windows" {
+		binName = "sync-ds.exe"
+	}
+	newBinary := []byte("upgraded-sync-ds-binary-payload")
+
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, err := zw.Create("bundle/" + binName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = w.Write(newBinary)
+	sig, err := signature.Sign(privKey, bytes.NewReader(append([]byte(assetName+"\n"), newBinary...)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sw, err := zw.Create("bundle/release.sig")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = sw.Write(sig)
+	_ = zw.Close()
+
+	zipBytes := buf.Bytes()
+	sum := sha256.Sum256(zipBytes)
+	sumHex := hex.EncodeToString(sum[:])
+
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/releases":
+			_ = json.NewEncoder(w).Encode([]Release{{
+				Tag: tag,
+				Assets: []Asset{
+					{Name: assetName, URL: srv.URL + "/asset.zip"},
+					{Name: "SHA256SUMS", URL: srv.URL + "/SHA256SUMS"},
+				},
+			}})
+		case "/asset.zip":
+			_, _ = w.Write(zipBytes)
+		case "/SHA256SUMS":
+			fmt.Fprintf(w, "%s  %s\n", sumHex, assetName)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	rel, err := LatestRelease(srv.URL+"/releases", "v4.1.0-ds.1", false)
+	if err != nil {
+		t.Fatalf("LatestRelease: %v", err)
+	}
+
+	targetDir := t.TempDir()
+	binPath := filepath.Join(targetDir, binName)
+	if err := os.WriteFile(binPath, []byte("current-running-binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate an older .old backup locked by an already-running child/tray process.
+	lockedOld := binPath + ".old"
+	if runtime.GOOS == "windows" {
+		if err := os.WriteFile(lockedOld, []byte("locked-old-image"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.Open(lockedOld)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+	} else {
+		// On POSIX an open file can be unlinked/renamed over; simulate non-removable .old via a non-empty directory.
+		if err := os.MkdirAll(filepath.Join(lockedOld, "lock"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := upgradeTo(binPath, rel); err != nil {
+		t.Fatalf("upgradeTo failed while .old was locked: %v", err)
+	}
+
+	got, err := os.ReadFile(binPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, newBinary) {
+		t.Fatalf("binary content mismatch: got %q, want %q", got, newBinary)
+	}
+
+	backups, err := filepath.Glob(binPath + ".old.*")
+	if err != nil || len(backups) == 0 {
+		t.Fatalf("expected fallback timestamped backup file %s.old.*, got %v (err=%v)", binPath, backups, err)
+	}
+}

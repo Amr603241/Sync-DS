@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -261,5 +262,12 @@ func cleanupOldUpgradeBinaryForPath(exePath string) {
 	oldPath := exePath + ".old"
 	if _, err := os.Stat(oldPath); err == nil {
 		_ = os.Remove(oldPath)
+	}
+	matches, err := filepath.Glob(exePath + ".old.*")
+	if err != nil {
+		return
+	}
+	for _, match := range matches {
+		_ = os.Remove(match)
 	}
 }

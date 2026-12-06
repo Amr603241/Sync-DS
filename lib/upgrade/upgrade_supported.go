@@ -475,28 +475,74 @@ func upgradeToURLWithSHA(archiveName, binary, url, expectedSHA256 string) error 
 	}
 	defer os.Remove(fname)
 
-	old := binary + ".old"
-	_ = retryFileOp(4, 250*time.Millisecond, func() error {
-		err := os.Remove(old)
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	})
-	if err := retryFileOp(4, 250*time.Millisecond, func() error {
-		return os.Rename(binary, old)
-	}); err != nil {
+	backupPath, err := moveBinaryToBackup(binary)
+	if err != nil {
 		return err
 	}
 	if err := retryFileOp(4, 250*time.Millisecond, func() error {
 		return os.Rename(fname, binary)
 	}); err != nil {
 		_ = retryFileOp(3, 150*time.Millisecond, func() error {
-			return os.Rename(old, binary)
+			return os.Rename(backupPath, binary)
 		})
 		return err
 	}
 	return nil
+}
+
+// cleanupStaleBackups removes unlocked prior upgrade backups so disk usage does not grow.
+func cleanupStaleBackups(binary string) {
+	matches, err := filepath.Glob(binary + ".old*")
+	if err != nil {
+		return
+	}
+	for _, m := range matches {
+		if m == binary {
+			continue
+		}
+		_ = os.Remove(m)
+	}
+}
+
+// moveBinaryToBackup moves the running binary out of the way, falling back to a unique
+// timestamped backup name when binary+".old" is still locked by another process (common on Windows).
+func moveBinaryToBackup(binary string) (string, error) {
+	cleanupStaleBackups(binary)
+
+	old := binary + ".old"
+	removeErr := retryFileOp(2, 100*time.Millisecond, func() error {
+		err := os.Remove(old)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	})
+	if removeErr == nil {
+		if err := retryFileOp(4, 250*time.Millisecond, func() error {
+			return os.Rename(binary, old)
+		}); err == nil {
+			return old, nil
+		}
+	}
+
+	// binary+".old" could not be cleared (e.g. mapped by a lingering tray/child process)
+	// or a rename collision occurred; move to a unique fallback backup path instead.
+	var lastErr error
+	ts := time.Now().UnixNano()
+	for attempt := range 4 {
+		fallback := fmt.Sprintf("%s.old.%d", binary, ts+int64(attempt))
+		if _, statErr := os.Lstat(fallback); !os.IsNotExist(statErr) {
+			continue
+		}
+		err := retryFileOp(4, 250*time.Millisecond, func() error {
+			return os.Rename(binary, fallback)
+		})
+		if err == nil {
+			return fallback, nil
+		}
+		lastErr = err
+	}
+	return "", lastErr
 }
 
 func retryFileOp(attempts int, delay time.Duration, op func() error) error {

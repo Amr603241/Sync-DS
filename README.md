@@ -1,11 +1,11 @@
 <div align="center">
 
 <a href="https://github.com/Amr603241/Sync-DS">
-  <img src="docs/images/sync-ds-logo-horizontal.svg" alt="Sync DS — فضاء البيانات (Data Space)" width="420" />
+  <img src="docs/images/sync-ds-logo-horizontal.svg" alt="Sync DS — فضاء البيانات (Data Space)" width="440" />
 </a>
 
-<h3>منصة المزامنة الخاصة من نظير إلى نظير — هوية عربية متكاملة، أمان مشفر، وإدارة احترافية</h3>
-<p><strong>Sync DS (Data Space)</strong> — Private Peer-to-Peer File Synchronization Engine Built on Syncthing</p>
+<h3>منصة المزامنة الخاصة من نظير إلى نظير — واجهة مساحة عمل عصرية، عربية RTL أصيلة، وأمان مؤسسي مشفر</h3>
+<p><strong>Sync DS (Data Space)</strong> — Private Peer-to-Peer File Synchronization Platform Powered by Syncthing</p>
 
 <p>
   <a href="https://github.com/Amr603241/Sync-DS/releases">
@@ -25,12 +25,16 @@
 
 <p>
   <a href="#نظرة-عامة">نظرة عامة</a> &bull;
-  <a href="#معرض-الواجهة">معرض الواجهة</a> &bull;
+  <a href="#معرض-الواجهة-الحية">معرض الواجهة</a> &bull;
   <a href="#المميزات-الرئيسية">المميزات الرئيسية</a> &bull;
-  <a href="#دليل-التثبيت-والتشغيل-السريع">التثبيت والتشغيل</a> &bull;
-  <a href="#english-overview">English</a> &bull;
-  <a href="#المطور-والترخيص">المطوّر والترخيص</a>
+  <a href="#التنزيل-والتثبيت-السريع">التنزيل والتثبيت</a> &bull;
+  <a href="#english-overview">English Overview</a> &bull;
+  <a href="#المطوّر-والترخيص">الترخيص</a>
 </p>
+
+<br />
+
+<img src="docs/images/dashboard-overview-light.png" alt="Sync DS v4.1 Workspace Overview — Light Theme" width="100%" />
 
 </div>
 
@@ -38,33 +42,33 @@
 
 ## نظرة عامة
 
-**Sync DS — فضاء البيانات (Data Space)** هو نظام مزامنة ملفات مستمر وخاص بين أجهزتك مباشرةً (**Peer-to-Peer**) دون الحاجة لوسيط سحابي مركزي، مع تشفير كامل لحركة النقل والتحقق من هوية الأجهزة عبر شهادات TLS.
+**Sync DS — فضاء البيانات (Data Space)** هو محرك مزامنة ملفات مستمر وخاص بين أجهزتك مباشرةً (**Peer-to-Peer**) عبر بروتوكول TLS مشفر دون وسيط سحابي مركزي أو حدود تخزين مفروضة.
 
-تم تطوير هذه النسخة لتقديم تجربة استخدام عربية احترافية من الدرجة الأولى مع واجهة قياس فورية، ونسخ احتياطي مشفّر للهوية والإعدادات، وأدوات تشخيص وأمان وتشغيل دائم مدمجة لبيئة Windows ومنصات سطح المكتب والخوادم.
+يركّز إصدار **v4.1** على **مساحة عمل حديثة نظيفة (`Workspace App Shell`)**: شريط جانبي ذكي قابل للطي، بحث وأوامر فورية عبر `Ctrl+K`، معالجات إضافة فائقة البساطة (`Quick Pairing` و`1-Step Add Folder`)، تعريب `RTL` متكامل، وأدوات أمان وموثوقية لنظام Windows والخوادم.
 
 ---
 
-## معرض الواجهة
+## معرض الواجهة الحية
 
 <table>
   <tr>
-    <td width="50%" align="center">
-      <strong>الواجهة العربية RTL — الثيم الداكن وشريط الملخص الفوري</strong><br />
-      <img src="docs/images/dashboard-ar-dark.png" alt="Sync DS Arabic RTL Dark Dashboard with Telemetry Strip" />
+    <td width="50%" align="center" valign="top">
+      <strong>الوضع الداكن ولوحة عمليات الأسطول الحي (<code>Operations Fleet</code>)</strong><br />
+      <img src="docs/images/dashboard-overview-dark.png" alt="Sync DS Dark Theme with Operations Fleet Telemetry" />
     </td>
-    <td width="50%" align="center">
-      <strong>الثيم الفاتح — واجهة نظيفة ومتعددة اللغات</strong><br />
-      <img src="docs/images/dashboard-light.png" alt="Sync DS Light Theme Dashboard" />
+    <td width="50%" align="center" valign="top">
+      <strong>الواجهة العربية الكاملة (<code>RTL</code>) وإدارة المجلدات</strong><br />
+      <img src="docs/images/dashboard-arabic-rtl.png" alt="Sync DS Full Arabic RTL Workspace and Folders View" />
     </td>
   </tr>
   <tr>
-    <td width="50%" align="center">
-      <strong>رمز الدعوة السريع بضغطة واحدة (<code>STINV1</code>) ورمز QR</strong><br />
-      <img src="docs/images/quick-pairing-invite.png" alt="Quick Pairing Invite Token and Device QR Code" />
+    <td width="50%" align="center" valign="top">
+      <strong>معالج الاقتران الفوري (<code>STINV1</code> + <code>QR Code</code>)</strong><br />
+      <img src="docs/images/quick-add-wizard.png" alt="Zero-Friction Add Device Wizard with STINV1 Invite and QR Code" />
     </td>
-    <td width="50%" align="center">
-      <strong>النسخ الاحتياطي المشفر واللقطات التلقائية والجدولة</strong><br />
-      <img src="docs/images/backup-analytics.png" alt="Encrypted Backup, Local Snapshots, and Scheduled Backup" />
+    <td width="50%" align="center" valign="top">
+      <strong>تصميم الجوال المتجاوب وشريط الـ 5 تبويبات السفلي (<code>390&times;844</code>)</strong><br />
+      <img src="docs/images/mobile-responsive.png" alt="Sync DS Responsive Mobile View with 5-Tab Bottom Navigation Dock" width="260" />
     </td>
   </tr>
 </table>
@@ -73,112 +77,95 @@
 
 ## المميزات الرئيسية
 
-### 1. واجهة مساحة العمل الحديثة بـ 4 ثيمات ودعم عربي كامل (`v4.1 Workspace App Shell`)
-- **هيكل مساحة عمل متكامل (`App Shell`):** شريط علوي موحّد مع زر الإنشاء السريع **`+ إضافة جديد` (`Quick Create`)**، وشريط جانبي ذكي قابل للطي (`Overview` / `Folders` / `Devices` / `Security & Tools`) وشريط سفلي للجوال من 5 تبويبات.
-- **أربعة ثيمات مدمجة (`Design Tokens 2.0`):** التبديل الفوري بين `Auto` و`Light` و`Dark` و`Black OLED` مع حدود نظيفة ودعم RTL أصيل.
-- **تعريب شامل واتجاه `RTL`:** دعم كامل للغة العربية عبر **`1013` مفتاح ترجمة** متزامنة في [lang-ar.json](gui/default/assets/lang/lang-ar.json) و[lang-en.json](gui/default/assets/lang/lang-en.json)، مع عزل اتجاه المعرّفات والمسارات والأرقام التقنية (`Bidi Isolation`).
-- **البحث والأوامر السريعة (`Ctrl+K`) ولوحة الأسطول الحي:** نافذة بحث فورية للوصول للمجلدات والأجهزة والتعارضات والأدوات بلوحة المفاتيح، مع بطاقات حديثة للمجلدات (مع زر **فتح المجلد المحلي الآمن**) والأجهزة، ومبدّل كثافة اللوحة (`Compact` / `Standard` / `Operations Fleet`).
-- **معالجات إضافة فائقة البساطة (`Zero-Friction Wizards`):** ربط جهاز جديد في ثوانٍ عبر الأجهزة القريبة أو `STINV1` و`QR Code` جنباً إلى جنب، وإنشاء مجلد مزامنة من خطوة واحدة (الاسم والمسار والقالب والأجهزة المشاركة وقوالب التجاهل الذكية في شاشة واحدة مع طي الإعدادات المتقدمة).
+### 1. واجهة مساحة العمل الحديثة (`Workspace App Shell v4.1`)
+- **هيكل منظم بدون تشتيت:** شريط علوي موحّد يتضمن زر الإنشاء السريع **`+ إضافة جديد` (`Quick Create`)** والبحث الشامل **`Ctrl+K`** ومؤشرات الخدمة والثيم واللغة والقفل، مع شريط جانبي قابل للطي (**نظرة عامة**، **المجلدات**، **الأجهزة**، **الأدوات والأمان**).
+- **أربعة ثيمات متكاملة (`Design Tokens 2.0`):** `Auto` (يتبع النظام)، و`Light`، و`Dark`، و`Black OLED`، مع أرقام مجدولة (`tabular-nums`) واحترام إعداد `prefers-reduced-motion`.
+- **تعريب عربي `RTL` أصيل:** واجهة عربية متكاملة متزامنة في [lang-ar.json](gui/default/assets/lang/lang-ar.json) و[lang-en.json](gui/default/assets/lang/lang-en.json) مع عزل اتجاه المعرّفات ومسارات الملفات (`Bidi Isolation`).
+- **تجربة جوال كاملة:** تتحول اللوحة تلقائياً تحت عرض `768px` إلى بطاقات بعمود واحد مع شريط تنقل سفلي من 5 تبويبات (`Overview` / `Folders` / `Devices` / `Search` / `Menu`) ودرج سحب متوافق مع RTL/LTR.
+- **مبدّل كثافة اللوحة ولوحة الأسطول:** التبديل السريع بين `Compact` و`Standard` و`Operations Fleet` لعرض بطاقات الأسطول الحي (`LAN` / `WAN` / `Relay`) ونسب الإنجاز والتعارضات عبر `/rest/syncds/fleet/summary`.
 
-### 2. الاقتران السريع وإدارة أسطول الأجهزة
-- **رمز الدعوة السريع (`STINV1-...`):** توليد ونسخ رمز دعوة موقّع يتضمن هوية الجهاز والاسم والعناوين للربط الفوري في نافذة إضافة الجهاز دون إدخال يدوي معقّد.
-- **اكتشاف فوري محسّن:** بطاقات تفاعلية للأجهزة المكتشفة تعرض نوع الاتصال (`LAN` / `WAN` / `Relay`) وآخر ظهور، مع تنظيف تلقائي وفحص فوري للمعرّف عند اللصق.
-- **مشاركة أسطول الأجهزة (`Roster`):** تصدير واستيراد قائمة الأجهزة الموثوقة بصيغة `.syncds-devices.json` لإعادة تهيئة الأجهزة المتعددة بسرعة.
+### 2. معالجات إضافة فائقة البساطة (`Zero-Friction Wizards`)
+- **إضافة جهاز في ثوانٍ:** استيراد ملف تعريف أو لصق رمز الدعوة **`STINV1-...`** للاقتران بنقرة واحدة، مع عرض رمز `QR` ورمز دعوة جهازك جنباً إلى جنب، ومشاركة المجلدات فوراً من نفس الشاشة مع طي الخيارات المتقدمة.
+- **إضافة مجلد بخطوة واحدة (`1-Step Add Folder`):** الاسم والمسار وقالب العمل (`أوراق عمل` / `نسخ احتياطي` / `مشاركة عامة`)، وقوالب أنماط التجاهل الجاهزة (`.stignore`)، والأجهزة المشاركة في شاشة واحدة نظيفة.
+- **زر فتح المجلد المحلي الآمن:** فتح مجلد المزامنة مباشرةً في مستكشف الملفات المحلي على سطح المكتب مع نسخ المسار تلقائياً كبديل عند الوصول من جهاز بعيد.
 
-### 3. النسخ الاحتياطي المشفر والجدولة الذكية
-- **حزمة استعادة كاملة (`.stbackup`):** تصدير واستعادة الإعدادات ومفاتيح الهوية (`config.xml`، `cert.pem`، `key.pem`، مع خيار شهادات HTTPS) وبصمات SHA-256 في `manifest.json`.
-- **تشفير قياسي قوي:** حماية اختيارية بكلمة مرور عبر `PBKDF2-SHA256` + `AES-256-GCM`، مع حماية من ثغرات `Zip-Slip` والكتابة الذرية وأخذ لقطة أمان تلقائية قبل أي استعادة.
-- **لقطات وجدولة تلقائية:** حفظ لقطات محلية تلقائية عند تغيير الإعدادات في مجلد `backups/`، وجدولة دورية تلقائية إلى أي مجلد محلي أو متزامن مع حجب كلمة المرور عن حزم الدعم الفني.
+### 3. الأمان المؤسسي، النسخ الاحتياطي، والتدقيق
+- **قفل اللوحة وصلاحيات `Admin / Viewer RBAC`:** قفل رقمي مشفر بـ `bcrypt` مع عدّاد خمول، وصلاحية **مشاهد للقراءة فقط (`Viewer`)** تمنع تعديل الإعدادات أو المجلدات (`403 Forbidden`) وتسجّل أي محاولة مرفوضة.
+- **سجل تدقيق مقاوم للتلاعب (`audit-syncds.jsonl`):** تسلسل تجزئة مترابط `SHA-256 Hash Chain` يوثّق العمليات الحساسة مع حجب الأسرار وإمكانية التحقق والتصدير.
+- **معالج التشفير من طرف إلى طرف (`E2EE`):** توليد وتطبيق كلمات مرور تشفير قوية للأجهزة غير الموثوقة مع مؤشر قوة المفتاح.
+- **النسخ الاحتياطي المشفر (`.stbackup`):** تصدير واستعادة الإعدادات ومفاتيح الهوية (`PBKDF2-SHA256` + `AES-256-GCM`) مع فحص سلامة SHA-256، لقطات أمان تلقائية قبل الاستعادة، وجدولة نسخ دوري.
+- **مدير التعارضات، إحصائيات 30 يوماً، والتنبيهات:** معالجة ملفات `.sync-conflict-*` بمقارنة الحجم والتاريخ، رسوم بيانية `SVG` لحجم المزامنة، وتنبيهات فورية عبر **Telegram** و**Webhook HMAC-SHA256** و**SMTP Email**.
 
-### 4. الأمان، صلاحيات RBAC، والتدقيق وإحصائيات المزامنة
-- **قفل الواجهة السريع وصلاحيات المشاهد (`Admin / Viewer PIN RBAC`):** حماية اللوحة برمز مسؤول رقمي مشفّر بـ `bcrypt` مع عدّاد خمول، ورمز مشاهد اختياري للقراءة فقط يمنع التعديلات (`403 Forbidden`) ويوثّق أي محاولة مرفوضة تلقائياً.
-- **سجل التدقيق المقاوم للتلاعب (`SHA-256 Audit Trail`):** توثيق العمليات الحساسة في `audit-syncds.jsonl` بتسلسل تجزئة مترابط مع حجب تلقائي للأسرار وإمكانية التحقق والتصدير.
-- **معالج التشفير من طرف إلى طرف (`E2EE Wizard`):** توليد وتطبيق كلمات مرور تشفير قوية للأجهزة غير الموثوقة مع مؤشر قوة المفتاح وتحذير الحفظ الآمن.
-- **مدير التعارضات (`Conflict Manager`):** فحص جميع المجلدات بحثاً عن ملفات `.sync-conflict-*` ومقارنتها مع الملف الأصلي (الحجم وتاريخ التعديل) لحذف المتعارض أو اعتماده بضغطة واحدة.
-- **إحصائيات المزامنة (`Sync Analytics`):** تتبّع حجم التنزيل والرفع والملفات المتزامنة يومياً لمدة `30` يوماً مع مخطط بياني `SVG` مدمج وترتيب أكثر المجلدات نشاطاً.
-- **التنبيهات التشغيلية عن بُعد (`Telegram` / `Webhook HMAC-SHA256` / `SMTP Email`):** موزّع تنبيهات متعدد القنوات مع منع تكرار الإشعارات (`Cooldown`) وزر اختبار فوري من الإعدادات.
-
-### 5. خدمة Windows دائمة، أيقونة شريط المهام، وميزات الشركات
-- **خدمة خلفية أصلية موثوقة (`SyncDS`):** تثبيت وإدارة وإصلاح Sync DS كخدمة Windows عبر `--service-home=<path|portable|shared>` مع ضبط أذونات NTFS لحساب `LocalSystem` تلقائياً، ورفع صلاحيات UAC تفاعلي يلتقط رمز الخروج ورسالة الخطأ الحقيقية، وتشخيص أسباب التوقف من `Event Log` مع زر **"إصلاح وتشغيل الخدمة بنقرة واحدة"**.
-- **أيقونة شريط المهام الأصلية (`sync-ds tray`):** أيقونة Windows خفيفة بدون اعتماديات خارجية (`Pure Go / Win32 API`) بأربع حالات حية، قائمة سريعة عربية/إنجليزية (فتح اللوحة، إدارة الخدمة، `Pause/Resume All`، نسخ `STINV1` للحافظة، وفحص التحديثات)، وإشعارات سطح المكتب الأصلية.
-- **حزمة النشر السريع للأجهزة الجديدة (`sync-ds deploy-kit generate`):** تصدير سكربت `SyncDS-Deploy.ps1` ذاتي التشغيل لتهيئة الأجهزة الجديدة وضبط الجدار الناري والخدمة والأيقونة والاقتران التلقائي بضغطة واحدة.
-- **جدولة حدود السرعة الأسبوعية (`QoS Schedules`):** قواعد زمنية حسب الأيام والساعات (بما فيها القواعد العابرة لمنتصف الليل) مع خيار تجاوز مؤقت لمدة ساعة (`Snooze 1h`).
-- **كاشف تعارض المنافذ ومراقب القرص الذكي:** تحديد العملية أو نطاق `Hyper-V` الذي يحجز المنافذ (`8384` / `22000`) مع انتقال فوري لمنفذ آمن، ومراقبة مساحة القرص وحجم `.stversions` مع تنظيف انتقائي آمن للنسخ القديمة.
-- **فحص البيئة الذكي (`sync-ds doctor`) والتحديث الموقّع:** أداة تشخيص قرائية شاملة وتحديث مباشر موقّع بـ ECDSA من [Amr603241/Sync-DS Releases](https://github.com/Amr603241/Sync-DS/releases) مع آلية رجوع تلقائي عبر الويب عند تقييد GitHub API.
+### 4. نظام Windows: المثبّت، الخدمة، أيقونة شريط المهام، والترقيات
+- **مثبّت Windows مستقل (`sync-ds-setup.exe`):** ملف تنفيذي واحد بدون اعتماديات خارجية يفك التثبيت إلى `C:\Program Files\SyncDS`، يضبط أذونات `LocalSystem`، يزيل قواعد `Block` المتعارضة ويفتح منافذ الجدار الناري (`22000` / `21027` / `8384`)، ويثبّت الخدمة وأيقونة شريط المهام (`HKLM` عبر الجلسات)، مع دعم `/SILENT` و`/VERYSILENT` و`/UNINSTALL`.
+- **خدمة خلفية دائمة (`SyncDS`) وأيقونة أصلية (`sync-ds tray`):** إدارة وتشخيص أسباب التوقف من `Event Log`، أيقونة شريط مهام خفيفة بـ Win32 API لإدارة الخدمة والمزامنة ونسخ `STINV1` وفحص التحديثات.
+- **حزمة نشر الأسطول (`SyncDS-Deploy.ps1`) و`sync-ds doctor`:** توليد سكربت تهيئة ونشر جماعي للأجهزة الجديدة، وفحص شامل للمنافذ (`Hyper-V` / العمليات المتعارضة) والقرص والجدار الناري.
+- **ترقية ذاتية موقّعة بـ ECDSA بدون تعارض أقفال Windows:** تنزيل وتحديث مباشر مع تجاوز تلقائي لملفات `.old` المقفولة من عمليات شريط المهام السابقة وتنظيفها عند الإقلاع.
 
 ---
 
-## دليل التثبيت والتشغيل السريع
+## التنزيل والتثبيت السريع
 
-### 1. برنامج التثبيت المستقل بنقرة واحدة (Windows — الموصى به في v4.0)
-1. نزّل `sync-ds-setup-windows-amd64-v4.0.0-ds.1.exe` من صفحة [Releases](https://github.com/Amr603241/Sync-DS/releases) وشغّله مباشرة.
-2. يقوم المثبّت المدمج (بدون أي اعتماديات خارجية) بفك التثبيت في `C:\Program Files\SyncDS`، ضبط أذونات المجلد المشترك `C:\ProgramData\SyncDS`، إزالة أي قواعد حظر متعارضة وفتح الجدار الناري، تثبيت وتشغيل خدمة `SyncDS`، تفعيل أيقونة شريط المهام لجميع الجلسات (`HKLM`)، وإضافة اختصارات قائمة ابدأ وإزالة التثبيت في Windows.
-3. لدعم التثبيت الصامت في الشبكات والمؤسسات:
-   ```powershell
-   .\sync-ds-setup-windows-amd64-v4.0.0-ds.1.exe /VERYSILENT /DATAMODE=shared
-   ```
+### 1. حزم التنزيل الرسمية ([صفحة الإصدارات Releases](https://github.com/Amr603241/Sync-DS/releases))
 
-### 2. التنزيل والتشغيل المحمول المباشر (Windows / Linux / macOS)
-1. أو نزّل الأرشيف المحمول من صفحة [Releases](https://github.com/Amr603241/Sync-DS/releases) وفك ضغط الملف التنفيذي `sync-ds.exe` في المجلد المطلوب (مثل `C:\SyncDS`).
-2. للتشغيل التفاعلي المباشر:
-   ```powershell
-   .\sync-ds.exe
-   ```
-   ثم افتح المتصفح على العنوان الافتراضي: `http://127.0.0.1:8384`
+| المنصة | الملف | الوصف |
+| :--- | :--- | :--- |
+| **Windows (x64) — الموصى به** | `sync-ds-setup-windows-amd64-v4.1.1-ds.1.exe` | مثبّت مستقل بنقرة واحدة (الخدمة + الجدار الناري + أيقونة النظام + اختصارات التثبيت/الإزالة) |
+| **Windows (x64) محمول** | `sync-ds-windows-amd64-v4.1.1-ds.1.zip` | نسخة محمولة مباشرة (`sync-ds.exe`) بدون تثبيت |
+| **Windows (ARM64) محمول** | `sync-ds-windows-arm64-v4.1.1-ds.1.zip` | لأجهزة Windows ARM64 |
+| **Linux (amd64 / arm64)** | `sync-ds-linux-*-v4.1.1-ds.1.tar.gz` | حزمة تشغيل مباشرة لخوادم وسطح مكتب Linux |
+| **macOS (Universal / Apple Silicon)** | `sync-ds-macos-*-v4.1.1-ds.1.zip` | حزمة تشغيل لنظام macOS |
 
-### 2. التثبيت والتشغيل كخدمة Windows دائمة (`SyncDS`)
-شغّل الطرفية بصلاحيات المسؤول (**Run as Administrator**) ونفّذ:
+### 2. التثبيت الصامت للمثبّت (Windows)
 
 ```powershell
-# تثبيت الخدمة وتشغيلها مباشرة مع تثبيت مجلد الإعدادات
+# التثبيت التفاعلي أو الصامت مع مجلد بيانات مشترك على النظام
+.\sync-ds-setup-windows-amd64-v4.1.1-ds.1.exe /VERYSILENT /DATAMODE=shared
+```
+
+### 3. التشغيل المحمول وإدارة خدمة Windows (`CLI`)
+
+```powershell
+# التشغيل المباشر وفتح الواجهة على http://127.0.0.1:8384
+.\sync-ds.exe
+
+# تثبيت وتشغيل الخدمة الدائمة كمسؤول مع مجلد بيانات مخصص
 .\sync-ds.exe service install --service-home="C:\SyncDS\Data" --start
 
-# فحص حالة الخدمة
+# فحص وإصلاح خدمة Windows وجدار الحماية وأذونات NTFS
+.\sync-ds.exe service repair --service-home="shared" --start
 .\sync-ds.exe service status
 
-# إيقاف الخدمة أو إزالتها عند الحاجة
-.\sync-ds.exe service stop
-.\sync-ds.exe service uninstall
+# تشغيل أيقونة شريط المهام في جلسة المستخدم الحالية
+.\sync-ds.exe tray
 ```
 
 > [!TIP]
 > إذا وُجد ملف `config.xml` بجانب `sync-ds.exe` دون تمرير `--service-home` أو `--home`، تلتقط الخدمة مسار المجلد المحمول تلقائياً عند التثبيت.
 
-### 3. أوامر التشخيص والنسخ الاحتياطي (`CLI`)
+### 4. التشخيص والنسخ الاحتياطي ونشر الأسطول (`CLI`)
 
 ```powershell
 # فحص شامل للهوية والمنافذ وجدار الحماية والخدمة ومساحة القرص
 .\sync-ds.exe doctor
 .\sync-ds.exe doctor --json
 
-# تصدير نسخة احتياطية مشفرة كاملة
+# تصدير واستعادة النسخة الاحتياطية المشفرة
 .\sync-ds.exe backup export --out="D:\Backups\syncds-identity.stbackup" --passphrase="StrongPassword"
-
-# التحقق من سلامة النسخة واستعراض محتواها دون تعديل
 .\sync-ds.exe backup restore --in="D:\Backups\syncds-identity.stbackup" --passphrase="StrongPassword" --dry-run
-
-# استعادة النسخة مع أخذ لقطة أمان مسبقة تلقائياً
 .\sync-ds.exe backup restore --in="D:\Backups\syncds-identity.stbackup" --passphrase="StrongPassword"
-
-# فحص وإصلاح خدمة Windows وتشغيلها كمسؤول
-.\sync-ds.exe service repair --service-home="shared" --start
-
-# تشغيل أيقونة شريط المهام في جلسة المستخدم
-.\sync-ds.exe tray
-
-# توليد سكربت نشر جاهز للأجهزة الجديدة
-.\sync-ds.exe deploy-kit generate --out="SyncDS-Deploy.ps1" --service-home="shared"
-
-# استعراض اللقطات التلقائية المحلية
 .\sync-ds.exe backup list
+
+# توليد سكربت نشر جاهز لتهيئة الأجهزة الجديدة بنقرة واحدة
+.\sync-ds.exe deploy-kit generate --out="SyncDS-Deploy.ps1" --service-home="shared"
 ```
 
-### 4. البناء من المصدر
+### 5. البناء من المصدر
 
-يتطلب [Go 1.27+](https://go.dev/dl/) و[Node.js](https://nodejs.org/) (للتحقق من ملفات الواجهة):
+يتطلب [Go 1.27+](https://go.dev/dl/) و[Node.js](https://nodejs.org/):
 
 ```powershell
-# تضمين ملفات الواجهة الرسومية والترجمات المحدّثة
+# إعادة توليد وتضمين أصول الواجهة الرسومية والترجمات
 go run build.go assets
 
 # بناء الملف التنفيذي Sync DS
@@ -189,17 +176,17 @@ go run build.go build sync-ds
 
 ## English Overview
 
-**Sync DS (Data Space)** is a privacy-first, continuous peer-to-peer file synchronization platform powered by the Syncthing engine and re-engineered with a cohesive multi-theme UI, full Arabic RTL localization, encrypted identity portability, and Windows service management.
+**Sync DS (Data Space)** is a privacy-first, continuous peer-to-peer file synchronization platform built on the Syncthing engine. Version **v4.1** delivers a redesigned **Workspace App Shell**, full bilingual **Arabic RTL & English LTR** support, zero-friction onboarding wizards, enterprise security controls, and native Windows Service/Installer/Tray tooling.
 
-### Key Capabilities
+### Highlights
 
-| Area | Highlights |
+| Area | Capabilities |
 | :--- | :--- |
-| **UI & Bilingual RTL** | Modern `App Shell` (Collapsible Sidebar + `+ Quick Create` + 5-tab Mobile Dock), 4 themes (`Auto`, `Light`, `Dark`, `Black OLED`), `Ctrl+K` Command Palette, 1-Step Folder & Zero-Friction Device Wizards (Nearby LAN + side-by-side `STINV1`/`QR`), Local Folder Open, and `1013` synchronized `EN`/`AR` keys. |
-| **Quick Pairing & Fleet** | One-click `STINV1-...` invite tokens, One-Click Multi-PC `SyncDS-Deploy.ps1` kit, live Fleet topology endpoint (`/rest/syncds/fleet/summary`), rich device discovery cards (`LAN`/`WAN`/`Relay`), and `.syncds-devices.json` roster import/export. |
-| **Encrypted Backups** | Password-protected `.stbackup` bundles (`PBKDF2-SHA256` + `AES-256-GCM`), Zip-Slip protection, automatic local snapshots, and scheduled directory backups. |
-| **Security, RBAC & Alerts** | Admin + Read-Only Viewer PIN RBAC (`403 Forbidden`), SHA-256 hash-chained `audit-syncds.jsonl` log, Zero-Trust E2EE key wizard, Conflict Manager, 30-day SVG Analytics, Smart Disk Guard Pruner, Weekly QoS Schedules, Port Conflict Detector, and Telegram / HMAC Webhook / SMTP Alerts. |
-| **Windows Installer & CLI** | Pure-Go standalone `sync-ds-setup.exe` (`/SILENT`, `/VERYSILENT`, `/UNINSTALL`), persistent `SyncDS` Windows Service (ACL + Firewall `Block` rule cleanup + HKLM Tray), `sync-ds tray`, `sync-ds doctor`, and ECDSA-signed self-updates. |
+| **Workspace UI v4.1** | Collapsible Sidebar (`Overview`, `Folders`, `Devices`, `Security & Tools`), unified Top Command Bar (`+ Quick Create`, `Ctrl+K` Command Palette), 5-tab mobile dock + RTL/LTR drawer, 4 themes (`Auto`, `Light`, `Dark`, `Black OLED`), and synchronized `EN`/`AR` localization with Bidi isolation. |
+| **Zero-Friction Pairing** | 1-Step Add Folder (presets + `.stignore` templates + instant sharing), Zero-Friction Add Device (Nearby LAN + side-by-side `STINV1` token & QR code + collapsed Advanced options), Live Fleet Telemetry (`LAN`/`WAN`/`Relay`), and `.syncds-devices.json` roster portability. |
+| **Security & Backups** | `bcrypt` PIN Quick Lock with **Admin / Read-Only Viewer RBAC** (`403 Forbidden`), tamper-evident **SHA-256 hash-chained `audit-syncds.jsonl`**, Zero-Trust **E2EE Wizard**, encrypted `.stbackup` bundles (`PBKDF2-SHA256` + `AES-256-GCM`), local snapshots, and scheduled backups. |
+| **Operations & Alerts** | Conflict Manager (`.sync-conflict-*` diff & resolve), 30-day SVG Sync Analytics, Smart Disk Guard Pruner, Weekly QoS Bandwidth Schedules (`Snooze 1h`), Port/Hyper-V Conflict Detector, and **Telegram / HMAC-SHA256 Webhook / SMTP** alerts. |
+| **Windows Native Tooling** | Pure-Go standalone `sync-ds-setup.exe` (`/SILENT`, `/VERYSILENT`, `/UNINSTALL`), persistent `SyncDS` Windows Service (NTFS ACLs + conflicting firewall `Block` cleanup + `HKLM` tray scope), Win32 `sync-ds tray`, `SyncDS-Deploy.ps1` fleet kit, `sync-ds doctor`, and lock-safe ECDSA self-upgrades. |
 
 ### Quick Commands
 
@@ -210,7 +197,7 @@ go run build.go build sync-ds
 # Install & start the Windows Service
 .\sync-ds.exe service install --service-home="C:\SyncDS\Data" --start
 
-# Build GUI assets and executable from source
+# Build GUI assets and binary from source
 go run build.go assets
 go run build.go build sync-ds
 ```

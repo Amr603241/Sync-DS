@@ -73,11 +73,16 @@ func TestCleanupOldUpgradeBinaryForPath(t *testing.T) {
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "sync-ds.exe")
 	old := bin + ".old"
-	if err := os.WriteFile(old, []byte("old-bytes"), 0o600); err != nil {
-		t.Fatal(err)
+	fallback := bin + ".old.123456789"
+	for _, p := range []string{old, fallback} {
+		if err := os.WriteFile(p, []byte("old-bytes"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	cleanupOldUpgradeBinaryForPath(bin)
-	if _, err := os.Stat(old); !os.IsNotExist(err) {
-		t.Fatalf("expected .old binary cleaned up, stat err=%v", err)
+	for _, p := range []string{old, fallback} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Fatalf("expected %s cleaned up, stat err=%v", p, err)
+		}
 	}
 }

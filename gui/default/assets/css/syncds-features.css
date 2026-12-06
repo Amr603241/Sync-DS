@@ -724,7 +724,7 @@
     right: 0;
     bottom: 0;
     z-index: 1035;
-    display: grid;
+    display: none;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     background: var(--st-bg-surface);
     border-top: 1px solid var(--st-border);
@@ -1249,11 +1249,26 @@
     .st-sidebar {
         display: none;
     }
-    .st-workspace-main {
-        padding: 12px 12px 76px;
+    .st-mobile-dock {
+        display: grid !important;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
     }
     .st-topbar-inner {
-        padding-inline: 10px;
+        padding-inline: 8px;
+        gap: 6px;
+    }
+    .st-topbar-end .navbar-nav {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        margin: 0;
+        gap: 0;
+    }
+    .st-topbar .navbar-nav > li > a {
+        padding: 8px 6px;
+    }
+    .st-workspace-main {
+        padding: 12px 12px 76px;
     }
     .st-wizard-qr-drawer {
         flex-direction: column;
@@ -1389,7 +1404,7 @@
 
 .st-fleet-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     gap: 10px;
 }
 
@@ -1417,6 +1432,8 @@
 }
 
 .st-fleet-name {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
