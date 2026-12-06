@@ -119,8 +119,10 @@ func launchDetachedTrayIfInteractive(ctx context.Context, exePath string, dirArg
 	if exePath == "" {
 		return
 	}
-	// Enable HKCU tray autostart cleanly and launch the windowless tray icon in the user's session.
-	_ = osutil.DefaultAutoStartManager("SyncDS").SetTrayEnabled(ctx, true, dirArgs)
+	// Prevent duplicate user-session daemon autostart and enable windowless System Tray icon instead.
+	autoMgr := osutil.DefaultAutoStartManager("SyncDS")
+	_ = autoMgr.SetEnabled(ctx, false, nil)
+	_ = autoMgr.SetTrayEnabled(ctx, true, dirArgs)
 	trayArgs := append(append([]string(nil), dirArgs...), "tray", "--tray-worker")
 	_ = osutil.LaunchDetachedCommand(exePath, trayArgs)
 }

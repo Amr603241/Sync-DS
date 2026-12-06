@@ -172,13 +172,24 @@ func terminateConflictingUserSyncProcesses(ctx context.Context) {
 	qCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
-	// Find processes named sync-ds.exe or syncthing.exe excluding self and ancestors.
 	myPID := os.Getpid()
 	myPPID := os.Getppid()
 
-	cmd := exec.CommandContext(qCtx, "tasklist", "/FO", "CSV", "/NH", "/V")
+	// Exclude tray worker processes and Session 0 services so only user-mode sync daemons are stopped.
+	psScript := fmt.Sprintf(
+		"Get-CimInstance Win32_Process -Filter \"Name='sync-ds.exe' OR Name='syncthing.exe'\" -ErrorAction SilentlyContinue | Where-Object { $_.ProcessId -ne %d -and $_.ProcessId -ne %d -and $_.SessionId -gt 0 -and $_.CommandLine -notmatch '\\btray\\b' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
+		myPID, myPPID,
+	)
+	cmd := exec.CommandContext(qCtx, "powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", psScript)
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
-	out, err := cmd.Output()
+	if err := cmd.Run(); err == nil {
+		return
+	}
+
+	// Fallback to tasklist if CIM is unavailable on locked-down hosts.
+	fallbackCmd := exec.CommandContext(qCtx, "tasklist", "/FO", "CSV", "/NH", "/V")
+	fallbackCmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
+	out, err := fallbackCmd.Output()
 	if err != nil {
 		return
 	}
@@ -200,7 +211,6 @@ func terminateConflictingUserSyncProcesses(ctx context.Context) {
 		if err != nil || pid <= 0 || pid == myPID || pid == myPPID {
 			continue
 		}
-		// Never kill processes running in Session 0 (services session)
 		sessionNum, _ := strconv.Atoi(strings.TrimSpace(row[3]))
 		if sessionNum == 0 && strings.EqualFold(strings.TrimSpace(row[2]), "Services") {
 			continue
