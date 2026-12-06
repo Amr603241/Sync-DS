@@ -1,0 +1,79 @@
+<modal id="conflictManager" status="default" icon="fas fa-clone" heading="{{'Conflict Manager' | translate}}" large="yes" close="yes">
+  <div class="modal-body">
+    <div class="st-toolbar-row">
+      <div class="st-toolbar-left">
+        <span class="label label-default st-ltr-value" ng-if="conflictsState.items.length > 0">{{ conflictsState.items.length }}</span>
+        <span ng-if="conflictsState.items.length > 0" translate>Conflict files detected</span>
+        <span ng-if="!conflictsState.loading && conflictsState.items.length === 0" class="text-success">
+          <span class="fas fa-check-circle" aria-hidden="true"></span>&nbsp;<span translate>No sync conflict files found across your folders.</span>
+        </span>
+      </div>
+      <div class="st-toolbar-right">
+        <select class="form-control input-sm" ng-model="conflictsState.folderFilter" aria-label="{{'Filter by folder' | translate}}">
+          <option value="" translate>All Folders</option>
+          <option ng-repeat="folder in folderList() track by folder.id" value="{{ folder.id }}">{{ folder.label || folder.id }}</option>
+        </select>
+        <button type="button" class="btn btn-sm btn-default" ng-click="refreshConflicts()" ng-disabled="conflictsState.loading">
+          <span class="fas fa-sync-alt" ng-class="{'fa-spin': conflictsState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Scan Now</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="alert alert-danger" ng-if="conflictsState.error" role="alert" style="margin-top: 10px;">
+      {{ conflictsState.error }}
+    </div>
+    <div class="alert alert-success" ng-if="conflictsState.message" role="status" style="margin-top: 10px;">
+      {{ conflictsState.message }}
+    </div>
+
+    <div class="table-responsive" ng-if="filteredConflicts().length > 0" style="margin-top: 12px;">
+      <table class="table table-condensed table-striped st-conflict-table">
+        <thead>
+          <tr>
+            <th translate>Folder</th>
+            <th translate>Conflict File</th>
+            <th translate>Original File</th>
+            <th class="text-right" translate>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr ng-repeat="item in filteredConflicts() track by (item.folderID + ':' + item.conflictPath)">
+            <td>
+              <strong>{{ item.folderLabel || item.folderID }}</strong>
+              <div class="text-muted small st-ltr-value" ng-if="item.folderLabel && item.folderLabel !== item.folderID">{{ item.folderID }}</div>
+            </td>
+            <td>
+              <div class="st-ltr-value st-path-break">
+                <strong>{{ item.conflictPath }}</strong>
+                <span class="label label-info st-ltr-value" ng-if="item.newerIsConflict" translate>Newer</span>
+              </div>
+              <div class="text-muted small st-ltr-value">
+                {{ item.conflictSize | binary }}B &middot; {{ item.conflictModTime | date:'yyyy-MM-dd HH:mm' }}
+              </div>
+            </td>
+            <td>
+              <div class="st-ltr-value st-path-break">{{ item.originalPath }}</div>
+              <div class="text-muted small st-ltr-value" ng-if="item.originalExists">
+                {{ item.originalSize | binary }}B &middot; {{ item.originalModTime | date:'yyyy-MM-dd HH:mm' }}
+              </div>
+              <div class="text-warning small" ng-if="!item.originalExists" translate>Original Missing</div>
+            </td>
+            <td class="text-right st-conflict-actions">
+              <button type="button" class="btn btn-xs btn-default text-danger" ng-click="resolveConflict(item, 'delete_conflict')" ng-disabled="conflictsState.busyKey === (item.folderID + ':' + item.conflictPath)">
+                <span class="fas fa-trash-alt" aria-hidden="true"></span>&nbsp;<span translate>Delete Conflict</span>
+              </button>
+              <button type="button" class="btn btn-xs btn-primary" ng-click="resolveConflict(item, 'keep_conflict')" ng-disabled="conflictsState.busyKey === (item.folderID + ':' + item.conflictPath)">
+                <span class="fas fa-check" aria-hidden="true"></span>&nbsp;<span translate>Use Conflict</span>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+      <span class="fas fa-times" aria-hidden="true"></span>&nbsp;<span translate>Close</span>
+    </button>
+  </div>
+</modal>

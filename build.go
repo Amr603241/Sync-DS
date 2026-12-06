@@ -87,12 +87,12 @@ var targets = map[string]target{
 	},
 	"syncthing": {
 		// The default target for "build", "install", "tar", "zip", "deb", etc.
-		name:        "syncthing",
-		debname:     "syncthing",
+		name:        "sync-ds",
+		debname:     "sync-ds",
 		debdeps:     []string{"libc6", "procps"},
-		description: "Open Source Continuous File Synchronization",
+		description: "Sync DS - Smart Decentralized File Synchronization (Data Space)",
 		buildPkgs:   []string{"github.com/syncthing/syncthing/cmd/syncthing"},
-		binaryName:  "syncthing", // .exe will be added automatically for Windows builds
+		binaryName:  "sync-ds", // .exe will be added automatically for Windows builds
 		archiveFiles: []archiveFile{
 			{src: "{{binary}}", dst: "{{binary}}", perm: 0o755},
 			{src: "README.md", dst: "README.txt", perm: 0o644},
@@ -235,6 +235,7 @@ func initTargets() {
 		syncthingPkg.installationFiles = append(syncthingPkg.installationFiles, archiveFile{src: file, dst: "deb/usr/share/doc/syncthing/" + filepath.Base(file), perm: 0o644})
 	}
 	targets["syncthing"] = syncthingPkg
+	targets["sync-ds"] = syncthingPkg
 }
 
 func main() {
@@ -505,6 +506,8 @@ func build(target target, tags []string) {
 	args := []string{"build"}
 	if buildOut != "" {
 		args = append(args, "-o", buildOut)
+	} else if len(target.buildPkgs) == 1 && target.BinaryName() != "" {
+		args = append(args, "-o", target.BinaryName())
 	}
 	args = appendParameters(args, tags, target.buildPkgs...)
 	runPrint(goCmd, args...)
@@ -702,13 +705,13 @@ func shouldBuildSyso(dir string) (string, error) {
 			},
 		},
 		"StringFileInfo": M{
-			"CompanyName":      "The Syncthing Authors",
-			"FileDescription":  "Syncthing - Open Source Continuous File Synchronization",
+			"CompanyName":      "عمرو الميدان / فضاء البيانات — Data Space",
+			"FileDescription":  "Sync DS - Smart Decentralized File Synchronization",
 			"FileVersion":      version,
-			"InternalName":     "syncthing",
-			"LegalCopyright":   "The Syncthing Authors",
-			"OriginalFilename": "syncthing",
-			"ProductName":      "Syncthing",
+			"InternalName":     "sync-ds",
+			"LegalCopyright":   "Copyright © 2026 Amr Al-Maidan (Data Space) & The Syncthing Authors (MPL-2.0)",
+			"OriginalFilename": "sync-ds.exe",
+			"ProductName":      "Sync DS",
 			"ProductVersion":   version,
 		},
 		"IconPath": "assets/logo.ico",
@@ -915,6 +918,12 @@ func ldflags(tags []string) string {
 	fmt.Fprintf(b, " -X github.com/syncthing/syncthing/lib/build.User=%s", buildUser())
 	fmt.Fprintf(b, " -X github.com/syncthing/syncthing/lib/build.Host=%s", buildHost())
 	fmt.Fprintf(b, " -X github.com/syncthing/syncthing/lib/build.Tags=%s", strings.Join(tags, ","))
+	if v := os.Getenv("SYNCDS_RELEASES_URL"); v != "" {
+		fmt.Fprintf(b, " -X github.com/syncthing/syncthing/lib/build.DefaultReleasesURL=%s", v)
+	}
+	if v := os.Getenv("SYNCDS_REPO_URL"); v != "" {
+		fmt.Fprintf(b, " -X github.com/syncthing/syncthing/lib/build.RepoURL=%s", v)
+	}
 	if v := os.Getenv("EXTRA_LDFLAGS"); v != "" {
 		fmt.Fprintf(b, " %s", v)
 	}

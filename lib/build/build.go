@@ -31,6 +31,12 @@ var buildInfo = promauto.NewGaugeVec(prometheus.GaugeOpts{
 const Codename = "Hafnium Hornet"
 
 var (
+	// Product identity constants (overridable at build time via -ldflags -X)
+	ProductName        = "Sync DS"
+	ProgramName        = "sync-ds"
+	RepoURL            = "https://github.com/amr603241/Sync-DS"
+	DefaultReleasesURL = "https://api.github.com/repos/amr603241/Sync-DS/releases"
+
 	// Injected by build script
 	Version = "unknown-dev"
 	Host    = "unknown"
@@ -99,7 +105,7 @@ func setBuildData() {
 
 	stamp, _ := strconv.Atoi(Stamp)
 	Date = time.Unix(int64(stamp), 0)
-	LongVersion = LongVersionFor("syncthing")
+	LongVersion = LongVersionFor(ProgramName)
 }
 
 // LongVersionFor returns the long version string for the given program name.
@@ -128,7 +134,7 @@ func LongVersionFor(program string) string {
 }
 
 func UserAgent() string {
-	return fmt.Sprintf(`Syncthing/%s (%s %s-%s)`, strings.TrimPrefix(Version, "v"), runtime.Version(), runtime.GOOS, runtime.GOARCH)
+	return fmt.Sprintf(`SyncDS/%s (%s %s-%s)`, strings.TrimPrefix(Version, "v"), runtime.Version(), runtime.GOOS, runtime.GOARCH)
 }
 
 func TagsList() []string {
@@ -179,5 +185,5 @@ func filterString(s, allowedChars string) string {
 
 func AddTag(tag string) {
 	extraTags = append(extraTags, tag)
-	LongVersion = LongVersionFor("syncthing")
+	LongVersion = LongVersionFor(ProgramName)
 }

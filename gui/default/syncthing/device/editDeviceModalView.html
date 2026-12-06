@@ -2,29 +2,116 @@
   <div class="modal-body">
     <form role="form" name="deviceEditor">
       <ul class="nav nav-tabs" ng-init="loadFormIntoScope(deviceEditor)">
-        <li class="active"><a data-toggle="tab" href="#device-general"><span class="fas fa-cog"></span> <span translate>General</span></a></li>
-        <li ng-if="!editingDeviceDefaults()"><a data-toggle="tab" href="#device-sharing"><span class="fas fa-share-alt"></span> <span translate>Sharing</span></a></li>
-        <li><a data-toggle="tab" href="#device-advanced"><span class="fas fa-cogs"></span> <span translate>Advanced</span></a></li>
+        <li class="active">
+          <a data-toggle="tab" href="#device-general">
+            <span class="fas fa-cog" aria-hidden="true"></span>
+            <span ng-if="!editingDeviceNew()" translate>General</span>
+            <span ng-if="editingDeviceNew()" translate>Quick Pairing</span>
+          </a>
+        </li>
+        <li ng-if="!editingDeviceDefaults() && !editingDeviceNew()">
+          <a data-toggle="tab" href="#device-sharing">
+            <span class="fas fa-share-alt" aria-hidden="true"></span> <span translate>Sharing</span>
+          </a>
+        </li>
+        <li ng-if="!editingDeviceNew()">
+          <a data-toggle="tab" href="#device-advanced">
+            <span class="fas fa-cogs" aria-hidden="true"></span> <span translate>Advanced</span>
+          </a>
+        </li>
       </ul>
       <div class="tab-content">
         <div id="device-general" class="tab-pane in active">
+
+          <div ng-if="editingDeviceNew()" class="st-profile-import-bar">
+            <input id="profileFileInput" type="file" accept=".json,.syncthing-profile.json" class="sr-only" onchange="angular.element(this).scope().onProfileFileSelected(this)" />
+            <div class="st-invite-paste-block">
+              <label for="inviteTokenInput"><span class="fas fa-bolt" aria-hidden="true"></span>&nbsp;<span translate>Paste Quick Invite Token (Optional)</span></label>
+              <div class="input-group input-group-sm">
+                <input id="inviteTokenInput" class="form-control text-monospace st-ltr-value" type="text" ng-model="invitePaste.token" ng-change="onInviteTokenInputChange()" placeholder="STINV1-..." spellcheck="false" autocomplete="off" />
+                <span class="input-group-btn">
+                  <button type="button" class="btn btn-default" ng-disabled="!invitePaste.token" ng-click="applyInviteToken(false)">
+                    <span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Fill Fields</span>
+                  </button>
+                  <button type="button" class="btn btn-primary" ng-disabled="!invitePaste.token" ng-click="applyInviteToken(true)">
+                    <span class="fas fa-link" aria-hidden="true"></span>&nbsp;<span translate>1-Click Pair</span>
+                  </button>
+                </span>
+              </div>
+            </div>
+            <div class="st-profile-import-row">
+              <div>
+                <strong translate>Or Import Connection Profile</strong>
+                <span class="text-muted" translate>Load a .syncthing-profile.json file to fill Device ID, name, and addresses automatically.</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-default" ng-click="triggerProfileImport()">
+                <span class="fas fa-file-import" aria-hidden="true"></span>&nbsp;<span translate>Import Profile</span>
+              </button>
+            </div>
+            <p class="text-success st-profile-import-msg" ng-if="profileImportMessage" aria-live="polite">{{ profileImportMessage }}</p>
+            <p class="text-danger st-profile-import-msg" ng-if="profileImportError" aria-live="polite">{{ profileImportError }}</p>
+          </div>
+
+          <!-- One-Click Nearby Discovery Cards -->
+          <div ng-if="editingDeviceNew() && discoveryNearby.length > 0" class="st-discovery-section">
+            <div class="st-discovery-header">
+              <label><span class="fas fa-broadcast-tower" aria-hidden="true"></span>&nbsp;<span translate>Nearby &amp; Pending Devices</span></label>
+              <span class="badge">{{discoveryNearby.length}}</span>
+            </div>
+            <div class="st-discovery-grid">
+              <div class="st-discovery-card" ng-repeat="entry in discoveryNearby" ng-class="{'is-selected': currentDevice.deviceID === entry.deviceID}">
+                <div class="st-discovery-card-main">
+                  <identicon class="st-discovery-identicon" data-value="entry.deviceID"></identicon>
+                  <div class="st-discovery-info">
+                    <div class="st-discovery-title">
+                      <span ng-if="entry.name">{{entry.name}}</span>
+                      <span ng-if="!entry.name" translate>Discovered Device</span>
+                      <span class="st-locality-badge" ng-class="'is-' + entry.locality">
+                        <span ng-if="entry.locality === 'lan'" translate>LAN</span>
+                        <span ng-if="entry.locality === 'wan'" translate>WAN</span>
+                        <span ng-if="entry.locality === 'relay'" translate>Relay</span>
+                        <span ng-if="entry.locality === 'unknown'" translate>Discovered</span>
+                      </span>
+                      <span class="label label-warning" ng-if="entry.pending" translate>Pending</span>
+                    </div>
+                    <div class="st-discovery-id st-ltr-value text-monospace">{{entry.shortID}} &middot; {{entry.deviceID}}</div>
+                    <div class="st-discovery-addr st-ltr-value" ng-if="entry.addresses.length > 0">{{entry.addresses[0]}}</div>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-xs" ng-class="currentDevice.deviceID === entry.deviceID ? 'btn-success' : 'btn-primary'" ng-click="selectDiscoveredDevice(entry)">
+                  <span class="fas" ng-class="currentDevice.deviceID === entry.deviceID ? 'fa-check' : 'fa-link'" aria-hidden="true"></span>&nbsp;
+                  <span ng-if="currentDevice.deviceID !== entry.deviceID" translate>Pair Now</span>
+                  <span ng-if="currentDevice.deviceID === entry.deviceID" translate>Selected</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div ng-if="!editingDeviceDefaults()" class="form-group" ng-class="{'has-error': deviceEditor.deviceID.$invalid && deviceEditor.deviceID.$dirty}" ng-init="loadFormIntoScope(deviceEditor)">
-            <label translate for="deviceID">Device ID</label>
+            <div class="st-field-label-row">
+              <label translate for="deviceID">Device ID</label>
+              <span ng-if="editingDeviceNew() && deviceIdStatus !== 'empty'" class="st-deviceid-status" ng-class="'is-' + deviceIdStatus" aria-live="polite">
+                <span ng-if="deviceIdStatus === 'checking'" translate>Checking…</span>
+                <span ng-if="deviceIdStatus === 'valid'"><span class="fas fa-check" aria-hidden="true"></span>&nbsp;<span translate>Valid ID</span></span>
+                <span ng-if="deviceIdStatus === 'invalid'"><span class="fas fa-times" aria-hidden="true"></span>&nbsp;<span translate>Invalid ID</span></span>
+                <span ng-if="deviceIdStatus === 'duplicate'"><span class="fas fa-exclamation-triangle" aria-hidden="true"></span>&nbsp;<span translate>Already Added</span></span>
+              </span>
+            </div>
             <div class="input-group">
-              <input ng-if="editingDeviceNew()" name="deviceID" id="deviceID" class="form-control text-monospace" type="text" ng-model="currentDevice.deviceID" required="" valid-deviceid list="discovery-list" aria-required="true" />
+              <input ng-if="editingDeviceNew()" name="deviceID" id="deviceID" class="form-control text-monospace" type="text" ng-model="currentDevice.deviceID" required="" valid-deviceid list="discovery-list" aria-required="true" placeholder="XXXXXXX-XXXXXXX-…" spellcheck="false" autocomplete="off" />
               <div ng-if="!editingDeviceNew()" class="well well-sm form-control text-monospace select-on-click" style="height: auto;">{{currentDevice.deviceID}}</div>
               <div id="shareDeviceIdButtons" class="input-group-btn">
                 <button data-container="body" type="button" class="btn btn-default" ng-click="copyToClipboard($event, currentDevice.deviceID)" ng-disabled="editingDeviceNew() && !deviceEditor.deviceID.$valid" tooltip data-original-title="{{ 'Copy' | translate }}" aria-label="{{ 'Copy' | translate }}">
-                  <span class="fa fa-lg fa-clone"></span>
+                  <span class="fa fa-lg fa-clone" aria-hidden="true"></span>
                 </button>
                 <button data-container="body" type="button" class="btn btn-default" ng-click="shareDeviceIdDialog('email')" ng-disabled="editingDeviceNew() && !deviceEditor.deviceID.$valid" tooltip data-original-title="{{ 'Share by Email' | translate }}" aria-label="{{ 'Share by Email' | translate }}">
-                  <span class="fa fa-lg fa-envelope-o"></span>
+                  <span class="fa fa-lg fa-envelope-o" aria-hidden="true"></span>
                 </button>
                 <button data-container="body" type="button" class="btn btn-default" ng-click="shareDeviceIdDialog('sms')" ng-disabled="editingDeviceNew() && !deviceEditor.deviceID.$valid" tooltip data-original-title="{{ 'Share by SMS' | translate }}" aria-label="{{ 'Share by SMS' | translate }}">
-                  <span class="fa fa-lg fa-comments-o"></span>
+                  <span class="fa fa-lg fa-comments-o" aria-hidden="true"></span>
                 </button>
                 <button data-container="body" type="button" class="btn btn-default" data-toggle="modal" data-target="#idqr" ng-disabled="editingDeviceNew() && !deviceEditor.deviceID.$valid" tooltip data-original-title="{{ 'Show QR' | translate }}" aria-label="{{ 'Show QR' | translate }}">
-                  <span class="fa fa-lg fa-qrcode"></span>
+                  <span class="fa fa-lg fa-qrcode" aria-hidden="true"></span>
                 </button>
               </div>
             </div>
@@ -32,16 +119,6 @@
               <datalist id="discovery-list">
                 <option ng-repeat="id in discoveryUnknown" value="{{id}}" />
               </datalist>
-              <div class="help-block" ng-if="discoveryUnknown && discoveryUnknown.length !== 0">
-                <span translate>You can also select one of these nearby devices:</span>
-                <ul>
-                  <li ng-repeat="id in discoveryUnknown.slice(0, 5)" style="list-style-type: none;">
-                    <a href="#" ng-click="currentDevice.deviceID = id">
-                      <identicon data-value="id"></identicon>&nbsp;&nbsp;{{id}}
-                    </a>
-                  </li>
-                </ul>
-              </div>
               <p class="help-block">
                 <span translate ng-if="deviceEditor.deviceID.$valid || deviceEditor.deviceID.$pristine">The device ID to enter here can be found in the "Actions &gt; Show ID" dialog on the other device. Spaces and dashes are optional (ignored).</span>
                 <span translate ng-show="deviceEditor.deviceID.$valid || deviceEditor.deviceID.$pristine">When adding a new device, keep in mind that this device must be added on the other side too.</span>
@@ -51,24 +128,117 @@
               </p>
             </div>
           </div>
-          <div class="form-group">
-            <label translate for="name">Device Name</label>
-            <input id="name" class="form-control" type="text" ng-model="currentDevice.name" />
-            <p translate ng-if="currentDevice.deviceID == myID" class="help-block">Shown instead of Device ID in the cluster status. Will be advertised to other devices as an optional default name.</p>
-            <p translate ng-if="currentDevice.deviceID != myID" class="help-block">Shown instead of Device ID in the cluster status. Will be updated to the name the device advertises if left empty.</p>
+
+          <div class="row">
+            <div class="col-md-6">
+              <div class="form-group">
+                <label translate for="name">Device Name</label>
+                <input id="name" class="form-control" type="text" ng-model="currentDevice.name" autocomplete="off" />
+                <p translate ng-if="currentDevice.deviceID == myID" class="help-block">Shown instead of Device ID in the cluster status. Will be advertised to other devices as an optional default name.</p>
+                <p translate ng-if="currentDevice.deviceID != myID" class="help-block">Shown instead of Device ID in the cluster status. Will be updated to the name the device advertises if left empty.</p>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="form-group" ng-class="{'has-error': deviceEditor.deviceGroup.$invalid && deviceEditor.deviceGroup.$dirty && !editingDeviceDefaults()}">
+                <label for="deviceGroup"><span translate>Device Group</span></label>
+                <input name="deviceGroup" id="deviceGroup" class="form-control" type="text" ng-model="currentDevice.group" value="{{currentDevice.group}}" list="device-group-list" autocomplete="off" />
+                <datalist id="device-group-list">
+                  <option ng-repeat="(group, device) in devicesGrouped" value="{{group}}" />
+                </datalist>
+                <p class="help-block">
+                  <span translate ng-if="deviceEditor.deviceGroup.$valid || deviceEditor.deviceGroup.$pristine">Optional group for the device. Can be different on each device.</span>
+                </p>
+              </div>
+            </div>
           </div>
-          <div class="form-group" ng-class="{'has-error': deviceEditor.deviceGroup.$invalid && deviceEditor.deviceGroup.$dirty && !editingDeviceDefaults()}">
-            <label for="deviceGroup"><span translate>Device Group</span></label>
-            <input name="deviceGroup" id="deviceGroup" class="form-control" type="text" ng-model="currentDevice.group" value="{{currentDevice.group}}" list="device-group-list"/>
-            <datalist id="device-group-list">
-              <option ng-repeat="(group, device) in devicesGrouped" value="{{group}}" />
-            </datalist>
-            <p class="help-block">
-              <span translate ng-if="deviceEditor.deviceGroup.$valid || deviceEditor.deviceGroup.$pristine">Optional group for the device. Can be different on each device.</span>
-            </p>
+
+          <!-- Immediate Folder Sharing inside Guided Pairing -->
+          <div ng-if="editingDeviceNew() && currentSharing.unrelated.length > 0" class="st-quick-share-box">
+            <div class="st-discovery-header">
+              <label><span class="fas fa-folder-open" aria-hidden="true"></span>&nbsp;<span translate>Share Folders Immediately</span></label>
+              <small>
+                <a href="" ng-click="selectAllUnrelatedFolders(true)" translate>Select All</a>&emsp;
+                <a href="" ng-click="selectAllUnrelatedFolders(false)" translate>Deselect All</a>
+              </small>
+            </div>
+            <div class="form-horizontal">
+              <div class="form-group" ng-repeat="folder in currentSharing.unrelated">
+                <share-template selected="currentSharing.selected" encryption-passwords="currentSharing.encryptionPasswords" id="{{folder.id}}" label="{{folderLabel(folder.id)}}" folder-type="{{folder.type}}" untrusted="currentDevice.untrusted" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Collapsible Advanced Options for New Device -->
+          <div ng-if="editingDeviceNew()" class="st-advanced-toggle-wrap">
+            <button type="button" class="btn btn-default btn-sm" ng-click="toggleDeviceAdvanced()" aria-expanded="{{showDeviceAdvanced}}">
+              <span class="fas" ng-class="showDeviceAdvanced ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></span>&nbsp;
+              <span translate>Advanced Options</span>
+            </button>
+          </div>
+          <div ng-if="editingDeviceNew() && showDeviceAdvanced" class="st-advanced-panel">
+            <div class="row form-group">
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label translate for="newAddresses">Addresses</label>
+                  <input id="newAddresses" class="form-control text-monospace" type="text" ng-model="currentDevice._addressesStr" spellcheck="false" autocomplete="off" />
+                  <p translate class="help-block">Enter comma separated ("tcp://ip:port", "tcp://host:port") addresses or "dynamic" to perform automatic discovery of the address.</p>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label translate>Compression</label>
+                  <select class="form-control" ng-model="currentDevice.compression">
+                    <option value="always" translate>All Data</option>
+                    <option value="metadata" translate>Metadata Only</option>
+                    <option value="never" translate>Off</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="col-md-4">
+                <div ng-disabled="currentDevice.untrusted" class="checkbox">
+                  <label>
+                    <input ng-disabled="currentDevice.untrusted" type="checkbox" ng-model="currentDevice.introducer">
+                    <span translate>Introducer</span>
+                  </label>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div ng-disabled="currentDevice.untrusted" class="checkbox">
+                  <label>
+                    <input ng-disabled="currentDevice.untrusted" type="checkbox" ng-model="currentDevice.autoAcceptFolders">
+                    <span translate>Auto Accept</span>
+                  </label>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="checkbox">
+                  <label>
+                    <input type="checkbox" ng-model="currentDevice.untrusted" ng-change="editDeviceUntrustedChanged()"/>
+                    <span translate>Untrusted</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="col-md-4 form-group">
+                <label for="newNumConnections" translate>Number of Connections</label>
+                <input name="numConnections" id="newNumConnections" class="form-control" type="number" ng-model="currentDevice.numConnections" min="0" />
+              </div>
+              <div class="col-md-4 form-group">
+                <label for="newMaxRecvKbps" translate>Incoming Rate Limit (KiB/s)</label>
+                <input name="maxRecvKbps" id="newMaxRecvKbps" class="form-control" type="number" ng-model="currentDevice.maxRecvKbps" min="0" step="1024" />
+              </div>
+              <div class="col-md-4 form-group">
+                <label for="newMaxSendKbps" translate>Outgoing Rate Limit (KiB/s)</label>
+                <input name="maxSendKbps" id="newMaxSendKbps" class="form-control" type="number" ng-model="currentDevice.maxSendKbps" min="0" step="1024" />
+              </div>
+            </div>
           </div>
         </div>
-        <div ng-if="!editingDeviceDefaults()" id="device-sharing" class="tab-pane">
+
+        <div ng-if="!editingDeviceDefaults() && !editingDeviceNew()" id="device-sharing" class="tab-pane">
           <div class="row">
             <div class="col-md-6">
               <div class="form-group">
@@ -127,12 +297,13 @@
             </div>
           </div>
         </div>
-        <div id="device-advanced" class="tab-pane">
+
+        <div ng-if="!editingDeviceNew()" id="device-advanced" class="tab-pane">
           <div class="row form-group">
             <div class="col-md-6">
               <div class="form-group">
                 <label translate for="addresses">Addresses</label>
-                <input ng-disabled="currentDevice.deviceID == myID" id="addresses" class="form-control" type="text" ng-model="currentDevice._addressesStr"></input>
+                <input ng-disabled="currentDevice.deviceID == myID" id="addresses" class="form-control text-monospace" type="text" ng-model="currentDevice._addressesStr" spellcheck="false" autocomplete="off"></input>
                 <p translate class="help-block">Enter comma separated ("tcp://ip:port", "tcp://host:port") addresses or "dynamic" to perform automatic discovery of the address.</p>
               </div>
             </div>
@@ -153,7 +324,7 @@
               <div class="row">
                 <span class="col-md-8">
                   <span translate>Number of Connections</span>
-                  &nbsp;<a href="{{docsURL('advanced/device-numconnections')}}" target="_blank"><span class="fas fa-question-circle"></span>&nbsp;<span translate>Help</span></a>
+                  &nbsp;<a href="{{docsURL('advanced/device-numconnections')}}" target="_blank"><span class="fas fa-question-circle" aria-hidden="true"></span>&nbsp;<span translate>Help</span></a>
                 </span>
                 <div class="col-md-4">
                   <input name="numConnections" id="numConnections" class="form-control" type="number" pattern="\d+" ng-model="currentDevice.numConnections" min="0" />
@@ -200,14 +371,14 @@
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-primary btn-sm" ng-click="saveDevice()" ng-disabled="deviceEditor.$invalid">
-      <span class="fas fa-check"></span>&nbsp;<span translate>Save</span>
+      <span class="fas fa-check" aria-hidden="true"></span>&nbsp;<span translate>Save</span>
     </button>
     <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
-      <span class="fas fa-times"></span>&nbsp;<span translate>Close</span>
+      <span class="fas fa-times" aria-hidden="true"></span>&nbsp;<span translate>Close</span>
     </button>
     <div ng-if="editingDeviceExisting()" class="pull-left">
       <button type="button" class="btn btn-warning btn-sm" data-toggle="modal" data-target="#remove-device-confirmation">
-        <span class="fas fa-minus-circle"></span>&nbsp;<span translate>Remove</span>
+        <span class="fas fa-minus-circle" aria-hidden="true"></span>&nbsp;<span translate>Remove</span>
       </button>
     </div>
   </div>

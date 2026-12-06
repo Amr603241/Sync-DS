@@ -103,12 +103,16 @@ func (c *serveCmd) monitorMain() {
 
 	childEnv := childEnv()
 	first := true
+	consecutiveFailures := 0
 	for {
 		maybeReportPanics()
 
-		if t := time.Since(restarts[0]); t < restartLoopThreshold {
-			slog.Error("Too many restarts; not retrying further", slog.Int("count", restartCounts), slog.Any("interval", t))
-			os.Exit(svcutil.ExitError.AsInt())
+		alwaysOn := isAlwaysOnConfigured(c.AlwaysOn)
+		if !alwaysOn {
+			if t := time.Since(restarts[0]); t < restartLoopThreshold {
+				slog.Error("Too many restarts; not retrying further", slog.Int("count", restartCounts), slog.Any("interval", t))
+				os.Exit(svcutil.ExitError.AsInt())
+			}
 		}
 
 		copy(restarts[0:], restarts[1:])
@@ -116,6 +120,7 @@ func (c *serveCmd) monitorMain() {
 
 		cmd := exec.Command(binary, args[1:]...)
 		cmd.Env = childEnv
+		configureChildProc(cmd, c.HideConsole)
 
 		stderr, err := cmd.StderrPipe()
 		if err != nil {
@@ -128,10 +133,28 @@ func (c *serveCmd) monitorMain() {
 		}
 
 		slog.Debug("Starting syncthing")
+		startTime := time.Now()
 		err = cmd.Start()
 		if err != nil {
 			slog.Error("Failed to start the main Syncthing process", slogutil.Error(err))
 			panic("Error starting the main Syncthing process")
+		}
+
+		watchdogCtx, watchdogCancel := context.WithCancel(context.Background())
+		if alwaysOn {
+			if healthURL := configuredHealthURL(c.GUIAddress); healthURL != "" {
+				startHealthWatchdog(watchdogCtx, healthWatchdogConfig{
+					healthURL: healthURL,
+				}, func() {
+					slog.Warn("Health watchdog detected unresponsive Syncthing process; restarting")
+					if cmd.Process != nil {
+						_ = cmd.Process.Signal(sigTerm)
+						time.AfterFunc(5*time.Second, func() {
+							_ = cmd.Process.Kill()
+						})
+					}
+				})
+			}
 		}
 
 		stdoutMut.Lock()
@@ -166,6 +189,7 @@ func (c *serveCmd) monitorMain() {
 
 		case err = <-exit:
 		}
+		watchdogCancel()
 
 		if err == nil {
 			// Successful exit indicates an intentional shutdown
@@ -199,7 +223,18 @@ func (c *serveCmd) monitorMain() {
 		}
 
 		slog.Info("Syncthing exited", slogutil.Error(err))
-		time.Sleep(restartPause)
+		if alwaysOn {
+			if time.Since(startTime) >= watchdogStableRunThreshold {
+				consecutiveFailures = 0
+			} else {
+				consecutiveFailures++
+			}
+			delay := nextRestartDelay(consecutiveFailures)
+			slog.Info("Always-on mode active; restarting child process", "delay", delay, "attempt", consecutiveFailures)
+			time.Sleep(delay)
+		} else {
+			time.Sleep(restartPause)
+		}
 
 		if first {
 			// Let the next child process know that this is not the first time
@@ -208,6 +243,28 @@ func (c *serveCmd) monitorMain() {
 			first = false
 		}
 	}
+}
+
+func isAlwaysOnConfigured(flagOverride bool) bool {
+	if flagOverride {
+		return true
+	}
+	cfg, err := loadOrDefaultConfig()
+	if err != nil {
+		return false
+	}
+	return cfg.Options().AlwaysOnMode
+}
+
+func configuredHealthURL(guiOverride string) string {
+	if guiOverride != "" {
+		return buildHealthURL(guiOverride)
+	}
+	cfg, err := loadOrDefaultConfig()
+	if err != nil || !cfg.GUI().Enabled {
+		return ""
+	}
+	return buildHealthURL(cfg.GUI().URL())
 }
 
 func getBinary(args0 string) (string, error) {

@@ -35,6 +35,8 @@ type GUIConfiguration struct {
 	SendBasicAuthPrompt       bool     `json:"sendBasicAuthPrompt" xml:"sendBasicAuthPrompt,attr"`
 	SessionCookieDurationS    int      `json:"sessionCookieDurationS" xml:"sessionCookieDurationS,omitempty" default:"604800"`
 	SessionCookiePath         string   `json:"sessionCookiePath" xml:"sessionCookiePath,omitempty" default:"/"`
+	QuickLockPINHash          string   `json:"-" xml:"quickLockPinHash,omitempty"`
+	AutoLockMinutes           int      `json:"autoLockMinutes" xml:"autoLockMinutes,omitempty"`
 }
 
 func (c GUIConfiguration) IsAuthEnabled() bool {
@@ -157,6 +159,34 @@ func (c GUIConfiguration) CompareHashedPassword(password string) error {
 	configPasswordBytes := []byte(c.Password)
 	passwordBytes := []byte(password)
 	return bcrypt.CompareHashAndPassword(configPasswordBytes, passwordBytes)
+}
+
+// HasQuickLockPIN reports whether a Quick Lock PIN hash is configured.
+func (c GUIConfiguration) HasQuickLockPIN() bool {
+	return len(c.QuickLockPINHash) > 0
+}
+
+// SetQuickLockPIN hashes pin using bcrypt (or clears it when pin is empty).
+func (c *GUIConfiguration) SetQuickLockPIN(pin string) error {
+	if pin == "" {
+		c.QuickLockPINHash = ""
+		return nil
+	}
+	if bcryptExpr.MatchString(pin) {
+		c.QuickLockPINHash = pin
+		return nil
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(pin), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	c.QuickLockPINHash = string(hash)
+	return nil
+}
+
+// CompareQuickLockPIN returns nil when pin matches the stored QuickLockPINHash.
+func (c GUIConfiguration) CompareQuickLockPIN(pin string) error {
+	return bcrypt.CompareHashAndPassword([]byte(c.QuickLockPINHash), []byte(pin))
 }
 
 // IsValidAPIKey returns true when the given API key is valid, including both

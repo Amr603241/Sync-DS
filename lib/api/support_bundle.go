@@ -23,6 +23,12 @@ func getRedactedConfig(s *service) config.Configuration {
 	if rawConf.GUI.User != "" {
 		rawConf.GUI.User = "REDACTED"
 	}
+	if rawConf.GUI.QuickLockPINHash != "" {
+		rawConf.GUI.QuickLockPINHash = "REDACTED"
+	}
+	if rawConf.Options.ScheduledBackupPassphrase != "" {
+		rawConf.Options.ScheduledBackupPassphrase = "REDACTED"
+	}
 
 	for folderIdx, folderCfg := range rawConf.Folders {
 		for deviceIdx, deviceCfg := range folderCfg.Devices {

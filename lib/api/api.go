@@ -44,6 +44,7 @@ import (
 
 	"github.com/syncthing/syncthing/internal/db"
 	"github.com/syncthing/syncthing/internal/slogutil"
+	"github.com/syncthing/syncthing/lib/backup"
 	"github.com/syncthing/syncthing/lib/build"
 	"github.com/syncthing/syncthing/lib/config"
 	"github.com/syncthing/syncthing/lib/connections"
@@ -52,8 +53,10 @@ import (
 	"github.com/syncthing/syncthing/lib/fs"
 	"github.com/syncthing/syncthing/lib/locations"
 	"github.com/syncthing/syncthing/lib/model"
+	"github.com/syncthing/syncthing/lib/osutil"
 	"github.com/syncthing/syncthing/lib/protocol"
 	"github.com/syncthing/syncthing/lib/rand"
+	"github.com/syncthing/syncthing/lib/stats"
 	"github.com/syncthing/syncthing/lib/svcutil"
 	"github.com/syncthing/syncthing/lib/tlsutil"
 	"github.com/syncthing/syncthing/lib/upgrade"
@@ -97,6 +100,15 @@ type service struct {
 
 	guiErrors slogutil.Recorder
 	systemLog slogutil.Recorder
+
+	autoStartMgr    osutil.AutoStartManager
+	serviceMgr      osutil.ServiceManager
+	backupPaths     *backup.ConfigPaths
+	snapshotMgr     *backup.SnapshotManager
+	backupScheduler *backup.Scheduler
+	lockMgr         *quickLockManager
+	transferHistory *stats.TransferHistory
+	snapshotMgrMu   sync.Mutex
 }
 
 var _ config.Verifier = &service{}
@@ -131,6 +143,8 @@ func New(id protocol.DeviceID, cfg config.Wrapper, assetDir, tlsDefaultCommonNam
 		exitChan:             make(chan *svcutil.FatalErr, 1),
 		miscDB:               miscDB,
 		shutdownTimeout:      100 * time.Millisecond,
+		autoStartMgr:         osutil.DefaultAutoStartManager("SyncDS"),
+		serviceMgr:           osutil.DefaultServiceManager(osutil.DefaultServiceName),
 	}
 }
 
@@ -279,6 +293,18 @@ func (s *service) Serve(ctx context.Context) error {
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/paths", s.getSystemPaths)               // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/ping", s.restPing)                      // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/status", s.getSystemStatus)             // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/system/autostart", s.getSystemAutoStart)       // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/system/daemon", s.getSystemDaemon)             // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/system/backup/snapshots", s.getSystemBackupSnapshots) // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/system/backup/schedule", s.getSystemBackupSchedule)   // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/system/backup/devices", s.getSystemBackupDevices)     // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/system/profile", s.getSystemProfile)                  // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/system/diagnostics/devices", s.getSystemDiagnosticsDevices) // [device]
+	restMux.HandlerFunc(http.MethodGet, "/rest/system/bandwidth-profile", s.getSystemBandwidthProfile)     // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/system/activity", s.getSystemActivity)                      // [limit]
+	restMux.HandlerFunc(http.MethodGet, "/rest/system/conflicts", s.getSystemConflicts)                    // [folder]
+	restMux.HandlerFunc(http.MethodGet, "/rest/system/analytics", s.getSystemAnalytics)                    // [days]
+	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/lock", s.getNoAuthLockStatus)                        // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/upgrade", s.getSystemUpgrade)           // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/version", s.getSystemVersion)           // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/loglevels", s.getSystemDebug)           // -
@@ -298,6 +324,20 @@ func (s *service) Serve(ctx context.Context) error {
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/reset", s.postSystemReset)                // [folder]
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/restart", s.postSystemRestart)            // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/shutdown", s.postSystemShutdown)          // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/autostart", s.postSystemAutoStart)        // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/daemon", s.postSystemDaemon)              // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/export", s.postSystemBackupExport) // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/restore", s.postSystemBackupRestore) // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/snapshots", s.postSystemBackupSnapshot) // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/snapshots/restore", s.postSystemBackupSnapshotRestore) // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/schedule/run", s.postSystemBackupScheduleRun)         // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/devices/import", s.postSystemBackupDevicesImport)     // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/invite/parse", s.postSystemInviteParse)                      // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/bandwidth-profile", s.postSystemBandwidthProfile)            // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/lock", s.postSystemLock)                                     // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/lock/pin", s.postSystemLockPIN)                              // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/conflicts/resolve", s.postSystemConflictsResolve)            // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock", s.postNoAuthUnlock)                                 // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/upgrade", s.postSystemUpgrade)            // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/pause", s.makeDevicePauseHandler(true))   // [device]
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/resume", s.makeDevicePauseHandler(false)) // [device]
@@ -306,13 +346,15 @@ func (s *service) Serve(ctx context.Context) error {
 	// The DELETE handlers
 	restMux.HandlerFunc(http.MethodDelete, "/rest/cluster/pending/devices", s.deletePendingDevices) // device
 	restMux.HandlerFunc(http.MethodDelete, "/rest/cluster/pending/folders", s.deletePendingFolders) // folder [device]
+	restMux.HandlerFunc(http.MethodDelete, "/rest/system/backup/snapshots", s.deleteSystemBackupSnapshot) // name
 
 	// Config endpoints
 
 	configBuilder := &configMuxBuilder{
-		Router: restMux,
-		id:     s.id,
-		cfg:    s.cfg,
+		Router:        restMux,
+		id:            s.id,
+		cfg:           s.cfg,
+		onConfigSaved: s.maybeCreateAutoSnapshot,
 	}
 
 	configBuilder.registerConfig("/rest/config")
@@ -341,8 +383,8 @@ func (s *service) Serve(ctx context.Context) error {
 	debugMux.HandleFunc("/rest/debug/file", s.getDebugFile)
 	restMux.Handler(http.MethodGet, "/rest/debug/*method", debugMux)
 
-	// A handler that disables caching
-	noCacheRestMux := noCacheMiddleware(restMux)
+	// A handler that disables caching and enforces Quick Lock PIN session guard
+	noCacheRestMux := noCacheMiddleware(quickLockMiddleware(s, restMux))
 
 	// The main routing handler
 	mux := http.NewServeMux()
@@ -1021,7 +1063,13 @@ func (s *service) postSystemReset(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *service) postSystemShutdown(w http.ResponseWriter, _ *http.Request) {
+func (s *service) postSystemShutdown(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Options().AlwaysOnMode && r.URL.Query().Get("force") != "true" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		_, _ = w.Write([]byte(`{"error": "always-on mode is active; pass force=true to shut down"}` + "\n"))
+		return
+	}
 	s.flushResponse(`{"ok": "shutting down"}`, w)
 	s.fatal(&svcutil.FatalErr{
 		Err:    errors.New("shutdown initiated by rest API"),
@@ -1069,6 +1117,8 @@ func (s *service) getSystemStatus(w http.ResponseWriter, _ *http.Request) {
 	res["startTime"] = ur.StartTime
 	res["guiAddressOverridden"] = s.cfg.GUI().IsOverridden()
 	res["guiAddressUsed"] = s.listenerAddr.String()
+	res["platform"] = runtime.GOOS
+	res["autoStartSupported"] = runtime.GOOS == "windows"
 
 	sendJSON(w, res)
 }
@@ -1268,7 +1318,20 @@ func prometheusMetrics() []byte {
 	return metricsBuf.Bytes()
 }
 
-func (s *service) getSystemDiscovery(w http.ResponseWriter, _ *http.Request) {
+type enrichedDiscoveryEntry struct {
+	Addresses []string   `json:"addresses"`
+	Name      string     `json:"name,omitempty"`
+	Locality  string     `json:"locality"`
+	LastSeen  *time.Time `json:"lastSeen,omitempty"`
+	Pending   bool       `json:"pending,omitempty"`
+}
+
+func (s *service) getSystemDiscovery(w http.ResponseWriter, r *http.Request) {
+	if r != nil && r.URL.Query().Get("enriched") == "true" {
+		s.getEnrichedSystemDiscovery(w)
+		return
+	}
+
 	devices := make(map[string]discover.CacheEntry)
 
 	if s.discoverer != nil {
@@ -1281,6 +1344,83 @@ func (s *service) getSystemDiscovery(w http.ResponseWriter, _ *http.Request) {
 	}
 
 	sendJSON(w, devices)
+}
+
+func (s *service) getEnrichedSystemDiscovery(w http.ResponseWriter) {
+	devices := make(map[string]enrichedDiscoveryEntry)
+
+	if s.discoverer != nil {
+		for device, entry := range s.discoverer.Cache() {
+			var lastSeen *time.Time
+			if when := entry.When(); !when.IsZero() {
+				t := when
+				lastSeen = &t
+			}
+			addrs := slices.Clone(entry.Addresses)
+			devices[device.String()] = enrichedDiscoveryEntry{
+				Addresses: addrs,
+				Locality:  classifyDiscoveryLocality(addrs),
+				LastSeen:  lastSeen,
+			}
+		}
+	}
+
+	if s.model != nil {
+		if pending, err := s.model.PendingDevices(); err == nil {
+			for devID, obs := range pending {
+				idStr := devID.String()
+				entry := devices[idStr]
+				entry.Pending = true
+				if entry.Name == "" {
+					entry.Name = obs.Name
+				}
+				if obs.Address != "" && !slices.Contains(entry.Addresses, obs.Address) {
+					entry.Addresses = append(entry.Addresses, obs.Address)
+				}
+				if entry.LastSeen == nil && !obs.Time.IsZero() {
+					t := obs.Time
+					entry.LastSeen = &t
+				}
+				entry.Locality = classifyDiscoveryLocality(entry.Addresses)
+				devices[idStr] = entry
+			}
+		}
+	}
+
+	sendJSON(w, devices)
+}
+
+func classifyDiscoveryLocality(addrs []string) string {
+	hasWAN := false
+	hasRelay := false
+	for _, raw := range addrs {
+		u, err := url.Parse(raw)
+		if err != nil {
+			continue
+		}
+		if strings.HasPrefix(strings.ToLower(u.Scheme), "relay") {
+			hasRelay = true
+			continue
+		}
+		host := u.Hostname()
+		if ip := net.ParseIP(host); ip != nil {
+			if ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+				return "lan"
+			}
+			hasWAN = true
+			continue
+		}
+		if host != "" {
+			hasWAN = true
+		}
+	}
+	if hasWAN {
+		return "wan"
+	}
+	if hasRelay {
+		return "relay"
+	}
+	return "unknown"
 }
 
 func (s *service) getReport(w http.ResponseWriter, r *http.Request) {
@@ -1426,6 +1566,11 @@ func (s *service) getSystemUpgrade(w http.ResponseWriter, _ *http.Request) {
 	res["latest"] = rel.Tag
 	res["newer"] = upgrade.CompareVersions(rel.Tag, build.Version) == upgrade.Newer
 	res["majorNewer"] = upgrade.CompareVersions(rel.Tag, build.Version) == upgrade.MajorNewer
+	res["releaseName"] = rel.Name
+	res["releaseNotes"] = rel.Body
+	res["releaseURL"] = rel.HTMLURL
+	res["publishedAt"] = rel.PublishedAt
+	res["repoURL"] = build.RepoURL
 
 	sendJSON(w, res)
 }

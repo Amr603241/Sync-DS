@@ -11,11 +11,16 @@ package upgrade
 import (
 	"archive/tar"
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -76,6 +81,9 @@ func upgradeClientGet(url string) (*http.Response, context.CancelFunc, error) {
 	}
 
 	req.Header.Set("User-Agent", build.UserAgent())
+	if strings.Contains(url, "api.github.com/") {
+		req.Header.Set("Accept", "application/vnd.github+json")
+	}
 	if osVersion != "" {
 		req.Header.Set("Syncthing-Os-Version", osVersion)
 	}
@@ -179,13 +187,27 @@ func SelectLatestRelease(rels []Release, current string, upgradeToPreReleases bo
 // Upgrade to the given release, saving the previous binary with a ".old" extension.
 func upgradeTo(binary string, rel Release) error {
 	expectedReleases := releaseNames(rel.Tag)
+	sumsAsset := findAssetByName(rel.Assets, "SHA256SUMS")
+
 	for _, asset := range rel.Assets {
 		assetName := path.Base(asset.Name)
 		l.Debugln("considering release", assetName)
+		if !isSupportedArchive(assetName) {
+			continue
+		}
 
 		for _, expRel := range expectedReleases {
 			if strings.HasPrefix(assetName, expRel) {
-				return upgradeToURL(assetName, binary, asset.URL)
+				var expectedSHA256 string
+				if sumsAsset != nil {
+					shaMap, err := fetchSHA256Sums(sumsAsset.URL)
+					if err != nil {
+						slog.Warn("Failed to fetch SHA256SUMS for release", slogutil.Error(err))
+					} else {
+						expectedSHA256 = shaMap[assetName]
+					}
+				}
+				return upgradeToURLWithSHA(assetName, binary, asset.URL, expectedSHA256)
 			}
 		}
 	}
@@ -193,9 +215,65 @@ func upgradeTo(binary string, rel Release) error {
 	return ErrNoReleaseDownload
 }
 
+func isSupportedArchive(name string) bool {
+	return strings.HasSuffix(name, ".zip") || strings.HasSuffix(name, ".tar.gz") || strings.HasSuffix(name, ".tgz")
+}
+
+func findAssetByName(assets []Asset, name string) *Asset {
+	for i := range assets {
+		if path.Base(assets[i].Name) == name {
+			return &assets[i]
+		}
+	}
+	return nil
+}
+
+func fetchSHA256Sums(url string) (map[string]string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), readTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Add("Accept", "application/octet-stream")
+	req.Header.Set("User-Agent", build.UserAgent())
+
+	resp, err := tlsutil.ShortLivedHTTPClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode > 299 {
+		return nil, fmt.Errorf("HTTP %s fetching SHA256SUMS", resp.Status)
+	}
+
+	sums := make(map[string]string)
+	scanner := bufio.NewScanner(io.LimitReader(resp.Body, maxMetadataSize))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		hash := strings.ToLower(fields[0])
+		file := path.Base(strings.TrimPrefix(fields[1], "*"))
+		if len(hash) == 64 {
+			sums[file] = hash
+		}
+	}
+	return sums, scanner.Err()
+}
+
 // Upgrade to the given release, saving the previous binary with a ".old" extension.
 func upgradeToURL(archiveName, binary string, url string) error {
-	fname, err := readRelease(archiveName, filepath.Dir(binary), url)
+	return upgradeToURLWithSHA(archiveName, binary, url, "")
+}
+
+func upgradeToURLWithSHA(archiveName, binary, url, expectedSHA256 string) error {
+	fname, err := readRelease(archiveName, filepath.Dir(binary), url, expectedSHA256)
 	if err != nil {
 		return err
 	}
@@ -214,7 +292,7 @@ func upgradeToURL(archiveName, binary string, url string) error {
 	return nil
 }
 
-func readRelease(archiveName, dir, url string) (string, error) {
+func readRelease(archiveName, dir, url, expectedSHA256 string) (string, error) {
 	l.Debugf("loading %q", url)
 
 	ctx, cancel := context.WithTimeout(context.Background(), readTimeout)
@@ -231,16 +309,37 @@ func readRelease(archiveName, dir, url string) (string, error) {
 		return "", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode > 299 {
+		return "", fmt.Errorf("HTTP %s downloading release archive", resp.Status)
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxArchiveSize+1))
+	if err != nil {
+		return "", err
+	}
+	if len(body) > maxArchiveSize {
+		return "", fmt.Errorf("release archive exceeds maximum size of %d bytes", maxArchiveSize)
+	}
+
+	shaVerified := false
+	if expectedSHA256 != "" {
+		sum := sha256.Sum256(body)
+		actual := hex.EncodeToString(sum[:])
+		if subtle.ConstantTimeCompare([]byte(actual), []byte(strings.ToLower(expectedSHA256))) != 1 {
+			return "", fmt.Errorf("SHA256SUMS verification failed for %s", archiveName)
+		}
+		shaVerified = true
+	}
 
 	switch path.Ext(archiveName) {
 	case ".zip":
-		return readZip(archiveName, dir, io.LimitReader(resp.Body, maxArchiveSize))
+		return readZipData(archiveName, dir, body, shaVerified)
 	default:
-		return readTarGz(archiveName, dir, io.LimitReader(resp.Body, maxArchiveSize))
+		return readTarGzData(archiveName, dir, bytes.NewReader(body), shaVerified)
 	}
 }
 
-func readTarGz(archiveName, dir string, r io.Reader) (string, error) {
+func readTarGzData(archiveName, dir string, r io.Reader, shaVerified bool) (string, error) {
 	gr, err := gzip.NewReader(r)
 	if err != nil {
 		return "", err
@@ -277,19 +376,14 @@ func readTarGz(archiveName, dir string, r io.Reader) (string, error) {
 		}
 	}
 
-	if err := verifyUpgrade(archiveName, tempName, sig); err != nil {
+	if err := verifyUpgrade(archiveName, tempName, sig, shaVerified); err != nil {
 		return "", err
 	}
 
 	return tempName, nil
 }
 
-func readZip(archiveName, dir string, r io.Reader) (string, error) {
-	body, err := io.ReadAll(r)
-	if err != nil {
-		return "", err
-	}
-
+func readZipData(archiveName, dir string, body []byte, shaVerified bool) (string, error) {
 	archive, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
 	if err != nil {
 		return "", err
@@ -328,7 +422,7 @@ func readZip(archiveName, dir string, r io.Reader) (string, error) {
 		}
 	}
 
-	if err := verifyUpgrade(archiveName, tempName, sig); err != nil {
+	if err := verifyUpgrade(archiveName, tempName, sig, shaVerified); err != nil {
 		return "", err
 	}
 
@@ -343,12 +437,20 @@ func archiveFileVisitor(dir string, tempFile *string, signature *[]byte, archive
 	archiveDir := path.Dir(archivePath)
 	l.Debugf("considering file %s", archivePath)
 	switch filename {
-	case "syncthing", "syncthing.exe":
+	case "sync-ds", "sync-ds.exe", "syncthing", "syncthing.exe":
 		archiveDirs := strings.Split(archiveDir, "/")
 		if len(archiveDirs) > 1 {
-			// Don't consider "syncthing" files found too deeply, as they may be
+			// Don't consider binaries found too deeply, as they may be
 			// other things.
 			return nil
+		}
+		// Prefer sync-ds binaries if an archive ever contains both.
+		if *tempFile != "" && (filename == "syncthing" || filename == "syncthing.exe") {
+			return nil
+		}
+		if *tempFile != "" {
+			_ = os.Remove(*tempFile)
+			*tempFile = ""
 		}
 		l.Debugf("found upgrade binary %s", archivePath)
 		*tempFile, err = writeBinary(dir, io.LimitReader(filedata, maxBinarySize))
@@ -367,12 +469,17 @@ func archiveFileVisitor(dir string, tempFile *string, signature *[]byte, archive
 	return nil
 }
 
-func verifyUpgrade(archiveName, tempName string, sig []byte) error {
+func verifyUpgrade(archiveName, tempName string, sig []byte, shaVerified bool) error {
 	if tempName == "" {
 		return errors.New("no upgrade found")
 	}
 	if sig == nil {
-		return errors.New("no signature found")
+		if shaVerified {
+			l.Debugln("verified upgrade archive via SHA256SUMS (no release.sig present)")
+			return nil
+		}
+		_ = os.Remove(tempName)
+		return errors.New("no signature or SHA256SUMS verification found")
 	}
 
 	l.Debugf("checking signature\n%s", sig)
@@ -384,13 +491,13 @@ func verifyUpgrade(archiveName, tempName string, sig []byte) error {
 
 	// Create a new reader that will serve reads from, in order:
 	//
-	// - the archive name ("syncthing-linux-amd64-v0.13.0-beta.4.tar.gz")
+	// - the archive name ("sync-ds-windows-amd64-v1.0.0.zip")
 	//   followed by a newline
 	//
 	// - the temp file contents
 	//
 	// We then verify the release signature against the contents of this
-	// multireader. This ensures that it is not only a bonafide syncthing
+	// multireader. This ensures that it is not only a bonafide sync-ds
 	// binary, but it is also of exactly the platform and version we expect.
 
 	mr := io.MultiReader(strings.NewReader(archiveName+"\n"), fd)
@@ -408,7 +515,7 @@ func verifyUpgrade(archiveName, tempName string, sig []byte) error {
 func writeBinary(dir string, inFile io.Reader) (filename string, err error) {
 	// Write the binary to a temporary file.
 
-	outFile, err := os.CreateTemp(dir, "syncthing")
+	outFile, err := os.CreateTemp(dir, "sync-ds")
 	if err != nil {
 		return "", err
 	}

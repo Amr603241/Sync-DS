@@ -1,0 +1,24 @@
+<div class="st-lock-overlay" ng-if="authenticated && quickLock.locked" role="dialog" aria-modal="true" aria-labelledby="stQuickLockTitle">
+  <div class="st-lock-card">
+    <div class="st-lock-header">
+      <div class="st-lock-icon" aria-hidden="true">
+        <span class="fas fa-lock"></span>
+      </div>
+      <h3 id="stQuickLockTitle" translate>Sync DS is Locked</h3>
+      <p class="text-muted" translate>Enter your Quick Lock PIN to resume access to the dashboard.</p>
+    </div>
+    <form ng-submit="unlockGUI()" novalidate>
+      <div class="form-group" ng-class="{'has-error': quickLock.error}">
+        <label class="sr-only" for="quickLockUnlockPin" translate>Quick Lock PIN</label>
+        <input id="quickLockUnlockPin" class="form-control input-lg text-center st-ltr-value st-pin-input" type="password" inputmode="numeric" autocomplete="off" ng-model="quickLock.unlockPin" placeholder="{{'Enter PIN' | translate}}" ng-disabled="quickLock.busy" required autofocus />
+      </div>
+      <div class="alert alert-danger" ng-if="quickLock.error" role="alert">
+        <span class="fas fa-exclamation-triangle" aria-hidden="true"></span>&nbsp;{{ quickLock.error }}
+        <span ng-if="quickLock.retryAfterSeconds > 0" class="st-ltr-value"> ({{ quickLock.retryAfterSeconds }}s)</span>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg btn-block" ng-disabled="quickLock.busy || !quickLock.unlockPin">
+        <span class="fas" ng-class="quickLock.busy ? 'fa-spinner fa-spin' : 'fa-unlock-alt'" aria-hidden="true"></span>&nbsp;<span translate>Unlock Dashboard</span>
+      </button>
+    </form>
+  </div>
+</div>

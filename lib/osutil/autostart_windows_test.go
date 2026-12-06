@@ -1,0 +1,104 @@
+// Copyright (C) 2026 The Syncthing Authors.
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this file,
+// You can obtain one at https://mozilla.org/MPL/2.0/.
+
+//go:build windows
+
+package osutil
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/windows/registry"
+)
+
+func TestBuildLaunchCommand(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		exe  string
+		args []string
+		want string
+	}{
+		{
+			name: "plain_path",
+			exe:  `C:\Syncthing\syncthing.exe`,
+			args: nil,
+			want: `C:\Syncthing\syncthing.exe serve --no-console --no-browser`,
+		},
+		{
+			name: "spaced_path_and_home",
+			exe:  `C:\Program Files\Syncthing\syncthing.exe`,
+			args: []string{`--home=C:\Users\Test User\AppData\Local\Syncthing`},
+			want: `"C:\Program Files\Syncthing\syncthing.exe" serve --no-console --no-browser "--home=C:\Users\Test User\AppData\Local\Syncthing"`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := BuildLaunchCommand(tc.exe, tc.args)
+			if got != tc.want {
+				t.Fatalf("BuildLaunchCommand(%q, %v) = %q, want %q", tc.exe, tc.args, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRegistryAutoStartManager(t *testing.T) {
+	t.Parallel()
+
+	testKeyPath := fmt.Sprintf(`Software\SyncthingTestAutoStart_%d`, time.Now().UnixNano())
+	t.Cleanup(func() {
+		_ = registry.DeleteKey(registry.CURRENT_USER, testKeyPath)
+	})
+
+	mgr := &registryAutoStartManager{
+		keyPath:   testKeyPath,
+		valueName: "SyncthingTest",
+	}
+
+	ctx := context.Background()
+
+	status, err := mgr.Status(ctx)
+	if err != nil {
+		t.Fatalf("initial Status failed: %v", err)
+	}
+	if !status.Supported || status.Enabled {
+		t.Fatalf("unexpected initial status: %+v", status)
+	}
+
+	if err := mgr.SetEnabled(ctx, true, []string{"--home=C:\\Test Home"}); err != nil {
+		t.Fatalf("SetEnabled(true) failed: %v", err)
+	}
+
+	status, err = mgr.Status(ctx)
+	if err != nil {
+		t.Fatalf("Status after enable failed: %v", err)
+	}
+	if !status.Enabled {
+		t.Fatalf("expected Enabled=true after SetEnabled(true), got %+v", status)
+	}
+	if !strings.Contains(status.Command, "--no-console --no-browser") {
+		t.Fatalf("expected --no-console --no-browser in command %q", status.Command)
+	}
+
+	if err := mgr.SetEnabled(ctx, false, nil); err != nil {
+		t.Fatalf("SetEnabled(false) failed: %v", err)
+	}
+
+	status, err = mgr.Status(ctx)
+	if err != nil {
+		t.Fatalf("Status after disable failed: %v", err)
+	}
+	if status.Enabled {
+		t.Fatalf("expected Enabled=false after SetEnabled(false), got %+v", status)
+	}
+}

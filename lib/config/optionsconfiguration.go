@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/syncthing/syncthing/lib/build"
 	"github.com/syncthing/syncthing/lib/protocol"
 	"github.com/syncthing/syncthing/lib/rand"
 	"github.com/syncthing/syncthing/lib/stringutil"
@@ -32,6 +33,18 @@ type OptionsConfiguration struct {
 	RelaysEnabled               bool     `json:"relaysEnabled" xml:"relaysEnabled" default:"true"`
 	RelayReconnectIntervalM     int      `json:"relayReconnectIntervalM" xml:"relayReconnectIntervalM" default:"10"`
 	StartBrowser                bool     `json:"startBrowser" xml:"startBrowser" default:"true"`
+	AlwaysOnMode                bool     `json:"alwaysOnMode" xml:"alwaysOnMode" default:"false"`
+	AutoBackupEnabled           bool     `json:"autoBackupEnabled" xml:"autoBackupEnabled" default:"true"`
+	BackupRetentionCount        int      `json:"backupRetentionCount" xml:"backupRetentionCount" default:"10"`
+	ScheduledBackupEnabled      bool     `json:"scheduledBackupEnabled" xml:"scheduledBackupEnabled"`
+	ScheduledBackupInterval     string   `json:"scheduledBackupInterval" xml:"scheduledBackupInterval" default:"daily"`
+	ScheduledBackupDir          string   `json:"scheduledBackupDir" xml:"scheduledBackupDir"`
+	ScheduledBackupPassphrase   string   `json:"scheduledBackupPassphrase" xml:"scheduledBackupPassphrase"`
+	ScheduledBackupRetention    int      `json:"scheduledBackupRetention" xml:"scheduledBackupRetention" default:"7"`
+	BandwidthProfile            string   `json:"bandwidthProfile" xml:"bandwidthProfile"`
+	QuietHoursEnabled           bool     `json:"quietHoursEnabled" xml:"quietHoursEnabled"`
+	QuietHoursStart             string   `json:"quietHoursStart" xml:"quietHoursStart" default:"23:00"`
+	QuietHoursEnd               string   `json:"quietHoursEnd" xml:"quietHoursEnd" default:"07:00"`
 	NATEnabled                  bool     `json:"natEnabled" xml:"natEnabled" default:"true"`
 	NATLeaseM                   int      `json:"natLeaseMinutes" xml:"natLeaseMinutes" default:"60"`
 	NATRenewalM                 int      `json:"natRenewalMinutes" xml:"natRenewalMinutes" default:"30"`
@@ -47,7 +60,7 @@ type OptionsConfiguration struct {
 	ProgressUpdateIntervalS     int      `json:"progressUpdateIntervalS" xml:"progressUpdateIntervalS" default:"5"`
 	LimitBandwidthInLan         bool     `json:"limitBandwidthInLan" xml:"limitBandwidthInLan" default:"false"`
 	MinHomeDiskFree             Size     `json:"minHomeDiskFree" xml:"minHomeDiskFree" default:"1 %"`
-	ReleasesURL                 string   `json:"releasesURL" xml:"releasesURL" default:"https://upgrades.syncthing.net/meta.json"`
+	ReleasesURL                 string   `json:"releasesURL" xml:"releasesURL" default:"https://api.github.com/repos/amr603241/Sync-DS/releases"`
 	AlwaysLocalNets             []string `json:"alwaysLocalNets" xml:"alwaysLocalNet"`
 	OverwriteRemoteDevNames     bool     `json:"overwriteRemoteDeviceNamesOnConnect" xml:"overwriteRemoteDeviceNamesOnConnect" default:"false"`
 	TempIndexMinBlocks          int      `json:"tempIndexMinBlocks" xml:"tempIndexMinBlocks" default:"10"`
@@ -108,6 +121,11 @@ func (opts *OptionsConfiguration) prepare(guiPWIsSet bool) {
 
 	opts.RawListenAddresses = stringutil.UniqueTrimmedStrings(opts.RawListenAddresses)
 	opts.RawGlobalAnnServers = stringutil.UniqueTrimmedStrings(opts.RawGlobalAnnServers)
+
+	// Migrate legacy Syncthing upgrade endpoint to Sync DS GitHub releases by default.
+	if opts.ReleasesURL == "" || opts.ReleasesURL == "https://upgrades.syncthing.net/meta.json" {
+		opts.ReleasesURL = build.DefaultReleasesURL
+	}
 
 	// Very short reconnection intervals are annoying
 	if opts.ReconnectIntervalS < 5 {

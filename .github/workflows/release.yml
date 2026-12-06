@@ -1,0 +1,140 @@
+name: Release Sync DS
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag/version override (e.g. v2.1.8)'
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  GO_VERSION: "~1.27.0"
+  SYNCDS_REPO_URL: "https://github.com/amr603241/Sync-DS"
+  SYNCDS_RELEASES_URL: "https://api.github.com/repos/amr603241/Sync-DS/releases"
+
+jobs:
+  verify:
+    name: Verify Assets & Run Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Rebuild Embedded GUI Assets
+        run: go run build.go assets
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run Tests with Race Detector
+        run: go test -race ./lib/build/... ./lib/upgrade/... ./lib/backup/... ./lib/config/... ./lib/osutil/... ./lib/api/... ./cmd/syncthing/...
+
+  build-release:
+    name: Build ${{ matrix.goos }}-${{ matrix.goarch }}
+    needs: verify
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: windows
+            goarch: amd64
+            cmd: zip
+          - goos: windows
+            goarch: arm64
+            cmd: zip
+          - goos: linux
+            goarch: amd64
+            cmd: tar
+          - goos: linux
+            goarch: arm64
+            cmd: tar
+          - goos: darwin
+            goarch: arm64
+            cmd: tar
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Determine Release Version
+        id: ver
+        shell: bash
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            VER="${{ github.event.inputs.version }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            VER="${GITHUB_REF#refs/tags/}"
+          else
+            VER=$(go run build.go version)
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Build Archive
+        id: build
+        shell: bash
+        run: |
+          ARCHIVE=$(go run build.go -goos "${{ matrix.goos }}" -goarch "${{ matrix.goarch }}" -version "${{ steps.ver.outputs.version }}" "${{ matrix.cmd }}" sync-ds | tail -n 1)
+          echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
+          echo "Built: $ARCHIVE"
+
+      - name: Sign Release Archive (ECDSA)
+        env:
+          SYNC_DS_SIGNING_KEY: ${{ secrets.SYNC_DS_SIGNING_KEY }}
+          ARCHIVE: ${{ steps.build.outputs.archive }}
+        shell: bash
+        run: |
+          if [ -n "$SYNC_DS_SIGNING_KEY" ]; then
+            TMPKEY=$(mktemp)
+            printf '%s\n' "$SYNC_DS_SIGNING_KEY" > "$TMPKEY"
+            go run -tags tools ./script/signrelease.go "$ARCHIVE" "$TMPKEY"
+            rm -f "$TMPKEY"
+          else
+            echo "SYNC_DS_SIGNING_KEY secret not set; release will rely on SHA256SUMS verification."
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: ${{ steps.build.outputs.archive }}
+
+  publish:
+    name: Generate SHA256SUMS & Publish GitHub Release
+    needs: build-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        working-directory: dist
+        shell: bash
+        run: |
+          sha256sum sync-ds-* > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/sync-ds-*
+            dist/SHA256SUMS
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

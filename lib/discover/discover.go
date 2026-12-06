@@ -30,6 +30,11 @@ type CacheEntry struct {
 	instanceID int64     // for local discovery, the instance ID (random on each restart)
 }
 
+// When returns the timestamp when the discovery cache entry was recorded.
+func (e CacheEntry) When() time.Time {
+	return e.when
+}
+
 // A FinderService is a Finder that has background activity and must be run as
 // a suture.Service.
 type FinderService interface {

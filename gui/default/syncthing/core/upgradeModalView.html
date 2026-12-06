@@ -1,15 +1,22 @@
-<modal id="upgrade" status="warning" icon="fas fa-arrow-circle-up" heading="{{'Upgrade' | translate}}" large="no" closeable="yes">
+<modal id="upgrade" status="warning" icon="fas fa-arrow-circle-up" heading="{{'Upgrade' | translate}}" large="yes" closeable="yes">
     <div class="modal-body">
       <p>
         <span translate>Are you sure you want to upgrade?</span>
       </p>
+      <div class="st-upgrade-meta">
+        <span><strong translate>Current:</strong> <code class="st-ltr-value">{{ upgradeInfo.running }}</code></span>
+        &rarr;
+        <span><strong translate>New Version:</strong> <code class="st-ltr-value">{{ upgradeInfo.latest }}</code></span>
+        <span ng-if="upgradeInfo.publishedAt" class="text-muted st-ltr-value">({{ upgradeInfo.publishedAt | date:"yyyy-MM-dd" }})</span>
+      </div>
+      <pre ng-if="upgradeInfo.releaseNotes" class="st-release-notes st-ltr-value">{{ upgradeInfo.releaseNotes }}</pre>
       <p>
-        <a ng-href="https://github.com/syncthing/syncthing/releases/tag/{{upgradeInfo.latest}}" target="_blank" translate>Release Notes</a>
+        <a ng-href="{{ upgradeInfo.releaseURL || ('https://github.com/amr603241/Sync-DS/releases/tag/' + upgradeInfo.latest) }}" target="_blank" translate>Release Notes</a>
       </p>
     </div>
     <div class="modal-footer">
       <button type="button" class="btn btn-primary btn-sm" ng-click="upgrade()">
-        <span class="fas fa-check"></span>&nbsp;<span translate>Upgrade</span>
+        <span class="fas fa-check"></span>&nbsp;<span translate>Upgrade &amp; Restart Now</span>
       </button>
       <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
         <span class="fas fa-times"></span>&nbsp;<span translate>Close</span>

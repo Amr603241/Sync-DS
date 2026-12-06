@@ -100,10 +100,18 @@ angular.module('syncthing.core')
                 }
             }
 
+            var RTL_LOCALES = ['ar', 'ckb', 'fa', 'he', 'ur'];
+
+            function isRTLLocale(language) {
+                var base = (language || '').toLowerCase().split(/[-_]/)[0];
+                return RTL_LOCALES.indexOf(base) !== -1;
+            }
+
             function useLocale(language, save2Storage) {
                 if (language) {
                     $translate.use(language).then(function () {
                         document.documentElement.setAttribute("lang", language);
+                        document.documentElement.setAttribute("dir", isRTLLocale(language) ? "rtl" : "ltr");
                         if (save2Storage && _localStorage)
                             _localStorage[_SYNLANG] = language;
                     });

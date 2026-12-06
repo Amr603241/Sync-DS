@@ -1,0 +1,117 @@
+<modal id="notificationCenter" status="info" icon="fas fa-bell" heading="{{'Notifications Center' | translate}}" large="yes" closeable="yes">
+  <div class="modal-body">
+    <div class="st-diag-toolbar">
+      <p class="text-muted" translate>
+        Pending pairing requests, scheduled backup results, available updates, and system notices in one place.
+      </p>
+      <button type="button" class="btn btn-sm btn-default" ng-click="refreshNotificationCenter()">
+        <span class="fas fa-sync-alt" aria-hidden="true"></span>&nbsp;<span translate>Refresh</span>
+      </button>
+    </div>
+
+    <div ng-if="notificationCenterCount() === 0 && (!backupScheduleStatus || !backupScheduleStatus.enabled)" class="text-muted text-center st-empty-diag">
+      <span class="fas fa-check-circle text-success" aria-hidden="true"></span>&nbsp;
+      <span translate>All caught up! No pending requests or alerts.</span>
+    </div>
+
+    <div class="st-notif-section" ng-if="upgradeInfo && (upgradeInfo.newer || upgradeInfo.majorNewer)">
+      <h5><span class="fas fa-arrow-circle-up text-primary" aria-hidden="true"></span>&nbsp;<span translate>Update Available</span></h5>
+      <div class="st-notif-item">
+        <div>
+          <strong class="st-ltr-value">{{ upgradeInfo.latest }}</strong>
+          <span class="text-muted" ng-if="upgradeInfo.releaseName">&mdash; {{ upgradeInfo.releaseName }}</span>
+        </div>
+        <button type="button" class="btn btn-xs btn-primary" ng-click="openUpgradeFromCenter()">
+          <span translate>Review &amp; Upgrade</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="st-notif-section" ng-if="backupScheduleStatus && (backupScheduleStatus.lastRunAt || backupScheduleStatus.lastError || backupScheduleStatus.enabled)">
+      <h5><span class="fas fa-archive text-info" aria-hidden="true"></span>&nbsp;<span translate>Scheduled Auto-Backup</span></h5>
+      <div class="st-notif-item" ng-if="backupScheduleStatus.lastError">
+        <div class="text-danger">
+          <strong translate>Last scheduled backup failed:</strong>
+          <span class="st-ltr-value">{{ backupScheduleStatus.lastError }}</span>
+        </div>
+        <button type="button" class="btn btn-xs btn-default" ng-click="openSettingsFromCenter('#settings-backup')">
+          <span translate>Settings</span>
+        </button>
+      </div>
+      <div class="st-notif-item" ng-if="!backupScheduleStatus.lastError && backupScheduleStatus.lastRunAt">
+        <div>
+          <span class="text-success" translate>Last scheduled backup completed</span>
+          <span class="st-ltr-value text-muted">({{ backupScheduleStatus.lastRunAt | date:"yyyy-MM-dd HH:mm" }})</span>
+          <div class="st-ltr-value text-muted st-diag-id" ng-if="backupScheduleStatus.lastFile">{{ backupScheduleStatus.lastFile }}</div>
+        </div>
+        <button type="button" class="btn btn-xs btn-default" ng-click="openSettingsFromCenter('#settings-backup')">
+          <span translate>Manage</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="st-notif-section" ng-if="sizeOf(pendingDevices) > 0">
+      <h5><span class="fas fa-laptop text-warning" aria-hidden="true"></span>&nbsp;<span translate>New Device Requests</span></h5>
+      <div class="st-notif-item" ng-repeat="(deviceID, pendingDevice) in pendingDevices">
+        <div>
+          <strong>{{ pendingDevice.name || deviceShortID(deviceID) }}</strong>
+          <div class="st-ltr-value text-monospace st-diag-id">{{ deviceID }} &middot; {{ pendingDevice.address }}</div>
+        </div>
+        <div class="st-backup-actions">
+          <button type="button" class="btn btn-xs btn-success" data-dismiss="modal" ng-click="addDevice(deviceID, pendingDevice.name)">
+            <span class="fas fa-plus" aria-hidden="true"></span>&nbsp;<span translate>Add Device</span>
+          </button>
+          <button type="button" class="btn btn-xs btn-danger" ng-click="ignoreDevice(deviceID, pendingDevice)">
+            <span translate>Ignore</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-notif-section" ng-if="sizeOf(pendingFolders) > 0">
+      <h5><span class="fas fa-folder text-warning" aria-hidden="true"></span>&nbsp;<span translate>Pending Folder Shares</span></h5>
+      <div ng-repeat="(folderID, pendingFolder) in pendingFolders">
+        <div class="st-notif-item" ng-repeat="(deviceID, offeringDevice) in pendingFolder.offeredBy">
+          <div>
+            <strong>{{ offeringDevice.label || folderID }}</strong>
+            <div class="text-muted st-diag-id">
+              <span translate>From:</span> {{ deviceName(devices[deviceID]) || deviceShortID(deviceID) }}
+              (<code class="st-ltr-value">{{ folderID }}</code>)
+            </div>
+          </div>
+          <div class="st-backup-actions">
+            <button type="button" class="btn btn-xs btn-success" data-dismiss="modal" ng-click="addFolderAndShare(folderID, pendingFolder, deviceID)" ng-if="!folders[folderID]">
+              <span translate>Add</span>
+            </button>
+            <button type="button" class="btn btn-xs btn-success" data-dismiss="modal" ng-click="shareFolderWithDevice(folderID, deviceID)" ng-if="folders[folderID]">
+              <span translate>Share</span>
+            </button>
+            <button type="button" class="btn btn-xs btn-default" ng-click="dismissPendingFolder(folderID, deviceID)">
+              <span translate>Dismiss</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-notif-section" ng-if="errorList().length > 0">
+      <h5><span class="fas fa-exclamation-triangle text-danger" aria-hidden="true"></span>&nbsp;<span translate>System Notices</span></h5>
+      <div class="st-notif-item" ng-repeat="err in errorList()">
+        <div>
+          <span class="st-ltr-value text-muted">{{ err.when | date:"yyyy-MM-dd HH:mm:ss" }}</span>:
+          <span>{{ friendlyDevices(err.message) }}</span>
+        </div>
+      </div>
+      <div class="text-right">
+        <button type="button" class="btn btn-xs btn-default" ng-click="clearErrors()">
+          <span translate>Clear Notices</span>
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+      <span class="fas fa-times" aria-hidden="true"></span>&nbsp;<span translate>Close</span>
+    </button>
+  </div>
+</modal>

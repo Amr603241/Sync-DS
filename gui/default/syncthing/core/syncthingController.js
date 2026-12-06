@@ -33,6 +33,26 @@ angular.module('syncthing.core')
 
             setInterval($scope.refresh, 10000);
             Events.start();
+            $scope.refreshLockStatus();
+            var lastUserActivityAt = Date.now();
+            var markUserActivity = function () {
+                lastUserActivityAt = Date.now();
+            };
+            if (window.addEventListener) {
+                window.addEventListener('mousemove', markUserActivity, true);
+                window.addEventListener('keydown', markUserActivity, true);
+                window.addEventListener('click', markUserActivity, true);
+                window.addEventListener('touchstart', markUserActivity, true);
+            }
+            setInterval(function () {
+                if (!$scope.authenticated || !$scope.quickLock || !$scope.quickLock.pinConfigured || $scope.quickLock.locked) {
+                    return;
+                }
+                var mins = ($scope.config && $scope.config.gui && $scope.config.gui.autoLockMinutes) || $scope.quickLock.autoLockMinutes || 0;
+                if (mins > 0 && (Date.now() - lastUserActivityAt) >= mins * 60000) {
+                    $scope.lockGUI();
+                }
+            }, 15000);
         }
 
         function clearRestartExpectation() {
@@ -83,6 +103,10 @@ angular.module('syncthing.core')
         $scope.devices = {};
         $scope.devicesGrouped = {};
         $scope.discoveryCache = {};
+        $scope.discoveryNearby = [];
+        $scope.deviceIdStatus = 'empty';
+        $scope.showDeviceAdvanced = false;
+        $scope.qrCopied = false;
         $scope.protocolChanged = false;
         $scope.reportData = {};
         $scope.reportDataPreview = '';
@@ -98,6 +122,31 @@ angular.module('syncthing.core')
         $scope.progress = {};
         $scope.version = {};
         $scope.needed = {};
+        $scope.daemonStatus = {};
+        $scope.tmpPersistence = {};
+        $scope.origPersistence = {};
+        $scope.serviceActionBusy = false;
+        $scope.serviceActionMessage = '';
+        $scope.serviceActionError = '';
+        $scope.folderSearchQuery = '';
+        $scope.deviceSearchQuery = '';
+        $scope.folderStatusFilter = 'all';
+        $scope.deviceStatusFilter = 'all';
+        $scope.bandwidthProfileState = { profile: 'unlimited' };
+        $scope.localInvite = {};
+        $scope.inviteCopied = false;
+        $scope.invitePaste = { token: '' };
+        $scope.diagnosticsState = { loading: false, devices: [], error: '', filterDeviceID: '' };
+        $scope.activityState = { loading: false, items: [], category: 'all', error: '' };
+        $scope.selectedFolderTemplate = '';
+        $scope.backupScheduleStatus = null;
+        $scope.upgradeCheckBusy = false;
+        $scope.upgradeCheckError = '';
+        $scope.quickLock = { locked: false, pinConfigured: false, autoLockMinutes: 0, retryAfterSeconds: 0, unlockPin: '', busy: false, error: '' };
+        $scope.quickLockForm = { currentPin: '', newPin: '', busy: false, message: '', error: '' };
+        $scope.conflictsState = { loading: false, items: [], truncated: false, folderFilter: '', busyKey: '', error: '', message: '' };
+        $scope.analyticsState = { loading: false, days: 14, data: null, bars: [], error: '' };
+        var smoothedRates = { folderInBps: 0, devices: {} };
         $scope.neededFolder = '';
         $scope.failed = {};
         $scope.localChanged = {};
@@ -201,6 +250,12 @@ angular.module('syncthing.core')
             refreshFolderStats();
             refreshGlobalChanges();
             refreshThemes();
+            if ($scope.refreshBandwidthProfile) {
+                $scope.refreshBandwidthProfile();
+            }
+            if ($scope.refreshBackupScheduleStatus) {
+                $scope.refreshBackupScheduleStatus();
+            }
 
             $q.all([
                 refreshSystem(),
@@ -272,9 +327,24 @@ angular.module('syncthing.core')
             setRestartExpectation(delayS);
         });
 
+        $scope.$on('HTTPLocked', function () {
+            if ($scope.quickLock) {
+                $scope.quickLock.locked = true;
+            }
+            $scope.refreshLockStatus();
+        });
+
         $scope.$on('HTTPError', function (event, arg) {
             // Emitted when a HTTP call fails. We use the status code to try
             // to figure out what's wrong.
+
+            if (arg && arg.status === 423) {
+                if ($scope.quickLock) {
+                    $scope.quickLock.locked = true;
+                }
+                $scope.refreshLockStatus();
+                return;
+            }
 
             if (navigatingAway || !online) {
                 return;
@@ -674,9 +744,16 @@ angular.module('syncthing.core')
                 $scope.discoveryTotal = $scope.sizeOf(data.discoveryStatus);
 
                 refreshNoAuthWarning();
+                refreshDaemonStatus();
 
                 console.log("refreshSystem", data);
             }).error($scope.emitHTTPError);
+        }
+
+        function refreshDaemonStatus() {
+            return $http.get(urlbase + '/system/daemon').success(function (data) {
+                $scope.daemonStatus = data;
+            });
         }
 
         $scope.isAuthEnabled = function () {
@@ -1623,6 +1700,13 @@ angular.module('syncthing.core')
 
         $scope.showDeviceIdentification = function (deviceCfg) {
             $scope.currentDevice = deviceCfg;
+            $scope.inviteCopied = false;
+            $scope.localInvite = {};
+            if (deviceCfg && deviceCfg.deviceID === $scope.myID) {
+                $http.get(urlbase + '/system/profile').success(function (data) {
+                    $scope.localInvite = data || {};
+                });
+            }
             showModal('#idqr');
         };
 
@@ -1764,6 +1848,9 @@ angular.module('syncthing.core')
             },
             show: function () {
                 $scope.about.refreshPaths();
+                if ($scope.checkUpgradeNow && !$scope.upgradeInfo) {
+                    $scope.checkUpgradeNow();
+                }
                 showModal('#about');
             },
         };
@@ -1774,7 +1861,7 @@ angular.module('syncthing.core')
             hideModal('#settings');
         };
 
-        $scope.showSettings = function () {
+        $scope.showSettings = function (initialTab) {
             // Make a working copy
             $scope.tmpOptions = angular.copy($scope.config.options);
             $scope.tmpOptions.deviceName = $scope.thisDevice().name;
@@ -1788,8 +1875,71 @@ angular.module('syncthing.core')
             $scope.tmpGUI = angular.copy($scope.config.gui);
             $scope.tmpRemoteIgnoredDevices = angular.copy($scope.config.remoteIgnoredDevices);
             $scope.tmpDevices = angular.copy($scope.config.devices);
+
+            $scope.serviceActionBusy = false;
+            $scope.serviceActionMessage = '';
+            $scope.serviceActionError = '';
+            $scope.backupState = {
+                busy: false,
+                message: '',
+                error: '',
+                confirmSnap: ''
+            };
+            $scope.backupExport = {
+                passphrase: '',
+                includeHttps: true
+            };
+            $scope.backupRestore = {
+                fileName: '',
+                dataBase64: '',
+                passphrase: '',
+                preview: null,
+                confirmArmed: false
+            };
+            $scope.backupSnapshots = {
+                dir: '',
+                enabled: !!($scope.tmpOptions && $scope.tmpOptions.autoBackupEnabled),
+                retention: ($scope.tmpOptions && $scope.tmpOptions.backupRetentionCount) || 10,
+                snapshots: []
+            };
+            $scope.rosterState = {
+                busy: false,
+                fileName: '',
+                dataRaw: '',
+                mode: 'merge',
+                preview: null,
+                message: '',
+                error: ''
+            };
+            $scope.refreshBackupSnapshots();
+            $scope.refreshBackupScheduleStatus();
+            $scope.quickLockForm = {
+                currentPin: '',
+                newPin: '',
+                busy: false,
+                message: '',
+                error: ''
+            };
+            $scope.refreshLockStatus();
+            $scope.origPersistence = {
+                autoStartEnabled: !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.enabled),
+                autoStartSupported: !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.supported),
+                autoStartCommand: ($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.command) || '',
+                serviceSupported: !!($scope.daemonStatus.service && $scope.daemonStatus.service.supported)
+            };
+            $scope.tmpPersistence = angular.copy($scope.origPersistence);
+
+            refreshDaemonStatus().then(function () {
+                $scope.origPersistence.autoStartEnabled = !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.enabled);
+                $scope.origPersistence.autoStartSupported = !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.supported);
+                $scope.origPersistence.autoStartCommand = ($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.command) || '';
+                $scope.origPersistence.serviceSupported = !!($scope.daemonStatus.service && $scope.daemonStatus.service.supported);
+                $scope.tmpPersistence = angular.copy($scope.origPersistence);
+            });
+
+            var targetTab = initialTab || '#settings-general';
             $('#settings').one('shown.bs.modal', function () {
-                $("#settings a[href='#settings-general']").tab("show");
+                $("#settings a[href='" + targetTab + "']").tab("show");
             }).on('hide.bs.modal', function (event) {
                 if ($scope.settingsModified()) {
                     event.preventDefault();
@@ -1850,13 +2000,15 @@ angular.module('syncthing.core')
             var guiEquals = angular.equals($scope.config.gui, $scope.tmpGUI);
             var ignoredDevicesEquals = angular.equals($scope.config.remoteIgnoredDevices, $scope.tmpRemoteIgnoredDevices);
             var ignoredFoldersEquals = angular.equals($scope.config.devices, $scope.tmpDevices);
-            console.log("settings equals - options: " + optionsEqual + " gui: " + guiEquals + " ignDev: " + ignoredDevicesEquals + " ignFol: " + ignoredFoldersEquals);
-            return !optionsEqual || !guiEquals || !ignoredDevicesEquals || !ignoredFoldersEquals;
+            var persistenceEquals = ($scope.origPersistence.autoStartEnabled === $scope.tmpPersistence.autoStartEnabled);
+            console.log("settings equals - options: " + optionsEqual + " gui: " + guiEquals + " ignDev: " + ignoredDevicesEquals + " ignFol: " + ignoredFoldersEquals + " persist: " + persistenceEquals);
+            return !optionsEqual || !guiEquals || !ignoredDevicesEquals || !ignoredFoldersEquals || !persistenceEquals;
         };
 
         $scope.saveSettings = function () {
             // Make sure something changed
             if ($scope.settingsModified()) {
+                var autoStartChanged = ($scope.origPersistence.autoStartEnabled !== $scope.tmpPersistence.autoStartEnabled);
                 var themeChanged = $scope.config.gui.theme !== $scope.tmpGUI.theme;
                 // Angular has issues with selects with numeric values, so we handle strings here.
                 $scope.tmpOptions.urAccepted = parseInt($scope.tmpOptions._urAcceptedStr);
@@ -1901,18 +2053,55 @@ angular.module('syncthing.core')
                 // here as well...
                 $scope.devices = deviceMap($scope.config.devices);
 
-                $scope.saveConfig().then(function () {
+                var savePromises = [$scope.saveConfig()];
+                if (autoStartChanged) {
+                    savePromises.push(
+                        $http.post(urlbase + '/system/autostart', {
+                            enabled: !!$scope.tmpPersistence.autoStartEnabled
+                        }).then(function () {
+                            return refreshDaemonStatus();
+                        }).catch($scope.emitHTTPError)
+                    );
+                }
+
+                $q.all(savePromises).then(function () {
+                    refreshDaemonStatus();
                     if (themeChanged) {
                         document.location.reload(true);
                     } else {
-                        $('#settings').off('hide.bs.modal')
+                        $('#settings').off('hide.bs.modal');
                         hideModal('#settings');
                     }
                 });
             } else {
-                $('#settings').off('hide.bs.modal')
+                $('#settings').off('hide.bs.modal');
                 hideModal('#settings');
             }
+        };
+
+        $scope.manageWindowsService = function (action) {
+            $scope.serviceActionBusy = true;
+            $scope.serviceActionMessage = '';
+            $scope.serviceActionError = '';
+            var needsElevation = !($scope.daemonStatus && $scope.daemonStatus.canManageService);
+
+            $http.post(urlbase + '/system/daemon', {
+                action: action,
+                elevate: needsElevation
+            }).then(function (resp) {
+                $scope.daemonStatus = resp.data;
+                if (resp.data && resp.data.elevationRequested) {
+                    $scope.serviceActionMessage = $translate.instant('Windows UAC elevation requested. Approve the prompt to apply service changes.');
+                    $timeout(refreshDaemonStatus, 2500);
+                } else {
+                    $scope.serviceActionMessage = $translate.instant('Windows service state updated.');
+                }
+            }, function (errResp) {
+                var msg = (errResp && errResp.data && (errResp.data.error || errResp.data)) || $translate.instant('Failed to manage Windows service.');
+                $scope.serviceActionError = msg;
+            }).finally(function () {
+                $scope.serviceActionBusy = false;
+            });
         };
 
         $scope.saveAdvanced = function () {
@@ -1958,8 +2147,17 @@ angular.module('syncthing.core')
         };
 
         $scope.shutdown = function () {
+            if ($scope.config && $scope.config.options && $scope.config.options.alwaysOnMode) {
+                showModal('#shutdownConfirm');
+                return;
+            }
+            $scope.forceShutdown();
+        };
+
+        $scope.forceShutdown = function () {
+            hideModal('#shutdownConfirm');
             restarting = true;
-            $http.post(urlbase + '/system/shutdown').success(function () {
+            $http.post(urlbase + '/system/shutdown?force=true').success(function () {
                 showModal('#shutdown');
             }).error($scope.emitHTTPError);
             $scope.configInSync = true;
@@ -2065,6 +2263,79 @@ angular.module('syncthing.core')
             }
         };
 
+        function buildNearbyList(enrichedMap) {
+            var list = [];
+            var localityRank = { lan: 1, wan: 2, relay: 3, unknown: 4 };
+
+            for (var id in enrichedMap) {
+                if ($scope.devices && (id in $scope.devices)) {
+                    continue;
+                }
+                if (id === $scope.myID) {
+                    continue;
+                }
+                var entry = enrichedMap[id] || {};
+                var pendingInfo = $scope.pendingDevices && $scope.pendingDevices[id];
+                var addrs = entry.addresses || [];
+                var locality = entry.locality || 'unknown';
+                if (locality === 'unknown' && addrs.length > 0) {
+                    var firstAddr = addrs[0] || '';
+                    if (firstAddr.indexOf('relay://') === 0) {
+                        locality = 'relay';
+                    } else if (/\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.|127\.|\[?fe80:|\[?fd)/i.test(firstAddr)) {
+                        locality = 'lan';
+                    } else {
+                        locality = 'wan';
+                    }
+                }
+                list.push({
+                    deviceID: id,
+                    shortID: $scope.deviceShortID(id),
+                    name: entry.name || (pendingInfo && pendingInfo.name) || '',
+                    locality: locality,
+                    addresses: addrs,
+                    lastSeen: entry.lastSeen || (pendingInfo && pendingInfo.time) || null,
+                    pending: !!(entry.pending || pendingInfo),
+                    _rank: (entry.pending || pendingInfo ? 0 : 10) + (localityRank[locality] || 4)
+                });
+            }
+
+            list.sort(function (a, b) {
+                if (a._rank !== b._rank) {
+                    return a._rank - b._rank;
+                }
+                return (a.name || a.deviceID).localeCompare(b.name || b.deviceID);
+            });
+            return list.slice(0, 24);
+        }
+
+        $scope.toggleDeviceAdvanced = function () {
+            $scope.showDeviceAdvanced = !$scope.showDeviceAdvanced;
+        };
+
+        $scope.selectDiscoveredDevice = function (entry) {
+            if (!entry || !entry.deviceID) {
+                return;
+            }
+            $scope.currentDevice.deviceID = entry.deviceID;
+            if (entry.name && !$scope.currentDevice.name) {
+                $scope.currentDevice.name = entry.name;
+            }
+            if ($scope.deviceEditor && $scope.deviceEditor.deviceID) {
+                $scope.deviceEditor.deviceID.$setViewValue(entry.deviceID);
+                $scope.deviceEditor.deviceID.$render();
+                $scope.deviceEditor.deviceID.$setDirty();
+            }
+        };
+
+        $scope.copyDeviceIdWithState = function (event, content) {
+            $scope.copyToClipboard(event, content);
+            $scope.qrCopied = true;
+            $timeout(function () {
+                $scope.qrCopied = false;
+            }, 2000);
+        };
+
         $scope.addDevice = function (deviceID, name) {
             $scope.discoveryUnknown = [];
             for (var id in $scope.discoveryCache) {
@@ -2076,6 +2347,17 @@ angular.module('syncthing.core')
                 }
                 $scope.discoveryUnknown.push(id);
             }
+            $scope.discoveryNearby = buildNearbyList($scope.discoveryCache);
+            $scope.showDeviceAdvanced = false;
+            $scope.deviceIdStatus = deviceID ? 'valid' : 'empty';
+            $scope.profileImportMessage = '';
+            $scope.profileImportError = '';
+            $scope.invitePaste = { token: '' };
+
+            $http.get(urlbase + '/system/discovery?enriched=true').success(function (data) {
+                $scope.discoveryNearby = buildNearbyList(data);
+            });
+
             return $http.get(urlbase + '/config/defaults/device').then(function (p) {
                 $scope.currentDevice = p.data;
                 $scope.currentDevice.name = name;
@@ -2112,9 +2394,14 @@ angular.module('syncthing.core')
         };
 
         $scope.saveDevice = function () {
-            $scope.currentDevice.addresses = $scope.currentDevice._addressesStr.split(',').map(function (x) {
+            $scope.currentDevice.addresses = ($scope.currentDevice._addressesStr || 'dynamic').split(',').map(function (x) {
                 return x.trim();
+            }).filter(function (x) {
+                return x.length > 0;
             });
+            if ($scope.currentDevice.addresses.length === 0) {
+                $scope.currentDevice.addresses = ['dynamic'];
+            }
             delete $scope.currentDevice._addressesStr;
             if ($scope.currentDevice._editing == "defaults") {
                 $scope.config.defaults.device = $scope.currentDevice;
@@ -2280,6 +2567,96 @@ angular.module('syncthing.core')
 
         $scope.folderList = function () {
             return folderList($scope.folders);
+        };
+
+        $scope.setFolderStatusFilter = function (mode) {
+            $scope.folderStatusFilter = mode || 'all';
+        };
+
+        $scope.setDeviceStatusFilter = function (mode) {
+            $scope.deviceStatusFilter = mode || 'all';
+        };
+
+        $scope.matchesFolderFilter = function (folder) {
+            if ($scope.folderStatusFilter && $scope.folderStatusFilter !== 'all') {
+                var st = $scope.folderStatus(folder);
+                if ($scope.folderStatusFilter === 'syncing' && st !== 'syncing' && st !== 'scanning' && st !== 'sync-preparing' && st !== 'sync-waiting') {
+                    return false;
+                }
+                if ($scope.folderStatusFilter === 'paused' && !folder.paused) {
+                    return false;
+                }
+                if ($scope.folderStatusFilter === 'attention' && st !== 'outofsync' && st !== 'failed' && st !== 'stopped' && st !== 'error') {
+                    return false;
+                }
+            }
+            if (!$scope.folderSearchQuery) {
+                return true;
+            }
+            var q = $scope.folderSearchQuery.toLowerCase();
+            var label = (folder.label || '').toLowerCase();
+            var id = (folder.id || '').toLowerCase();
+            var path = (folder.path || '').toLowerCase();
+            return label.indexOf(q) !== -1 || id.indexOf(q) !== -1 || path.indexOf(q) !== -1;
+        };
+
+        $scope.matchesDeviceFilter = function (device) {
+            if ($scope.deviceStatusFilter && $scope.deviceStatusFilter !== 'all') {
+                var conn = $scope.connections && $scope.connections[device.deviceID];
+                var connected = !!(conn && conn.connected);
+                if ($scope.deviceStatusFilter === 'connected' && !connected) {
+                    return false;
+                }
+                if ($scope.deviceStatusFilter === 'disconnected' && (connected || device.paused)) {
+                    return false;
+                }
+                if ($scope.deviceStatusFilter === 'paused' && !device.paused) {
+                    return false;
+                }
+            }
+            if (!$scope.deviceSearchQuery) {
+                return true;
+            }
+            var q = $scope.deviceSearchQuery.toLowerCase();
+            var name = ($scope.deviceName(device) || '').toLowerCase();
+            var id = (device.deviceID || '').toLowerCase();
+            return name.indexOf(q) !== -1 || id.indexOf(q) !== -1;
+        };
+
+        $scope.connectedDevicesCount = function () {
+            var count = 0;
+            var devs = $scope.otherDevices();
+            for (var i = 0; i < devs.length; i++) {
+                var conn = $scope.connections[devs[i].deviceID];
+                if (conn && conn.connected) {
+                    count++;
+                }
+            }
+            return count;
+        };
+
+        $scope.syncingFoldersCount = function () {
+            var count = 0;
+            var folders = $scope.folderList();
+            for (var i = 0; i < folders.length; i++) {
+                var st = $scope.folderStatus(folders[i]);
+                if (st === 'syncing' || st === 'scanning' || st === 'sync-preparing' || st === 'scan-waiting' || st === 'sync-waiting') {
+                    count++;
+                }
+            }
+            return count;
+        };
+
+        $scope.attentionFoldersCount = function () {
+            var count = 0;
+            var folders = $scope.folderList();
+            for (var i = 0; i < folders.length; i++) {
+                var st = $scope.folderStatus(folders[i]);
+                if (st === 'outofsync' || st === 'faileditems' || st === 'error' || st === 'stopped' || st === 'localadditions' || st === 'localunencrypted') {
+                    count++;
+                }
+            }
+            return count;
         };
 
         $scope.deviceList = function () {
@@ -2589,6 +2966,7 @@ angular.module('syncthing.core')
             return $http.get(urlbase + '/config/defaults/folder').then(function (response) {
                 $scope.currentFolder = response.data;
                 $scope.currentFolder.id = folderID;
+                $scope.selectedFolderTemplate = 'sync-both';
                 initShareEditing('folder');
                 $scope.currentSharing.unrelated = $scope.currentSharing.unrelated.concat($scope.currentSharing.shared);
                 $scope.currentSharing.shared = [];
@@ -3818,6 +4196,887 @@ angular.module('syncthing.core')
                         previousModalID = '';
                     }).modal(modalState);
             }
+        };
+
+        function extractHttpErrorMessage(err) {
+            if (!err) {
+                return $translate.instant('Unknown error');
+            }
+            if (err.data && err.data.error) {
+                return err.data.error;
+            }
+            if (typeof err.data === 'string' && err.data.trim()) {
+                return err.data.trim();
+            }
+            return err.statusText || $translate.instant('Request failed');
+        }
+
+        function triggerBlobDownload(blob, filename) {
+            var url = (window.URL || window.webkitURL).createObjectURL(blob);
+            var a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(function () {
+                document.body.removeChild(a);
+                (window.URL || window.webkitURL).revokeObjectURL(url);
+            }, 1000);
+        }
+
+        $scope.refreshBackupSnapshots = function () {
+            return $http.get(urlbase + '/system/backup/snapshots').then(function (resp) {
+                $scope.backupSnapshots = resp.data || { snapshots: [] };
+            }, function (err) {
+                if ($scope.backupState) {
+                    $scope.backupState.error = extractHttpErrorMessage(err);
+                }
+            });
+        };
+
+        $scope.createManualSnapshot = function () {
+            $scope.backupState.busy = true;
+            $scope.backupState.message = '';
+            $scope.backupState.error = '';
+            $http.post(urlbase + '/system/backup/snapshots', {}).then(function () {
+                $scope.backupState.message = $translate.instant('Local recovery snapshot created.');
+                return $scope.refreshBackupSnapshots();
+            }, function (err) {
+                $scope.backupState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.backupState.busy = false;
+            });
+        };
+
+        $scope.restoreSnapshot = function (name) {
+            if (!name) {
+                return;
+            }
+            $scope.backupState.busy = true;
+            $scope.backupState.confirmSnap = '';
+            $scope.backupState.message = '';
+            $scope.backupState.error = '';
+            $http.post(urlbase + '/system/backup/snapshots/restore', { name: name }).then(function () {
+                $scope.backupState.message = $translate.instant('Snapshot restored successfully. Syncthing is restarting…');
+                hideModal('#settings');
+                $scope.restarting = true;
+                showModal('#restarting');
+            }, function (err) {
+                $scope.backupState.error = extractHttpErrorMessage(err);
+                $scope.backupState.busy = false;
+            });
+        };
+
+        $scope.deleteSnapshot = function (name) {
+            if (!name) {
+                return;
+            }
+            $scope.backupState.busy = true;
+            $scope.backupState.message = '';
+            $scope.backupState.error = '';
+            $http.delete(urlbase + '/system/backup/snapshots', { params: { name: name } }).then(function () {
+                return $scope.refreshBackupSnapshots();
+            }, function (err) {
+                $scope.backupState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.backupState.busy = false;
+            });
+        };
+
+        $scope.exportBackupBundle = function () {
+            $scope.backupState.busy = true;
+            $scope.backupState.message = '';
+            $scope.backupState.error = '';
+            var payload = {
+                passphrase: ($scope.backupExport && $scope.backupExport.passphrase) || '',
+                includeHttps: !($scope.backupExport && $scope.backupExport.includeHttps === false)
+            };
+            $http.post(urlbase + '/system/backup/export', payload, { responseType: 'arraybuffer' }).then(function (resp) {
+                var filename = resp.headers('X-Backup-Filename');
+                if (!filename) {
+                    var cd = resp.headers('Content-Disposition') || '';
+                    var m = /filename="?([^"]+)"?/i.exec(cd);
+                    filename = (m && m[1]) || (payload.passphrase ? 'syncthing-backup.stbackup' : 'syncthing-backup.zip');
+                }
+                var mime = payload.passphrase ? 'application/octet-stream' : 'application/zip';
+                triggerBlobDownload(new Blob([resp.data], { type: mime }), filename);
+                $scope.backupState.message = $translate.instant('Backup bundle exported successfully.');
+            }, function (err) {
+                if (err && err.data instanceof ArrayBuffer) {
+                    try {
+                        var text = new TextDecoder('utf-8').decode(new Uint8Array(err.data));
+                        var parsed = JSON.parse(text);
+                        if (parsed && parsed.error) {
+                            $scope.backupState.error = parsed.error;
+                            return;
+                        }
+                    } catch (e) { /* fall through */ }
+                }
+                $scope.backupState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.backupState.busy = false;
+            });
+        };
+
+        $scope.triggerBackupFileSelect = function () {
+            var input = document.getElementById('backupRestoreFileInput');
+            if (input) {
+                input.value = '';
+                input.click();
+            }
+        };
+
+        $scope.onBackupFileSelected = function (inputEl) {
+            if (!inputEl || !inputEl.files || !inputEl.files.length) {
+                return;
+            }
+            var file = inputEl.files[0];
+            var reader = new FileReader();
+            reader.onload = function (ev) {
+                $scope.$apply(function () {
+                    var result = (ev && ev.target && ev.target.result) || '';
+                    var commaIdx = result.indexOf(',');
+                    $scope.backupRestore.fileName = file.name;
+                    $scope.backupRestore.dataBase64 = commaIdx >= 0 ? result.slice(commaIdx + 1) : result;
+                    $scope.backupRestore.preview = null;
+                    $scope.backupRestore.confirmArmed = false;
+                    $scope.backupState.error = '';
+                    $scope.backupState.message = '';
+                });
+            };
+            reader.readAsDataURL(file);
+        };
+
+        $scope.inspectBackupBundle = function () {
+            if (!$scope.backupRestore.dataBase64) {
+                return;
+            }
+            $scope.backupState.busy = true;
+            $scope.backupState.message = '';
+            $scope.backupState.error = '';
+            $scope.backupRestore.preview = null;
+            $http.post(urlbase + '/system/backup/restore', {
+                dataBase64: $scope.backupRestore.dataBase64,
+                passphrase: $scope.backupRestore.passphrase || '',
+                dryRun: true
+            }).then(function (resp) {
+                $scope.backupRestore.preview = resp.data;
+            }, function (err) {
+                $scope.backupState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.backupState.busy = false;
+            });
+        };
+
+        $scope.restoreBackupBundle = function () {
+            if (!$scope.backupRestore.dataBase64) {
+                return;
+            }
+            $scope.backupState.busy = true;
+            $scope.backupState.message = '';
+            $scope.backupState.error = '';
+            $scope.backupRestore.confirmArmed = false;
+            $http.post(urlbase + '/system/backup/restore', {
+                dataBase64: $scope.backupRestore.dataBase64,
+                passphrase: $scope.backupRestore.passphrase || '',
+                dryRun: false
+            }).then(function () {
+                $scope.backupState.message = $translate.instant('Backup restored successfully. Syncthing is restarting…');
+                hideModal('#settings');
+                $scope.restarting = true;
+                showModal('#restarting');
+            }, function (err) {
+                $scope.backupState.error = extractHttpErrorMessage(err);
+                $scope.backupState.busy = false;
+            });
+        };
+
+        $scope.downloadConnectionProfile = function () {
+            $http.get(urlbase + '/system/profile', { responseType: 'arraybuffer' }).then(function (resp) {
+                var shortId = ($scope.myID || '').split('-')[0] || 'device';
+                var filename = 'syncthing-profile-' + shortId + '.syncthing-profile.json';
+                triggerBlobDownload(new Blob([resp.data], { type: 'application/json' }), filename);
+            }, $scope.emitHTTPError);
+        };
+
+        $scope.triggerProfileImport = function () {
+            var input = document.getElementById('profileFileInput');
+            if (input) {
+                input.value = '';
+                input.click();
+            }
+        };
+
+        $scope.onProfileFileSelected = function (inputEl) {
+            if (!inputEl || !inputEl.files || !inputEl.files.length) {
+                return;
+            }
+            var file = inputEl.files[0];
+            var reader = new FileReader();
+            reader.onload = function (ev) {
+                $scope.$apply(function () {
+                    $scope.profileImportMessage = '';
+                    $scope.profileImportError = '';
+                    try {
+                        var parsed = JSON.parse((ev && ev.target && ev.target.result) || '{}');
+                        if (!parsed || !parsed.deviceID || typeof parsed.deviceID !== 'string') {
+                            $scope.profileImportError = $translate.instant('Selected file is not a valid Syncthing connection profile.');
+                            return;
+                        }
+                        $scope.currentDevice.deviceID = parsed.deviceID;
+                        if (parsed.name) {
+                            $scope.currentDevice.name = parsed.name;
+                        }
+                        if (Array.isArray(parsed.addresses) && parsed.addresses.length > 0) {
+                            $scope.currentDevice._addressesStr = parsed.addresses.join(', ');
+                        }
+                        if ($scope.deviceEditor && $scope.deviceEditor.deviceID) {
+                            $scope.deviceEditor.deviceID.$setViewValue(parsed.deviceID);
+                            $scope.deviceEditor.deviceID.$render();
+                            $scope.deviceEditor.deviceID.$setDirty();
+                        }
+                        $scope.profileImportMessage = $translate.instant('Connection profile loaded. Review settings and click Save.');
+                    } catch (e) {
+                        $scope.profileImportError = $translate.instant('Could not parse connection profile JSON.');
+                    }
+                });
+            };
+            reader.readAsText(file, 'utf-8');
+        };
+
+        $scope.deviceLinkKind = function (deviceCfg) {
+            if (!deviceCfg || !$scope.connections) {
+                return '';
+            }
+            var conn = $scope.connections[deviceCfg.deviceID];
+            if (!conn || !conn.connected) {
+                return '';
+            }
+            var t = (conn.type || '').toLowerCase();
+            if (t.indexOf('relay') !== -1) {
+                return 'relay';
+            }
+            if (conn.isLocal) {
+                return 'lan';
+            }
+            return 'wan';
+        };
+
+        $scope.setQuickTheme = function (theme) {
+            if (!theme || ($scope.config && $scope.config.gui && $scope.config.gui.theme === theme)) {
+                return;
+            }
+            $http.patch(urlbase + '/config/gui', { theme: theme }).then(function () {
+                document.location.reload(true);
+            }, $scope.emitHTTPError);
+        };
+
+        $scope.refreshBandwidthProfile = function () {
+            return $http.get(urlbase + '/system/bandwidth-profile').then(function (resp) {
+                $scope.bandwidthProfileState = resp.data || { profile: 'unlimited' };
+            });
+        };
+
+        $scope.setBandwidthProfile = function (profile) {
+            if (!profile) {
+                return;
+            }
+            $http.post(urlbase + '/system/bandwidth-profile', { profile: profile }).then(function (resp) {
+                $scope.bandwidthProfileState = resp.data || { profile: profile };
+                refreshConfig();
+            }, $scope.emitHTTPError);
+        };
+
+        $scope.copyInviteToken = function (event) {
+            if (!$scope.localInvite || !$scope.localInvite.inviteToken) {
+                return;
+            }
+            $scope.copyToClipboard(event, $scope.localInvite.inviteToken);
+            $scope.inviteCopied = true;
+            $timeout(function () {
+                $scope.inviteCopied = false;
+            }, 2200);
+        };
+
+        $scope.quickShareInvite = function (event) {
+            if (!$scope.localInvite || !$scope.localInvite.inviteToken) {
+                return;
+            }
+            var shareTitle = 'Sync DS - ' + ($scope.localInvite.name || $scope.thisDeviceName());
+            var shareText = $scope.localInvite.inviteToken;
+            if (navigator.share) {
+                navigator.share({
+                    title: shareTitle,
+                    text: shareText
+                }).catch(function () {
+                    $scope.copyInviteToken(event);
+                });
+                return;
+            }
+            $scope.copyInviteToken(event);
+        };
+
+        $scope.onInviteTokenInputChange = function () {
+            if ($scope.invitePaste && $scope.invitePaste.token && $scope.invitePaste.token.trim().indexOf('STINV1-') === 0) {
+                $scope.applyInviteToken(false);
+            }
+        };
+
+        $scope.applyInviteToken = function (autoSave) {
+            var token = ($scope.invitePaste && $scope.invitePaste.token) || '';
+            if (!token.trim()) {
+                return;
+            }
+            $scope.profileImportMessage = '';
+            $scope.profileImportError = '';
+            $http.post(urlbase + '/system/invite/parse', { token: token }).then(function (resp) {
+                var parsed = resp.data;
+                if (!parsed || !parsed.id) {
+                    $scope.profileImportError = $translate.instant('Invalid invite token.');
+                    return;
+                }
+                if (parsed.id === $scope.myID) {
+                    $scope.profileImportError = $translate.instant('This invite token belongs to the current device.');
+                    return;
+                }
+                $scope.currentDevice.deviceID = parsed.id;
+                if (parsed.n && !$scope.currentDevice.name) {
+                    $scope.currentDevice.name = parsed.n;
+                }
+                if (Array.isArray(parsed.a) && parsed.a.length > 0) {
+                    $scope.currentDevice._addressesStr = parsed.a.join(', ');
+                }
+                if ($scope.deviceEditor && $scope.deviceEditor.deviceID) {
+                    $scope.deviceEditor.deviceID.$setViewValue(parsed.id);
+                    $scope.deviceEditor.deviceID.$render();
+                    $scope.deviceEditor.deviceID.$setDirty();
+                }
+                $scope.profileImportMessage = $translate.instant('Invite token applied. Device details are ready.');
+                if (autoSave) {
+                    $timeout(function () {
+                        $scope.saveDevice();
+                    }, 220);
+                }
+            }, function (err) {
+                $scope.profileImportError = extractHttpErrorMessage(err);
+            });
+        };
+
+        $scope.exportDeviceRoster = function () {
+            $scope.rosterState.busy = true;
+            $scope.rosterState.message = '';
+            $scope.rosterState.error = '';
+            $http.get(urlbase + '/system/backup/devices', { responseType: 'arraybuffer' }).then(function (resp) {
+                var filename = resp.headers('X-Roster-Filename') || 'sync-ds-devices.syncds-devices.json';
+                triggerBlobDownload(new Blob([resp.data], { type: 'application/json' }), filename);
+                $scope.rosterState.message = $translate.instant('Paired devices roster exported successfully.');
+            }, function (err) {
+                $scope.rosterState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.rosterState.busy = false;
+            });
+        };
+
+        $scope.triggerRosterFileSelect = function () {
+            var input = document.getElementById('rosterImportFileInput');
+            if (input) {
+                input.value = '';
+                input.click();
+            }
+        };
+
+        $scope.onRosterFileSelected = function (inputEl) {
+            if (!inputEl || !inputEl.files || !inputEl.files.length) {
+                return;
+            }
+            var file = inputEl.files[0];
+            var reader = new FileReader();
+            reader.onload = function (ev) {
+                $scope.$apply(function () {
+                    $scope.rosterState.fileName = file.name;
+                    $scope.rosterState.dataRaw = (ev && ev.target && ev.target.result) || '';
+                    $scope.rosterState.preview = null;
+                    $scope.rosterState.message = '';
+                    $scope.rosterState.error = '';
+                });
+            };
+            reader.readAsText(file, 'utf-8');
+        };
+
+        $scope.inspectDeviceRoster = function () {
+            if (!$scope.rosterState.dataRaw) {
+                return;
+            }
+            $scope.rosterState.busy = true;
+            $scope.rosterState.message = '';
+            $scope.rosterState.error = '';
+            $http.post(urlbase + '/system/backup/devices/import', {
+                dataRaw: $scope.rosterState.dataRaw,
+                mode: $scope.rosterState.mode || 'merge',
+                dryRun: true
+            }).then(function (resp) {
+                $scope.rosterState.preview = resp.data;
+            }, function (err) {
+                $scope.rosterState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.rosterState.busy = false;
+            });
+        };
+
+        $scope.importDeviceRoster = function () {
+            if (!$scope.rosterState.dataRaw) {
+                return;
+            }
+            $scope.rosterState.busy = true;
+            $scope.rosterState.message = '';
+            $scope.rosterState.error = '';
+            $http.post(urlbase + '/system/backup/devices/import', {
+                dataRaw: $scope.rosterState.dataRaw,
+                mode: $scope.rosterState.mode || 'merge',
+                dryRun: false
+            }).then(function (resp) {
+                var r = resp.data || {};
+                $scope.rosterState.message = $translate.instant('Device roster imported: {%added%} added, {%updated%} updated.', {
+                    added: r.added || 0,
+                    updated: r.updated || 0
+                });
+                $scope.rosterState.preview = null;
+                refreshConfig();
+                $scope.refreshBackupSnapshots();
+            $scope.refreshBackupScheduleStatus();
+            $scope.quickLockForm = {
+                currentPin: '',
+                newPin: '',
+                busy: false,
+                message: '',
+                error: ''
+            };
+            $scope.refreshLockStatus();
+            }, function (err) {
+                $scope.rosterState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.rosterState.busy = false;
+            });
+        };
+
+        $scope.openDeviceDiagnostics = function (deviceID) {
+            $scope.refreshDeviceDiagnostics(deviceID || '');
+            showModal('#deviceDiagnostics');
+        };
+
+        $scope.refreshDeviceDiagnostics = function (deviceID) {
+            $scope.diagnosticsState.loading = true;
+            $scope.diagnosticsState.error = '';
+            $scope.diagnosticsState.filterDeviceID = deviceID || '';
+            var params = deviceID ? { device: deviceID } : {};
+            $http.get(urlbase + '/system/diagnostics/devices', { params: params }).then(function (resp) {
+                $scope.diagnosticsState.devices = (resp.data && resp.data.devices) || [];
+            }, function (err) {
+                $scope.diagnosticsState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.diagnosticsState.loading = false;
+            });
+        };
+
+        $scope.openActivityModal = function () {
+            $scope.refreshActivityFeed();
+            showModal('#activityFeed');
+        };
+
+        $scope.refreshActivityFeed = function () {
+            $scope.activityState.loading = true;
+            $scope.activityState.error = '';
+            $http.get(urlbase + '/system/activity', { params: { limit: 60 } }).then(function (resp) {
+                $scope.activityState.items = (resp.data && resp.data.items) || [];
+            }, function (err) {
+                $scope.activityState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.activityState.loading = false;
+            });
+        };
+
+        $scope.filteredActivityItems = function () {
+            var items = ($scope.activityState && $scope.activityState.items) || [];
+            var cat = ($scope.activityState && $scope.activityState.category) || 'all';
+            if (cat === 'all') {
+                return items;
+            }
+            return items.filter(function (it) {
+                return it.category === cat;
+            });
+        };
+
+        function formatETASeconds(seconds) {
+            if (!isFinite(seconds) || seconds <= 0 || seconds > 86400 * 30) {
+                return '';
+            }
+            var s = Math.round(seconds);
+            if (s < 60) {
+                return '< 1m';
+            }
+            var h = Math.floor(s / 3600);
+            var m = Math.floor((s % 3600) / 60);
+            if (h > 0) {
+                return h + 'h ' + m + 'm';
+            }
+            var remS = s % 60;
+            return m + 'm ' + remS + 's';
+        }
+
+        $scope.folderETA = function (folder) {
+            if (!folder || !$scope.model || !$scope.model[folder.id]) {
+                return '';
+            }
+            var needBytes = $scope.model[folder.id].needBytes || 0;
+            if (needBytes <= 0) {
+                return '';
+            }
+            var bps = ($scope.connectionsTotal && $scope.connectionsTotal.inbps) || 0;
+            if (bps > 0) {
+                smoothedRates.folderInBps = smoothedRates.folderInBps > 0
+                    ? (0.35 * bps + 0.65 * smoothedRates.folderInBps)
+                    : bps;
+            }
+            if (smoothedRates.folderInBps < 1024) {
+                return '';
+            }
+            return formatETASeconds(needBytes / smoothedRates.folderInBps);
+        };
+
+        $scope.deviceETA = function (deviceCfg) {
+            if (!deviceCfg || !$scope.completion || !$scope.completion[deviceCfg.deviceID]) {
+                return '';
+            }
+            var needBytes = $scope.completion[deviceCfg.deviceID]._needBytes || 0;
+            if (needBytes <= 0) {
+                return '';
+            }
+            var conn = $scope.connections && $scope.connections[deviceCfg.deviceID];
+            if (!conn || !conn.connected) {
+                return '';
+            }
+            var bps = (conn.inbps || 0) + (conn.outbps || 0);
+            var prev = smoothedRates.devices[deviceCfg.deviceID] || 0;
+            if (bps > 0) {
+                prev = prev > 0 ? (0.35 * bps + 0.65 * prev) : bps;
+                smoothedRates.devices[deviceCfg.deviceID] = prev;
+            }
+            if (prev < 1024) {
+                return '';
+            }
+            return formatETASeconds(needBytes / prev);
+        };
+
+        $scope.applyFolderTemplate = function (templateId) {
+            if (!$scope.currentFolder) {
+                return;
+            }
+            $scope.selectedFolderTemplate = templateId;
+            switch (templateId) {
+                case 'backup-send':
+                    $scope.currentFolder.type = 'sendonly';
+                    $scope.setDefaultsForFolderType();
+                    if ($scope.currentFolder._guiVersioning) {
+                        $scope.currentFolder._guiVersioning.selector = 'simple';
+                        $scope.currentFolder._guiVersioning.simpleKeep = $scope.currentFolder._guiVersioning.simpleKeep || 5;
+                    }
+                    break;
+                case 'mirror-receive':
+                    $scope.currentFolder.type = 'receiveonly';
+                    $scope.setDefaultsForFolderType();
+                    if ($scope.currentFolder._guiVersioning) {
+                        $scope.currentFolder._guiVersioning.selector = 'none';
+                    }
+                    break;
+                case 'sync-both':
+                default:
+                    $scope.currentFolder.type = 'sendreceive';
+                    $scope.setDefaultsForFolderType();
+                    if ($scope.currentFolder._guiVersioning) {
+                        $scope.currentFolder._guiVersioning.selector = 'simple';
+                        $scope.currentFolder._guiVersioning.simpleKeep = $scope.currentFolder._guiVersioning.simpleKeep || 5;
+                    }
+                    break;
+            }
+        };
+
+        $scope.refreshBackupScheduleStatus = function () {
+            return $http.get(urlbase + '/system/backup/schedule').then(function (resp) {
+                $scope.backupScheduleStatus = resp.data || null;
+            });
+        };
+
+        $scope.runScheduledBackupNow = function () {
+            $scope.backupState.busy = true;
+            $scope.backupState.message = '';
+            $scope.backupState.error = '';
+            $http.post(urlbase + '/system/backup/schedule/run', {}).then(function (resp) {
+                $scope.backupScheduleStatus = resp.data || $scope.backupScheduleStatus;
+                $scope.backupState.message = $translate.instant('Scheduled backup completed successfully.');
+            }, function (err) {
+                $scope.backupState.error = extractHttpErrorMessage(err);
+                $scope.refreshBackupScheduleStatus();
+            }).finally(function () {
+                $scope.backupState.busy = false;
+            });
+        };
+
+        $scope.checkUpgradeNow = function () {
+            $scope.upgradeCheckBusy = true;
+            $scope.upgradeCheckError = '';
+            return $http.get(urlbase + '/system/upgrade').then(function (resp) {
+                $scope.upgradeInfo = resp.data || null;
+            }, function (err) {
+                $scope.upgradeCheckError = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.upgradeCheckBusy = false;
+            });
+        };
+
+        $scope.openUpgradeFromSettings = function () {
+            hideModal('#settings');
+            showModal('#upgrade');
+        };
+
+        $scope.openUpgradeFromCenter = function () {
+            hideModal('#notificationCenter');
+            showModal('#upgrade');
+        };
+
+        $scope.openSettingsFromCenter = function (tab) {
+            hideModal('#notificationCenter');
+            $scope.showSettings(tab || '#settings-general');
+        };
+
+        $scope.notificationCenterCount = function () {
+            var count = 0;
+            if ($scope.pendingDevices) {
+                count += Object.keys($scope.pendingDevices).length;
+            }
+            if ($scope.pendingFolders) {
+                for (var fid in $scope.pendingFolders) {
+                    if ($scope.pendingFolders[fid] && $scope.pendingFolders[fid].offeredBy) {
+                        count += Object.keys($scope.pendingFolders[fid].offeredBy).length;
+                    }
+                }
+            }
+            if ($scope.upgradeInfo && ($scope.upgradeInfo.newer || $scope.upgradeInfo.majorNewer)) {
+                count += 1;
+            }
+            if ($scope.backupScheduleStatus && $scope.backupScheduleStatus.lastError) {
+                count += 1;
+            }
+            if ($scope.errorList) {
+                count += $scope.errorList().length;
+            }
+            return count;
+        };
+
+        $scope.refreshNotificationCenter = function () {
+            $scope.refreshBackupScheduleStatus();
+            $scope.checkUpgradeNow();
+        };
+
+        $scope.openNotificationCenter = function () {
+            $scope.refreshBackupScheduleStatus();
+            showModal('#notificationCenter');
+        };
+
+        function applyLockStatus(data) {
+            if (!data) {
+                return;
+            }
+            $scope.quickLock.locked = !!data.locked;
+            $scope.quickLock.pinConfigured = !!data.pinConfigured;
+            $scope.quickLock.autoLockMinutes = data.autoLockMinutes || 0;
+            $scope.quickLock.retryAfterSeconds = data.retryAfterSeconds || 0;
+        }
+
+        $scope.refreshLockStatus = function () {
+            return $http.get(urlbase + '/noauth/lock').then(function (resp) {
+                applyLockStatus(resp.data);
+            }, function () {
+                // Ignore transient errors during initial startup.
+            });
+        };
+
+        $scope.lockGUI = function () {
+            $scope.quickLock.error = '';
+            $scope.quickLock.unlockPin = '';
+            return $http.post(urlbase + '/system/lock', {}).then(function (resp) {
+                applyLockStatus(resp.data);
+                $scope.quickLock.locked = true;
+            }, function (err) {
+                $scope.quickLock.error = extractHttpErrorMessage(err);
+            });
+        };
+
+        $scope.unlockGUI = function () {
+            if (!$scope.quickLock.unlockPin || $scope.quickLock.busy) {
+                return;
+            }
+            $scope.quickLock.busy = true;
+            $scope.quickLock.error = '';
+            $http.post(urlbase + '/noauth/unlock', { pin: $scope.quickLock.unlockPin }).then(function (resp) {
+                applyLockStatus(resp.data);
+                $scope.quickLock.locked = false;
+                $scope.quickLock.unlockPin = '';
+                $scope.quickLock.retryAfterSeconds = 0;
+                $scope.refresh();
+            }, function (err) {
+                $scope.quickLock.error = extractHttpErrorMessage(err);
+                $scope.quickLock.unlockPin = '';
+                $scope.refreshLockStatus();
+            }).finally(function () {
+                $scope.quickLock.busy = false;
+            });
+        };
+
+        $scope.saveQuickLockPIN = function (clearPin) {
+            $scope.quickLockForm.busy = true;
+            $scope.quickLockForm.message = '';
+            $scope.quickLockForm.error = '';
+            var payload = {
+                currentPin: $scope.quickLockForm.currentPin || '',
+                newPin: clearPin ? '' : ($scope.quickLockForm.newPin || '')
+            };
+            if ($scope.tmpGUI && typeof $scope.tmpGUI.autoLockMinutes === 'number') {
+                payload.autoLockMinutes = $scope.tmpGUI.autoLockMinutes;
+            }
+            $http.post(urlbase + '/system/lock/pin', payload).then(function (resp) {
+                applyLockStatus(resp.data);
+                $scope.quickLockForm.currentPin = '';
+                $scope.quickLockForm.newPin = '';
+                $scope.quickLockForm.message = clearPin
+                    ? $translate.instant('Quick Lock PIN removed.')
+                    : $translate.instant('Quick Lock PIN updated.');
+            }, function (err) {
+                $scope.quickLockForm.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.quickLockForm.busy = false;
+            });
+        };
+
+        $scope.openConflictManager = function (folderID) {
+            $scope.conflictsState.folderFilter = folderID || '';
+            $scope.conflictsState.message = '';
+            $scope.conflictsState.error = '';
+            showModal('#conflictManager');
+            $scope.refreshConflicts();
+        };
+
+        $scope.refreshConflicts = function () {
+            $scope.conflictsState.loading = true;
+            $scope.conflictsState.error = '';
+            return $http.get(urlbase + '/system/conflicts').then(function (resp) {
+                var data = resp.data || {};
+                $scope.conflictsState.items = data.conflicts || [];
+                $scope.conflictsState.truncated = !!data.truncated;
+            }, function (err) {
+                $scope.conflictsState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.conflictsState.loading = false;
+            });
+        };
+
+        $scope.filteredConflicts = function () {
+            var items = $scope.conflictsState.items || [];
+            var filter = $scope.conflictsState.folderFilter;
+            if (!filter) {
+                return items;
+            }
+            return items.filter(function (item) {
+                return item.folderID === filter;
+            });
+        };
+
+        $scope.resolveConflict = function (item, action) {
+            var key = item.folderID + ':' + item.conflictPath;
+            $scope.conflictsState.busyKey = key;
+            $scope.conflictsState.error = '';
+            $scope.conflictsState.message = '';
+            $http.post(urlbase + '/system/conflicts/resolve', {
+                folderID: item.folderID,
+                conflictPath: item.conflictPath,
+                action: action
+            }).then(function () {
+                $scope.conflictsState.message = action === 'keep_conflict'
+                    ? $translate.instant('Conflict file promoted as the active file.')
+                    : $translate.instant('Conflict file deleted.');
+                $scope.refreshConflicts();
+            }, function (err) {
+                $scope.conflictsState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.conflictsState.busyKey = '';
+            });
+        };
+
+        function buildAnalyticsBars(daily) {
+            if (!daily || daily.length === 0) {
+                return [];
+            }
+            var maxBytes = 1;
+            var i;
+            for (i = 0; i < daily.length; i++) {
+                if (daily[i].bytesIn > maxBytes) {
+                    maxBytes = daily[i].bytesIn;
+                }
+                if (daily[i].bytesOut > maxBytes) {
+                    maxBytes = daily[i].bytesOut;
+                }
+            }
+            var plotLeft = 30;
+            var plotWidth = 584;
+            var baselineY = 150;
+            var maxBarH = 124;
+            var groupWidth = plotWidth / daily.length;
+            var barWidth = Math.max(4, Math.min(16, Math.floor((groupWidth - 6) / 2)));
+            var labelStep = daily.length > 16 ? 3 : (daily.length > 9 ? 2 : 1);
+            var bars = [];
+            for (i = 0; i < daily.length; i++) {
+                var d = daily[i];
+                var centerX = plotLeft + (i + 0.5) * groupWidth;
+                var hIn = d.bytesIn > 0 ? Math.max(3, Math.round((d.bytesIn / maxBytes) * maxBarH)) : 0;
+                var hOut = d.bytesOut > 0 ? Math.max(3, Math.round((d.bytesOut / maxBytes) * maxBarH)) : 0;
+                var tip = d.date + ' — ↓ ' + unitPrefixed(d.bytesIn, true) + 'B / ↑ ' + unitPrefixed(d.bytesOut, true) + 'B (' + (d.filesSynced || 0) + ' files)';
+                bars.push({
+                    date: d.date,
+                    shortDate: (d.date && d.date.length >= 10) ? d.date.slice(5) : d.date,
+                    showLabel: (i % labelStep === 0) || (i === daily.length - 1),
+                    labelX: Math.round(centerX),
+                    barWidth: barWidth,
+                    xIn: Math.round(centerX - barWidth - 1),
+                    yIn: baselineY - hIn,
+                    hIn: hIn,
+                    xOut: Math.round(centerX + 1),
+                    yOut: baselineY - hOut,
+                    hOut: hOut,
+                    tooltip: tip
+                });
+            }
+            return bars;
+        }
+
+        $scope.openAnalyticsModal = function () {
+            showModal('#analyticsModal');
+            $scope.refreshAnalytics($scope.analyticsState.days || 14);
+        };
+
+        $scope.refreshAnalytics = function (days) {
+            var windowDays = days || $scope.analyticsState.days || 14;
+            $scope.analyticsState.days = windowDays;
+            $scope.analyticsState.loading = true;
+            $scope.analyticsState.error = '';
+            return $http.get(urlbase + '/system/analytics?days=' + encodeURIComponent(windowDays)).then(function (resp) {
+                var data = resp.data || {};
+                $scope.analyticsState.data = data;
+                $scope.analyticsState.bars = buildAnalyticsBars(data.daily || []);
+            }, function (err) {
+                $scope.analyticsState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.analyticsState.loading = false;
+            });
         };
     })
     .directive('shareTemplate', function () {

@@ -1,0 +1,83 @@
+<modal id="analyticsModal" status="default" icon="fas fa-chart-bar" heading="{{'Sync Analytics' | translate}}" large="yes" close="yes">
+  <div class="modal-body">
+    <div class="st-toolbar-row">
+      <div class="btn-group btn-group-sm" role="group" aria-label="{{'Timeframe' | translate}}">
+        <button type="button" class="btn" ng-class="analyticsState.days === 7 ? 'btn-primary' : 'btn-default'" ng-click="refreshAnalytics(7)" translate>7 Days</button>
+        <button type="button" class="btn" ng-class="analyticsState.days === 14 ? 'btn-primary' : 'btn-default'" ng-click="refreshAnalytics(14)" translate>14 Days</button>
+        <button type="button" class="btn" ng-class="analyticsState.days === 30 ? 'btn-primary' : 'btn-default'" ng-click="refreshAnalytics(30)" translate>30 Days</button>
+      </div>
+      <button type="button" class="btn btn-sm btn-default" ng-click="refreshAnalytics(analyticsState.days)" ng-disabled="analyticsState.loading">
+        <span class="fas fa-sync-alt" ng-class="{'fa-spin': analyticsState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Refresh</span>
+      </button>
+    </div>
+
+    <div class="alert alert-danger" ng-if="analyticsState.error" role="alert" style="margin-top: 10px;">
+      {{ analyticsState.error }}
+    </div>
+
+    <div class="st-analytics-kpis" ng-if="analyticsState.data">
+      <div class="st-analytics-kpi">
+        <div class="st-analytics-kpi-label"><span class="fas fa-arrow-down text-success" aria-hidden="true"></span>&nbsp;<span translate>Downloaded</span></div>
+        <div class="st-analytics-kpi-val st-ltr-value">{{ analyticsState.data.totalIn | binary }}B</div>
+      </div>
+      <div class="st-analytics-kpi">
+        <div class="st-analytics-kpi-label"><span class="fas fa-arrow-up text-primary" aria-hidden="true"></span>&nbsp;<span translate>Uploaded</span></div>
+        <div class="st-analytics-kpi-val st-ltr-value">{{ analyticsState.data.totalOut | binary }}B</div>
+      </div>
+      <div class="st-analytics-kpi">
+        <div class="st-analytics-kpi-label"><span class="far fa-copy text-info" aria-hidden="true"></span>&nbsp;<span translate>Files Synced</span></div>
+        <div class="st-analytics-kpi-val st-ltr-value">{{ analyticsState.data.totalFiles | alwaysNumber | localeNumber }}</div>
+      </div>
+    </div>
+
+    <div class="st-chart-card" ng-if="analyticsState.bars.length > 0">
+      <div class="st-chart-header">
+        <strong translate>Daily Transfer Volume</strong>
+        <div class="st-chart-legend">
+          <span><i class="st-legend-dot is-in" aria-hidden="true"></i>&nbsp;<span translate>Download</span></span>
+          <span><i class="st-legend-dot is-out" aria-hidden="true"></i>&nbsp;<span translate>Upload</span></span>
+        </div>
+      </div>
+      <svg class="st-analytics-svg" viewBox="0 0 640 190" preserveAspectRatio="xMidYMid meet" role="img" aria-label="{{'Daily Transfer Volume' | translate}}" dir="ltr">
+        <line x1="24" y1="20" x2="624" y2="20" class="st-chart-grid" />
+        <line x1="24" y1="85" x2="624" y2="85" class="st-chart-grid" />
+        <line x1="24" y1="150" x2="624" y2="150" class="st-chart-axis" />
+        <g ng-repeat="bar in analyticsState.bars track by bar.date">
+          <rect class="st-bar-in" ng-attr-x="{{bar.xIn}}" ng-attr-y="{{bar.yIn}}" ng-attr-width="{{bar.barWidth}}" ng-attr-height="{{bar.hIn}}" rx="2">
+            <title>{{bar.tooltip}}</title>
+          </rect>
+          <rect class="st-bar-out" ng-attr-x="{{bar.xOut}}" ng-attr-y="{{bar.yOut}}" ng-attr-width="{{bar.barWidth}}" ng-attr-height="{{bar.hOut}}" rx="2">
+            <title>{{bar.tooltip}}</title>
+          </rect>
+          <text ng-if="bar.showLabel" class="st-chart-label" ng-attr-x="{{bar.labelX}}" y="172" text-anchor="middle">{{bar.shortDate}}</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="st-analytics-folders" ng-if="analyticsState.data && analyticsState.data.topFolders && analyticsState.data.topFolders.length > 0">
+      <h4 translate>Most Active Folders</h4>
+      <table class="table table-condensed table-striped">
+        <thead>
+          <tr>
+            <th translate>Folder</th>
+            <th class="text-right" translate>Files Synced</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr ng-repeat="rank in analyticsState.data.topFolders track by rank.folderID">
+            <td>
+              <strong>{{ rank.label || rank.folderID }}</strong>
+              <span class="text-muted small st-ltr-value" ng-if="rank.label && rank.label !== rank.folderID"> ({{ rank.folderID }})</span>
+            </td>
+            <td class="text-right st-ltr-value">{{ rank.filesSynced | alwaysNumber | localeNumber }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+      <span class="fas fa-times" aria-hidden="true"></span>&nbsp;<span translate>Close</span>
+    </button>
+  </div>
+</modal>

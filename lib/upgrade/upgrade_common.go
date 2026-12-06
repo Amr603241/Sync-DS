@@ -20,12 +20,15 @@ import (
 )
 
 type Release struct {
-	Tag        string  `json:"tag_name"`
-	Prerelease bool    `json:"prerelease"`
-	Assets     []Asset `json:"assets"`
+	Tag         string  `json:"tag_name"`
+	Name        string  `json:"name,omitempty"`
+	Body        string  `json:"body,omitempty"`
+	PublishedAt string  `json:"published_at,omitempty"`
+	Prerelease  bool    `json:"prerelease"`
+	Assets      []Asset `json:"assets"`
 
 	// The HTML URL is needed for human readable links in the output created
-	// by cmd/infra/stupgrades.
+	// by cmd/infra/stupgrades and the Sync DS In-App Update Center.
 	HTMLURL string `json:"html_url"`
 
 	// The compatibility information is included with each current release.
@@ -250,11 +253,12 @@ func releaseNames(tag string) []string {
 	// tricking us into doing a downgrade.
 	if build.IsDarwin {
 		return []string{
-			fmt.Sprintf("syncthing-macos-%s-%s.", runtime.GOARCH, tag),
-			fmt.Sprintf("syncthing-macosx-%s-%s.", runtime.GOARCH, tag),
+			fmt.Sprintf("sync-ds-macos-%s-%s.", runtime.GOARCH, tag),
+			fmt.Sprintf("sync-ds-macosx-%s-%s.", runtime.GOARCH, tag),
+			fmt.Sprintf("sync-ds-darwin-%s-%s.", runtime.GOARCH, tag),
 		}
 	}
 	return []string{
-		fmt.Sprintf("syncthing-%s-%s-%s.", runtime.GOOS, runtime.GOARCH, tag),
+		fmt.Sprintf("sync-ds-%s-%s-%s.", runtime.GOOS, runtime.GOARCH, tag),
 	}
 }

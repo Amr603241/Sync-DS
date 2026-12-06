@@ -1,0 +1,18 @@
+<modal id="shutdownConfirm" status="warning" icon="fas fa-shield-alt" heading="{{'Always-On Mode Active' | translate}}" large="no" closeable="yes">
+  <div class="modal-body">
+    <p translate>
+      Always-On Background Mode is currently enabled to prevent accidental interruption of file synchronization.
+    </p>
+    <p translate>
+      Are you sure you want to force Syncthing to shut down completely?
+    </p>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-danger btn-sm" ng-click="forceShutdown()">
+      <span class="fas fa-power-off"></span>&nbsp;<span translate>Force Shut Down</span>
+    </button>
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+      <span class="fas fa-times"></span>&nbsp;<span translate>Cancel</span>
+    </button>
+  </div>
+</modal>

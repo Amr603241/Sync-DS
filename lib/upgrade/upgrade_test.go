@@ -9,12 +9,22 @@
 package upgrade
 
 import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/syncthing/syncthing/lib/build"
+	"github.com/syncthing/syncthing/lib/signature"
 )
 
 var versions = []struct {
@@ -127,8 +137,9 @@ func TestSelectedReleaseMacOS(t *testing.T) {
 
 	// The alternatives that we expect should work
 	assetNames := []string{
-		fmt.Sprintf("syncthing-macos-%s-v0.14.47.tar.gz", runtime.GOARCH),
-		fmt.Sprintf("syncthing-macosx-%s-v0.14.47.tar.gz", runtime.GOARCH),
+		fmt.Sprintf("sync-ds-macos-%s-v0.14.47.tar.gz", runtime.GOARCH),
+		fmt.Sprintf("sync-ds-macosx-%s-v0.14.47.tar.gz", runtime.GOARCH),
+		fmt.Sprintf("sync-ds-darwin-%s-v0.14.47.tar.gz", runtime.GOARCH),
 	}
 
 	for _, assetName := range assetNames {
@@ -154,5 +165,133 @@ func TestSelectedReleaseMacOS(t *testing.T) {
 		if sel.Assets[0].Name != assetName {
 			t.Error("wrong asset selected:", sel.Assets[0].Name)
 		}
+	}
+}
+
+func TestReleaseNamesSyncDS(t *testing.T) {
+	names := releaseNames("v2.1.8")
+	if len(names) == 0 {
+		t.Fatal("expected at least one release name prefix")
+	}
+	if !strings.HasPrefix(names[0], "sync-ds-") {
+		t.Fatalf("expected sync-ds- prefix, got %q", names[0])
+	}
+}
+
+func TestUpgradeVerificationModes(t *testing.T) {
+	privKey, pubKey, err := signature.GenerateKeys()
+	if err != nil {
+		t.Fatal(err)
+	}
+	prevKey := SigningKey
+	SigningKey = pubKey
+	t.Cleanup(func() { SigningKey = prevKey })
+
+	tag := "v2.9.0"
+	assetName := releaseNames(tag)[0] + "zip"
+	binName := "sync-ds"
+	if runtime.GOOS == "windows" {
+		binName = "sync-ds.exe"
+	}
+	newBinary := []byte("new-sync-ds-binary-payload")
+
+	buildTestZip := func(withSig bool, tamperSig bool) []byte {
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		w, err := zw.Create("bundle/" + binName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write(newBinary)
+		if withSig {
+			sig, err := signature.Sign(privKey, bytes.NewReader(append([]byte(assetName+"\n"), newBinary...)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tamperSig {
+				sig = bytes.Replace(sig, []byte("A"), []byte("B"), 1)
+			}
+			sw, err := zw.Create("bundle/release.sig")
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _ = sw.Write(sig)
+		}
+		_ = zw.Close()
+		return buf.Bytes()
+	}
+
+	makeHash := func(b []byte) string {
+		s := sha256.Sum256(b)
+		return hex.EncodeToString(s[:])
+	}
+
+	cases := []struct {
+		name     string
+		withSig  bool
+		tamper   bool
+		withSums bool
+		badSums  bool
+		wantErr  bool
+	}{
+		{name: "signed_and_checksummed", withSig: true, withSums: true, wantErr: false},
+		{name: "checksum_only_when_unsigned", withSig: false, withSums: true, wantErr: false},
+		{name: "unsigned_without_checksums_rejected", withSig: false, withSums: false, wantErr: true},
+		{name: "tampered_signature_rejected", withSig: true, tamper: true, withSums: true, wantErr: true},
+		{name: "mismatched_checksum_rejected", withSig: true, withSums: true, badSums: true, wantErr: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			zipBytes := buildTestZip(tc.withSig, tc.tamper)
+			sumHex := makeHash(zipBytes)
+			if tc.badSums {
+				sumHex = strings.Repeat("0", 64)
+			}
+
+			var srv *httptest.Server
+			srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/releases":
+					assets := []Asset{{Name: assetName, URL: srv.URL + "/asset.zip"}}
+					if tc.withSums {
+						assets = append(assets, Asset{Name: "SHA256SUMS", URL: srv.URL + "/SHA256SUMS"})
+					}
+					_ = json.NewEncoder(w).Encode([]Release{{Tag: tag, Assets: assets}})
+				case "/asset.zip":
+					_, _ = w.Write(zipBytes)
+				case "/SHA256SUMS":
+					fmt.Fprintf(w, "%s  %s\n", sumHex, assetName)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer srv.Close()
+
+			rel, err := LatestRelease(srv.URL+"/releases", "v2.0.0", false)
+			if err != nil {
+				t.Fatalf("LatestRelease: %v", err)
+			}
+
+			targetDir := t.TempDir()
+			binPath := filepath.Join(targetDir, binName)
+			if err := os.WriteFile(binPath, []byte("old-binary"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			err = upgradeTo(binPath, rel)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("upgradeTo error = %v, wantErr = %v", err, tc.wantErr)
+			}
+			if !tc.wantErr {
+				got, err := os.ReadFile(binPath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(got, newBinary) {
+					t.Fatalf("binary content mismatch: got %q, want %q", got, newBinary)
+				}
+			}
+		})
 	}
 }

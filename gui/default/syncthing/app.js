@@ -35,6 +35,16 @@ syncthing.config(function ($httpProvider, $translateProvider, LocaleServiceProvi
     LocaleServiceProvider.setDefaultLocale('en');
 
     $httpProvider.useApplyAsync(true);
+    $httpProvider.interceptors.push(function ($q, $rootScope) {
+        return {
+            responseError: function (rejection) {
+                if (rejection && rejection.status === 423) {
+                    $rootScope.$broadcast('HTTPLocked', rejection.data);
+                }
+                return $q.reject(rejection);
+            }
+        };
+    });
 
     if (!window.metadata) {
         // Most likely we're not authenticated yet, in which case we can't proceed with the rest of the setup.

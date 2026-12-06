@@ -5,6 +5,8 @@
         <li class="active"><a data-toggle="tab" href="#settings-general"><span class="fas fa-cog"></span> <span translate>General</span></a></li>
         <li><a data-toggle="tab" href="#settings-gui"><span class="fas fa-desktop"></span> <span translate>GUI</span></a></li>
         <li><a data-toggle="tab" href="#settings-connections"><span class="fas fa-sitemap"></span> <span translate>Connections</span></a></li>
+        <li><a data-toggle="tab" href="#settings-background"><span class="fas fa-shield-alt"></span> <span translate>Background &amp; Startup</span></a></li>
+        <li><a data-toggle="tab" href="#settings-backup" ng-click="refreshBackupSnapshots()"><span class="fas fa-archive"></span> <span translate>Backup &amp; Recovery</span></a></li>
         <li>
           <a data-toggle="tab" href="#settings-ignored-devices">
             <span class="fas fa-laptop"></span>
@@ -55,7 +57,7 @@
               <div class="form-group">
                 <label translate>API Key</label>
                 <div class="input-group">
-                  <input type="text" readonly class="text-monospace form-control" value="{{tmpGUI.apiKey || '-'}}" />
+                  <input type="text" readonly class="text-monospace form-control" value="{{tmpGUI.apiKey || '-'}}" spellcheck="false" autocomplete="off" aria-label="{{'API Key' | translate}}" />
                   <span class="input-group-btn">
                     <button type="button" class="btn btn-default btn-secondary" ng-click="setAPIKey(tmpGUI)">
                       <span class="fas fa-redo"></span>&nbsp;<span translate>Generate</span>
@@ -97,6 +99,14 @@
                 <p class="help-block" ng-if="version.isCandidate && upgradeInfo">
                   <span translate>Automatic upgrades are always enabled for candidate releases.</span>
                 </p>
+                <div class="st-backup-toolbar" style="margin-top: 8px;" ng-if="upgradeInfo">
+                  <button type="button" class="btn btn-xs btn-default" ng-disabled="upgradeCheckBusy" ng-click="checkUpgradeNow()">
+                    <span class="fas fa-sync-alt" ng-class="{'fa-spin': upgradeCheckBusy}" aria-hidden="true"></span>&nbsp;<span translate>Check for Updates</span>
+                  </button>
+                  <button type="button" class="btn btn-xs btn-primary" ng-if="upgradeInfo.newer || upgradeInfo.majorNewer" ng-click="openUpgradeFromSettings()">
+                    <span class="fas fa-arrow-circle-up" aria-hidden="true"></span>&nbsp;<span translate>Upgrade To</span> <span class="st-ltr-value">{{ upgradeInfo.latest }}</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -120,7 +130,7 @@
               <span class="fas fa-exclamation-triangle"></span>
               <span translate>The GUI address is overridden by startup options. Changes here will not take effect while the override is in place.</span>
             </p>
-            <input id="Address" name="Address" class="form-control" type="text" ng-model="tmpGUI.address" ng-pattern="/^(/.*)|(.*:0*((102[4-9])|(10[3-9][0-9])|(1[1-9][0-9][0-9])|([2-9][0-9][0-9][0-9])|([1-6]\d{4})))$/" />
+            <input id="Address" name="Address" class="form-control text-monospace" type="text" ng-model="tmpGUI.address" spellcheck="false" autocomplete="off" ng-pattern="/^(/.*)|(.*:0*((102[4-9])|(10[3-9][0-9])|(1[1-9][0-9][0-9])|([2-9][0-9][0-9][0-9])|([1-6]\d{4})))$/" />
             <p class="help-block" ng-show="settingsEditor.Address.$invalid" translate>
               Enter a non-privileged port number (1024 - 65535).
             </p>
@@ -183,12 +193,58 @@
               </div>
             </div>
           </div>
+          <hr/>
+          <div class="st-pin-settings-card">
+            <div class="st-toolbar-row" style="margin-bottom: 10px;">
+              <h4 style="margin: 0;"><span class="fas fa-lock" aria-hidden="true"></span>&nbsp;<span translate>Quick Lock PIN &amp; Session Guard</span></h4>
+              <span class="label" ng-class="quickLock.pinConfigured ? 'label-success' : 'label-default'">
+                <span ng-if="quickLock.pinConfigured" translate>PIN Enabled</span>
+                <span ng-if="!quickLock.pinConfigured" translate>Not Configured</span>
+              </span>
+            </div>
+            <p class="help-block" translate>Protect the dashboard with a quick numeric PIN (4-12 digits) and optional automatic inactivity lock.</p>
+            <div class="row">
+              <div class="col-md-4">
+                <div class="form-group">
+                  <label for="AutoLockMinutes" translate>Auto-Lock After Inactivity (Minutes)</label>
+                  <input id="AutoLockMinutes" class="form-control st-ltr-value" type="number" min="0" max="1440" ng-model="tmpGUI.autoLockMinutes" />
+                  <p class="help-block" translate>Set 0 to disable automatic locking.</p>
+                </div>
+              </div>
+              <div class="col-md-4" ng-if="quickLock.pinConfigured">
+                <div class="form-group">
+                  <label for="QuickLockCurrentPin" translate>Current PIN</label>
+                  <input id="QuickLockCurrentPin" class="form-control st-ltr-value" type="password" inputmode="numeric" autocomplete="off" ng-model="quickLockForm.currentPin" />
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group">
+                  <label for="QuickLockNewPin" translate>New PIN (4-12 digits)</label>
+                  <input id="QuickLockNewPin" class="form-control st-ltr-value" type="password" inputmode="numeric" autocomplete="off" ng-model="quickLockForm.newPin" />
+                </div>
+              </div>
+            </div>
+            <div class="st-backup-toolbar">
+              <button type="button" class="btn btn-sm btn-primary" ng-click="saveQuickLockPIN(false)" ng-disabled="quickLockForm.busy || !quickLockForm.newPin">
+                <span class="fas fa-key" aria-hidden="true"></span>&nbsp;<span translate>Save PIN</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-default text-danger" ng-if="quickLock.pinConfigured" ng-click="saveQuickLockPIN(true)" ng-disabled="quickLockForm.busy">
+                <span class="fas fa-trash-alt" aria-hidden="true"></span>&nbsp;<span translate>Remove PIN</span>
+              </button>
+            </div>
+            <div class="alert alert-success" ng-if="quickLockForm.message" role="status" style="margin-top: 10px; margin-bottom: 0;">
+              {{ quickLockForm.message }}
+            </div>
+            <div class="alert alert-danger" ng-if="quickLockForm.error" role="alert" style="margin-top: 10px; margin-bottom: 0;">
+              {{ quickLockForm.error }}
+            </div>
+          </div>
         </div>
 
         <div id="settings-connections" class="tab-pane">
           <div class="form-group">
             <label translate for="ListenAddressesStr">Sync Protocol Listen Addresses</label>&emsp;<a href="{{docsURL('users/config#listen-addresses')}}" target="_blank"><span class="fas fa-question-circle"></span>&nbsp;<span translate>Help</span></a>
-            <input id="ListenAddressesStr" class="form-control" type="text" ng-model="tmpOptions._listenAddressesStr" />
+            <input id="ListenAddressesStr" class="form-control text-monospace" type="text" ng-model="tmpOptions._listenAddressesStr" spellcheck="false" autocomplete="off" />
           </div>
           <div class="row">
             <div class="col-md-6">
@@ -265,11 +321,379 @@
             <div class="col-md-6">
               <div class="form-group">
                 <label translate for="GlobalAnnServersStr">Global Discovery Servers</label>
-                <input ng-disabled="!tmpOptions.globalAnnounceEnabled" id="GlobalAnnServersStr" class="form-control" type="text" ng-model="tmpOptions._globalAnnounceServersStr" />
+                <input ng-disabled="!tmpOptions.globalAnnounceEnabled" id="GlobalAnnServersStr" class="form-control text-monospace" type="text" ng-model="tmpOptions._globalAnnounceServersStr" spellcheck="false" autocomplete="off" />
               </div>
             </div>
             <div class="col-md-6">
             </div>
+          </div>
+          <div class="st-persistence-card">
+            <h5><span class="fas fa-clock" aria-hidden="true"></span>&nbsp;<span translate>Smart Sync Schedule (Quiet Hours)</span></h5>
+            <div class="form-group">
+              <div class="checkbox">
+                <label>
+                  <input id="QuietHoursEnabled" type="checkbox" ng-model="tmpOptions.quietHoursEnabled" />
+                  <span translate>Automatically reduce bandwidth during scheduled quiet hours</span>
+                </label>
+              </div>
+            </div>
+            <div class="row" ng-if="tmpOptions.quietHoursEnabled">
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label translate for="QuietHoursStart">Quiet Hours Start</label>
+                  <input id="QuietHoursStart" class="form-control st-ltr-value" type="text" ng-model="tmpOptions.quietHoursStart" placeholder="23:00" />
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label translate for="QuietHoursEnd">Quiet Hours End</label>
+                  <input id="QuietHoursEnd" class="form-control st-ltr-value" type="text" ng-model="tmpOptions.quietHoursEnd" placeholder="07:00" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="settings-background" class="tab-pane">
+          <div class="st-persistence-card" ng-if="tmpPersistence.autoStartSupported">
+            <h5><span class="fas fa-power-off"></span>&nbsp;<span translate>Auto-Start on Windows Boot</span></h5>
+            <div class="form-group">
+              <div class="checkbox">
+                <label>
+                  <input id="AutoStartWindows" type="checkbox" ng-model="tmpPersistence.autoStartEnabled" />
+                  <span translate>Start Syncthing automatically when Windows starts (background, no console window)</span>
+                </label>
+              </div>
+              <p class="help-block" ng-if="tmpPersistence.autoStartCommand">
+                <span translate>Startup command:</span> <code class="ng-binding">{{ tmpPersistence.autoStartCommand }}</code>
+              </p>
+            </div>
+          </div>
+
+          <div class="st-persistence-card">
+            <h5><span class="fas fa-shield-alt"></span>&nbsp;<span translate>Always-On Background Mode</span></h5>
+            <div class="form-group">
+              <div class="checkbox">
+                <label>
+                  <input id="AlwaysOnMode" type="checkbox" ng-model="tmpOptions.alwaysOnMode" />
+                  <span translate>Keep Syncthing running persistently (auto-restart watchdog &amp; accidental shutdown protection)</span>
+                </label>
+              </div>
+              <p class="help-block" translate>
+                Enables exponential backoff recovery on crashes, periodic health monitoring, and requires explicit confirmation before shutting down.
+              </p>
+            </div>
+          </div>
+
+          <div class="st-persistence-card" ng-if="tmpPersistence.serviceSupported">
+            <h5><span class="fas fa-server"></span>&nbsp;<span translate>Windows Background Service (Survives Logoff)</span></h5>
+            <p class="help-block" translate>
+              Running as a native Windows Service keeps synchronization active even before user login or after signing out.
+            </p>
+            <div class="form-group">
+              <span class="label" ng-class="daemonStatus.service.installed ? 'label-info' : 'label-default'">
+                {{ daemonStatus.service.installed ? ('Installed' | translate) : ('Not Installed' | translate) }}
+              </span>
+              &nbsp;
+              <span class="label" ng-if="daemonStatus.service.installed" ng-class="daemonStatus.service.running ? 'label-success' : 'label-warning'">
+                {{ daemonStatus.service.running ? ('Running' | translate) : ('Stopped' | translate) }}
+              </span>
+              &nbsp;
+              <span class="label label-default" ng-if="!daemonStatus.canManageService" translate>
+                Administrator UAC Required
+              </span>
+            </div>
+            <div class="form-group">
+              <button type="button" class="btn btn-sm btn-primary" ng-if="!daemonStatus.service.installed" ng-disabled="serviceActionBusy" ng-click="manageWindowsService('installAndStart')">
+                <span class="fas fa-download"></span>&nbsp;<span translate>Install &amp; Start Service</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-success" ng-if="daemonStatus.service.installed && !daemonStatus.service.running" ng-disabled="serviceActionBusy" ng-click="manageWindowsService('start')">
+                <span class="fas fa-play"></span>&nbsp;<span translate>Start Service</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-warning" ng-if="daemonStatus.service.installed && daemonStatus.service.running" ng-disabled="serviceActionBusy" ng-click="manageWindowsService('stop')">
+                <span class="fas fa-stop"></span>&nbsp;<span translate>Stop Service</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-danger" ng-if="daemonStatus.service.installed" ng-disabled="serviceActionBusy" ng-click="manageWindowsService('uninstall')">
+                <span class="fas fa-trash-alt"></span>&nbsp;<span translate>Uninstall Service</span>
+              </button>
+            </div>
+            <p class="text-success" ng-if="serviceActionMessage">{{ serviceActionMessage }}</p>
+            <p class="text-danger" ng-if="serviceActionError">{{ serviceActionError }}</p>
+          </div>
+        </div>
+
+        <div id="settings-backup" class="tab-pane">
+          <div class="st-persistence-card">
+            <h5><span class="fas fa-history" aria-hidden="true"></span>&nbsp;<span translate>Automatic Local Snapshots</span></h5>
+            <div class="row">
+              <div class="col-md-7">
+                <div class="form-group">
+                  <div class="checkbox">
+                    <label>
+                      <input id="AutoBackupEnabled" type="checkbox" ng-model="tmpOptions.autoBackupEnabled" />
+                      <span translate>Automatically create local recovery snapshots on configuration changes</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-5">
+                <div class="form-group">
+                  <label translate for="BackupRetentionCount">Snapshots to Retain</label>
+                  <input id="BackupRetentionCount" class="form-control" type="number" min="1" max="100" ng-model="tmpOptions.backupRetentionCount" />
+                </div>
+              </div>
+            </div>
+            <p class="help-block" ng-if="backupSnapshots.dir">
+              <span translate>Snapshot directory:</span> <code class="st-ltr-value">{{ backupSnapshots.dir }}</code>
+            </p>
+            <div class="form-group st-backup-toolbar">
+              <button type="button" class="btn btn-sm btn-default" ng-disabled="backupState.busy" ng-click="createManualSnapshot()">
+                <span class="fas fa-camera" aria-hidden="true"></span>&nbsp;<span translate>Create Snapshot Now</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-default" ng-disabled="backupState.busy" ng-click="refreshBackupSnapshots()">
+                <span class="fas fa-sync-alt" aria-hidden="true"></span>&nbsp;<span translate>Refresh</span>
+              </button>
+            </div>
+            <div ng-if="!backupSnapshots.snapshots || backupSnapshots.snapshots.length === 0" class="text-muted">
+              <span translate>No local backup snapshots have been created yet.</span>
+            </div>
+            <div class="table-responsive" ng-if="backupSnapshots.snapshots && backupSnapshots.snapshots.length > 0">
+              <table class="table table-condensed table-striped">
+                <thead>
+                  <tr>
+                    <th translate>Created</th>
+                    <th translate>Reason</th>
+                    <th translate>Size</th>
+                    <th translate>Device ID</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr ng-repeat="snap in backupSnapshots.snapshots">
+                    <td class="st-ltr-value">{{ snap.createdAt | date:"yyyy-MM-dd HH:mm:ss" }}</td>
+                    <td>{{ snap.reason || 'manual' }}</td>
+                    <td class="st-ltr-value">{{ snap.sizeBytes | binary }}B</td>
+                    <td class="st-ltr-value text-monospace">{{ snap.deviceID ? deviceShortID(snap.deviceID) : '-' }}</td>
+                    <td class="text-right">
+                      <button type="button" class="btn btn-xs btn-warning" ng-if="backupState.confirmSnap !== snap.name" ng-disabled="backupState.busy" ng-click="backupState.confirmSnap = snap.name">
+                        <span class="fas fa-undo" aria-hidden="true"></span>&nbsp;<span translate>Restore</span>
+                      </button>
+                      <span ng-if="backupState.confirmSnap === snap.name">
+                        <button type="button" class="btn btn-xs btn-danger" ng-disabled="backupState.busy" ng-click="restoreSnapshot(snap.name)">
+                          <span translate>Confirm Restore</span>
+                        </button>
+                        <button type="button" class="btn btn-xs btn-default" ng-click="backupState.confirmSnap = ''">
+                          <span translate>Cancel</span>
+                        </button>
+                      </span>
+                      <button type="button" class="btn btn-xs btn-default" ng-disabled="backupState.busy" ng-click="deleteSnapshot(snap.name)" aria-label="{{ 'Delete' | translate }}">
+                        <span class="fas fa-trash-alt" aria-hidden="true"></span>
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="st-persistence-card">
+            <h5><span class="fas fa-calendar-check" aria-hidden="true"></span>&nbsp;<span translate>Scheduled Automatic Cloud / External Backup</span></h5>
+            <p class="help-block" translate>
+              Periodically save encrypted (.stbackup) configuration and identity bundles to a chosen synced folder, external drive, or Google Drive local folder.
+            </p>
+            <div class="form-group">
+              <div class="checkbox">
+                <label>
+                  <input id="ScheduledBackupEnabled" type="checkbox" ng-model="tmpOptions.scheduledBackupEnabled" />
+                  <span translate>Enable scheduled automatic backup</span>
+                </label>
+              </div>
+            </div>
+            <div class="row">
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label translate for="ScheduledBackupInterval">Backup Frequency</label>
+                  <select id="ScheduledBackupInterval" class="form-control" ng-model="tmpOptions.scheduledBackupInterval">
+                    <option value="daily" translate>Daily (Every 24 hours)</option>
+                    <option value="weekly" translate>Weekly (Every 7 days)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label translate for="ScheduledBackupRetention">Scheduled Copies to Keep</label>
+                  <input id="ScheduledBackupRetention" class="form-control" type="number" min="1" max="100" ng-model="tmpOptions.scheduledBackupRetention" />
+                </div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label translate for="ScheduledBackupDir">Target Backup Folder Path</label>
+                  <input id="ScheduledBackupDir" class="form-control st-ltr-value" type="text" ng-model="tmpOptions.scheduledBackupDir" placeholder="D:\Backups\SyncDS" spellcheck="false" autocomplete="off" />
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label translate for="ScheduledBackupPassphrase">Scheduled Backup Passphrase (Recommended)</label>
+                  <input id="ScheduledBackupPassphrase" class="form-control" type="password" ng-model="tmpOptions.scheduledBackupPassphrase" autocomplete="new-password" placeholder="{{ 'Leave empty for .zip' | translate }}" />
+                </div>
+              </div>
+            </div>
+            <div class="st-backup-toolbar">
+              <button type="button" class="btn btn-sm btn-default" ng-disabled="backupState.busy || !tmpOptions.scheduledBackupDir" ng-click="runScheduledBackupNow()">
+                <span class="fas fa-play" aria-hidden="true"></span>&nbsp;<span translate>Run Scheduled Backup Now</span>
+              </button>
+            </div>
+            <div class="st-schedule-status" ng-if="backupScheduleStatus && (backupScheduleStatus.lastRunAt || backupScheduleStatus.lastError)">
+              <div class="text-success" ng-if="!backupScheduleStatus.lastError && backupScheduleStatus.lastRunAt">
+                <span translate>Last backup:</span> <span class="st-ltr-value">{{ backupScheduleStatus.lastRunAt | date:"yyyy-MM-dd HH:mm" }}</span>
+                &middot; <code class="st-ltr-value">{{ backupScheduleStatus.lastFile }}</code>
+              </div>
+              <div class="text-danger" ng-if="backupScheduleStatus.lastError">
+                <span translate>Last scheduled backup failed:</span> <span class="st-ltr-value">{{ backupScheduleStatus.lastError }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="st-persistence-card">
+            <h5><span class="fas fa-download" aria-hidden="true"></span>&nbsp;<span translate>Export Backup Bundle</span></h5>
+            <p class="help-block" translate>
+              Export your device identity certificate, private key, and configuration for safe migration or recovery. Set a passphrase to encrypt the archive with AES-256-GCM (.stbackup).
+            </p>
+            <div class="row">
+              <div class="col-md-7">
+                <div class="form-group">
+                  <label translate for="BackupExportPassphrase">Encryption Passphrase (Optional)</label>
+                  <input id="BackupExportPassphrase" class="form-control" type="password" ng-model="backupExport.passphrase" autocomplete="new-password" placeholder="{{ 'Leave empty for standard .zip archive' | translate }}" />
+                </div>
+              </div>
+              <div class="col-md-5">
+                <div class="form-group st-backup-checkbox-align">
+                  <div class="checkbox">
+                    <label>
+                      <input type="checkbox" ng-model="backupExport.includeHttps" />
+                      <span translate>Include GUI HTTPS certificates</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" ng-disabled="backupState.busy" ng-click="exportBackupBundle()">
+              <span class="fas fa-file-archive" aria-hidden="true"></span>&nbsp;<span translate>Download Backup Bundle</span>
+            </button>
+          </div>
+
+          <div class="st-persistence-card">
+            <h5><span class="fas fa-upload" aria-hidden="true"></span>&nbsp;<span translate>Restore from Backup File</span></h5>
+            <p class="help-block" translate>
+              Select a .zip or encrypted .stbackup archive. Syncthing verifies checksums, XML configuration, and keypair integrity before applying changes, and automatically saves a pre-restore snapshot.
+            </p>
+            <input id="backupRestoreFileInput" type="file" accept=".zip,.stbackup" class="sr-only" onchange="angular.element(this).scope().onBackupFileSelected(this)" />
+            <div class="row">
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label translate>Backup File</label>
+                  <div class="st-file-picker-row">
+                    <button type="button" class="btn btn-sm btn-default" ng-disabled="backupState.busy" ng-click="triggerBackupFileSelect()">
+                      <span class="fas fa-folder-open" aria-hidden="true"></span>&nbsp;<span translate>Choose Backup File</span>
+                    </button>
+                    <span class="st-file-picked-name st-ltr-value" ng-if="backupRestore.fileName">{{ backupRestore.fileName }}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label translate for="BackupRestorePassphrase">Backup Passphrase (if encrypted)</label>
+                  <input id="BackupRestorePassphrase" class="form-control" type="password" ng-model="backupRestore.passphrase" autocomplete="off" />
+                </div>
+              </div>
+            </div>
+
+            <div class="st-backup-actions">
+              <button type="button" class="btn btn-sm btn-default" ng-disabled="backupState.busy || !backupRestore.dataBase64" ng-click="inspectBackupBundle()">
+                <span class="fas fa-check-circle" aria-hidden="true"></span>&nbsp;<span translate>Verify Backup</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-warning" ng-if="!backupRestore.confirmArmed" ng-disabled="backupState.busy || !backupRestore.dataBase64" ng-click="backupRestore.confirmArmed = true">
+                <span class="fas fa-exclamation-triangle" aria-hidden="true"></span>&nbsp;<span translate>Restore &amp; Restart</span>
+              </button>
+              <span ng-if="backupRestore.confirmArmed" class="st-confirm-inline">
+                <button type="button" class="btn btn-sm btn-danger" ng-disabled="backupState.busy" ng-click="restoreBackupBundle()">
+                  <span translate>Confirm Restore Now</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-default" ng-click="backupRestore.confirmArmed = false">
+                  <span translate>Cancel</span>
+                </button>
+              </span>
+            </div>
+
+            <div class="alert alert-info st-backup-preview" ng-if="backupRestore.preview" aria-live="polite">
+              <strong><span class="fas fa-check" aria-hidden="true"></span>&nbsp;<span translate>Backup Verified</span></strong>
+              <ul class="list-unstyled st-backup-preview-list">
+                <li><span translate>Device ID:</span> <code class="st-ltr-value">{{ backupRestore.preview.deviceID }}</code></li>
+                <li><span translate>Created:</span> <span class="st-ltr-value">{{ backupRestore.preview.createdAt | date:"yyyy-MM-dd HH:mm:ss" }}</span></li>
+                <li><span translate>Encrypted:</span> {{ backupRestore.preview.encrypted ? ('Yes' | translate) : ('No' | translate) }}</li>
+                <li><span translate>Files:</span> <code class="st-ltr-value">{{ backupRestore.preview.files.join(', ') }}</code></li>
+              </ul>
+            </div>
+
+            <p class="text-success" ng-if="backupState.message" aria-live="polite">{{ backupState.message }}</p>
+            <p class="text-danger" ng-if="backupState.error" aria-live="polite">{{ backupState.error }}</p>
+          </div>
+
+          <div class="st-persistence-card">
+            <h5><span class="fas fa-network-wired" aria-hidden="true"></span>&nbsp;<span translate>Paired Devices Fleet Backup (Roster Only)</span></h5>
+            <p class="help-block" translate>
+              Export or import only your paired remote devices list (.syncds-devices.json) so a freshly installed device can reconnect to your device fleet without replacing its own Device ID.
+            </p>
+            <input id="rosterImportFileInput" type="file" accept=".json,.syncds-devices.json" class="sr-only" onchange="angular.element(this).scope().onRosterFileSelected(this)" />
+            <div class="form-group st-backup-toolbar">
+              <button type="button" class="btn btn-sm btn-primary" ng-disabled="rosterState.busy" ng-click="exportDeviceRoster()">
+                <span class="fas fa-download" aria-hidden="true"></span>&nbsp;<span translate>Export Paired Devices (.json)</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-default" ng-disabled="rosterState.busy" ng-click="triggerRosterFileSelect()">
+                <span class="fas fa-folder-open" aria-hidden="true"></span>&nbsp;<span translate>Choose Roster File</span>
+              </button>
+              <span class="st-file-picked-name st-ltr-value" ng-if="rosterState.fileName">{{ rosterState.fileName }}</span>
+            </div>
+            <div class="row" ng-if="rosterState.dataRaw">
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label translate for="RosterImportMode">Import Mode</label>
+                  <select id="RosterImportMode" class="form-control" ng-model="rosterState.mode">
+                    <option value="merge" translate>Merge (Add new devices only)</option>
+                    <option value="update" translate>Update (Add new &amp; update existing)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="col-md-6 st-backup-checkbox-align">
+                <div class="st-backup-actions">
+                  <button type="button" class="btn btn-sm btn-default" ng-disabled="rosterState.busy" ng-click="inspectDeviceRoster()">
+                    <span class="fas fa-check-circle" aria-hidden="true"></span>&nbsp;<span translate>Preview Roster</span>
+                  </button>
+                  <button type="button" class="btn btn-sm btn-success" ng-disabled="rosterState.busy" ng-click="importDeviceRoster()">
+                    <span class="fas fa-file-import" aria-hidden="true"></span>&nbsp;<span translate>Import Roster</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="alert alert-info st-backup-preview" ng-if="rosterState.preview" aria-live="polite">
+              <strong><span translate>Roster Verified</span></strong>:
+              <span translate>Total</span> <strong class="st-ltr-value">{{ rosterState.preview.totalDevices }}</strong>
+              &middot;
+              <span translate>New</span> <strong class="st-ltr-value">{{ rosterState.preview.newCount }}</strong>
+              &middot;
+              <span translate>Existing</span> <strong class="st-ltr-value">{{ rosterState.preview.existingCount }}</strong>
+              <ul class="list-unstyled st-backup-preview-list" ng-if="rosterState.preview.devices.length > 0">
+                <li ng-repeat="rd in rosterState.preview.devices">
+                  <code class="st-ltr-value">{{ deviceShortID(rd.deviceID) }}</code>
+                  <span>{{ rd.name || rd.deviceID }}</span>
+                  <span class="label label-default" ng-if="rd.alreadyExists" translate>Already Added</span>
+                </li>
+              </ul>
+            </div>
+            <p class="text-success" ng-if="rosterState.message" aria-live="polite">{{ rosterState.message }}</p>
+            <p class="text-danger" ng-if="rosterState.error" aria-live="polite">{{ rosterState.error }}</p>
           </div>
         </div>
 

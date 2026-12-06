@@ -1,0 +1,97 @@
+/*
+// Copyright (C) 2026 The Syncthing Authors.
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this file,
+// You can obtain one at https://mozilla.org/MPL/2.0/.
+*/
+
+/*
+ * Syncthing Web GUI Design Tokens
+ * Baseline (Light) palette and shared typography, radius, elevation, and focus tokens.
+ * Individual themes (light, dark, black) override these CSS custom properties on :root.
+ */
+:root {
+    color-scheme: light;
+
+    /* Typography */
+    --st-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Noto Sans Arabic", Tahoma, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    --st-font-display: "Raleway", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Noto Sans Arabic", Tahoma, sans-serif;
+    --st-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+    /* Canvas & Surfaces */
+    --st-bg-canvas: #f8fafc;
+    --st-bg-surface: #ffffff;
+    --st-bg-surface-alt: #f1f5f9;
+    --st-bg-elevated: #f8fafc;
+    --st-bg-hover: #e2e8f0;
+    --st-bg-nav: #ffffff;
+    --st-bg-input: #ffffff;
+    --st-bg-input-readonly: #f1f5f9;
+    --st-bg-disabled: #e2e8f0;
+
+    /* Borders & Dividers */
+    --st-border: #cbd5e1;
+    --st-border-subtle: #e2e8f0;
+    --st-border-strong: #94a3b8;
+
+    /* Text & Ink */
+    --st-text-primary: #0f172a;
+    --st-text-secondary: #334155;
+    --st-text-muted: #475569;
+    --st-text-disabled: #64748b;
+    --st-text-inverse: #ffffff;
+    --st-code-text: #be123c;
+    --st-code-bg: #f1f5f9;
+
+    /* Brand Accent (Sync DS Cobalt & Cyan) */
+    --st-accent: #1d4ed8;
+    --st-accent-hover: #1e40af;
+    --st-accent-soft: rgba(29, 78, 216, 0.12);
+
+    /* Semantic Status Colors (WCAG AA contrast) */
+    --st-success: #15803d;
+    --st-success-bg: #dcfce7;
+    --st-success-border: #86efac;
+    --st-success-text: #14532d;
+
+    --st-warning: #b45309;
+    --st-warning-bg: #fef3c7;
+    --st-warning-border: #fcd34d;
+    --st-warning-text: #78350f;
+
+    --st-danger: #dc2626;
+    --st-danger-hover: #b91c1c;
+    --st-danger-bg: #fee2e2;
+    --st-danger-border: #fca5a5;
+    --st-danger-text: #7f1d1d;
+
+    --st-info: #0369a1;
+    --st-info-bg: #e0f2fe;
+    --st-info-border: #7dd3fc;
+    --st-info-text: #0c4a6e;
+
+    /* Progress Bars */
+    --st-progress-track: #e2e8f0;
+    --st-progress-text: #0f172a;
+
+    /* Radii, Shadows & Motion */
+    --st-radius-sm: 6px;
+    --st-radius-md: 10px;
+    --st-radius-pill: 999px;
+    --st-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --st-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.10);
+    --st-shadow-modal: 0 20px 45px rgba(15, 23, 42, 0.18);
+    --st-focus-ring: #2563eb;
+    --st-transition: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    /* Identicon & Reception Icons */
+    --st-identicon-fill: #334155;
+    --st-identicon-warning-fill: #78350f;
+    --st-reception-filter: invert(20%) sepia(15%) saturate(650%) hue-rotate(175deg) brightness(95%) contrast(90%);
+}
+
+html[dir="rtl"] {
+    --st-font-sans: "IBM Plex Sans Arabic", "Cairo", "Segoe UI", "Noto Sans Arabic", Tahoma, Arial, -apple-system, BlinkMacSystemFont, sans-serif;
+    --st-font-display: "IBM Plex Sans Arabic", "Cairo", "Segoe UI", "Noto Sans Arabic", Tahoma, Arial, "Raleway", sans-serif;
+}

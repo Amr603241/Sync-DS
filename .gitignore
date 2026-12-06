@@ -1,10 +1,14 @@
 /syncthing
+/sync-ds
 /stdiscosrv
 *.tar.gz
 *.zip
 *.asc
 *.deb
 *.exe
+*.stbackup
+sync-ds.sig
+cmd/syncthing/resource.syso
 .jshintrc
 coverage.out
 files/pidx

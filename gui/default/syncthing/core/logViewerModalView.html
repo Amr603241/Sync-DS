@@ -14,6 +14,7 @@
 
       <div id="log-viewer-facilities" class="tab-pane">
         <label translate>Available debug logging facilities:</label>
+        <div class="table-responsive">
         <table class="table table-condensed table-striped">
           <tbody>
             <tr ng-repeat="(key, level) in logging.facilities.levels">
@@ -29,6 +30,7 @@
             </tr>
           </tbody>
         </table>
+        </div>
       </div>
 
     </div>

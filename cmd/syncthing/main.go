@@ -131,10 +131,13 @@ type CLI struct {
 	CLI   cli.CLI  `cmd:"" help:"Command line interface for Syncthing"`
 
 	Browser  browserCmd   `cmd:"" help:"Open GUI in browser, then exit"`
+	Backup   backupCmd    `cmd:"" help:"Export, inspect, or restore configuration backups"`
 	Decrypt  decrypt.CLI  `cmd:"" help:"Decrypt or verify an encrypted folder"`
 	DeviceID deviceIDCmd  `cmd:"" help:"Show device ID, then exit"`
+	Doctor   doctorCmd    `cmd:"" help:"Run read-only local health and environment diagnostics"`
 	Generate generate.CLI `cmd:"" help:"Generate key and config, then exit"`
 	Paths    pathsCmd     `cmd:"" help:"Show configuration paths, then exit"`
+	Service  serviceCmd   `cmd:"" help:"Manage Sync DS Windows background service"`
 	Upgrade  upgradeCmd   `cmd:"" help:"Perform or check for upgrade, then exit"`
 	Version  versionCmd   `cmd:"" help:"Show current version, then exit"`
 	Debug    debugCmd     `cmd:"" help:"Various debugging commands"`
@@ -153,6 +156,7 @@ type serveCmd struct {
 	buildSpecificOptions
 
 	AllowNewerConfig          bool          `help:"Allow loading newer than current config version" env:"STALLOWNEWERCONFIG"`
+	AlwaysOn                  bool          `help:"Keep Syncthing running persistently with watchdog and shutdown guard" env:"STALWAYSON"`
 	Audit                     bool          `help:"Write events to audit file" env:"STAUDIT"`
 	AuditFile                 string        `name:"auditfile" help:"Specify audit file (use \"-\" for stdout, \"--\" for stderr)" placeholder:"PATH" env:"STAUDITFILE"`
 	DBMaintenanceInterval     time.Duration `help:"Database maintenance interval; set to zero to disable periodic maintenance" default:"8h" env:"STDBMAINTENANCEINTERVAL"`
@@ -306,6 +310,10 @@ func (c *serveCmd) Run() error {
 		}
 	}
 
+	if isSvc, err := osutil.IsRunningAsWindowsService(); err == nil && isSvc {
+		return runWindowsService(c)
+	}
+
 	if c.InternalInnerProcess {
 		c.syncthingMain()
 	} else {
@@ -413,26 +421,30 @@ func upgradeViaRest() error {
 }
 
 func (c *serveCmd) syncthingMain() {
+	os.Exit(int(c.runSyncthingApp(context.Background())))
+}
+
+func (c *serveCmd) runSyncthingApp(serviceCtx context.Context) svcutil.ExitStatus {
 	// Ensure we are the only running instance
 	lf := flock.New(locations.Get(locations.LockFile))
 	locked, err := lf.TryLock()
 	switch {
 	case err != nil:
 		slog.Error("Failed to acquire lock", slogutil.Error(err))
-		os.Exit(svcutil.ExitError.AsInt())
+		return svcutil.ExitError
 
 	case !locked && c.NoBrowser:
 		slog.Error("Failed to acquire lock: is another Syncthing instance already running?")
-		os.Exit(svcutil.ExitError.AsInt())
+		return svcutil.ExitError
 
 	case !locked:
 		slog.Info("Seems to already be running, launching GUI instead (use --no-browser to prevent)")
 		cmd := browserCmd{Verify: true}
 		if err := cmd.Run(); err != nil {
 			slog.Error("Failed to open browser", slogutil.Error(err))
-			os.Exit(svcutil.ExitNoRestart.AsInt())
+			return svcutil.ExitNoRestart
 		}
-		return
+		return svcutil.ExitSuccess
 	}
 
 	if c.DebugProfileBlock {
@@ -453,10 +465,10 @@ func (c *serveCmd) syncthingMain() {
 	)
 	if err != nil {
 		slog.Error("Failed to load/generate certificate", slogutil.Error(err))
-		os.Exit(svcutil.ExitError.AsInt())
+		return svcutil.ExitError
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(serviceCtx)
 	defer cancel()
 
 	// earlyService is a supervisor that runs the services needed for or
@@ -471,7 +483,7 @@ func (c *serveCmd) syncthingMain() {
 	cfgWrapper, err := syncthing.LoadConfigAtStartup(locations.Get(locations.ConfigFile), cert, evLogger, c.AllowNewerConfig, c.NoPortProbing)
 	if err != nil {
 		slog.Error("Failed to initialize config", slogutil.Error(err))
-		os.Exit(svcutil.ExitError.AsInt())
+		return svcutil.ExitError
 	}
 	earlyService.Add(cfgWrapper)
 	config.RegisterInfoMetrics(cfgWrapper)
@@ -494,6 +506,7 @@ func (c *serveCmd) syncthingMain() {
 	}
 
 	migratingAPICtx, migratingAPICancel := context.WithCancel(ctx)
+	defer migratingAPICancel()
 	if cfgWrapper.GUI().Enabled {
 		// Start a temporary API server during the migration. It will wait
 		// startDelay until actually starting, so that if we quickly pass
@@ -508,13 +521,13 @@ func (c *serveCmd) syncthingMain() {
 
 	if err := syncthing.TryMigrateDatabase(ctx, c.DBDeleteRetentionInterval); err != nil {
 		slog.Error("Failed to migrate old-style database", slogutil.Error(err))
-		os.Exit(svcutil.ExitError.AsInt())
+		return svcutil.ExitError
 	}
 
 	sdb, err := syncthing.OpenDatabase(locations.Get(locations.Database), c.DBDeleteRetentionInterval)
 	if err != nil {
 		slog.Error("Error opening database", slogutil.Error(err))
-		os.Exit(svcutil.ExitError.AsInt())
+		return svcutil.ExitError
 	}
 
 	if c.DebugPerfStats {
@@ -577,7 +590,7 @@ func (c *serveCmd) syncthingMain() {
 	app, err := syncthing.New(cfgWrapper, sdb, evLogger, cert, appOpts)
 	if err != nil {
 		slog.Error("Failed to start Syncthing", slogutil.Error(err))
-		os.Exit(svcutil.ExitError.AsInt())
+		return svcutil.ExitError
 	}
 
 	if autoUpgradePossible {
@@ -590,16 +603,16 @@ func (c *serveCmd) syncthingMain() {
 		f, err := os.Create(fmt.Sprintf("cpu-%d.pprof", os.Getpid()))
 		if err != nil {
 			slog.Error("Failed to create profile", slogutil.Error(err))
-			os.Exit(svcutil.ExitError.AsInt())
+			return svcutil.ExitError
 		}
 		if err := pprof.StartCPUProfile(f); err != nil {
 			slog.Error("Failed to start profile", slogutil.Error(err))
-			os.Exit(svcutil.ExitError.AsInt())
+			return svcutil.ExitError
 		}
 	}
 
 	if err := app.Start(); err != nil {
-		os.Exit(svcutil.ExitError.AsInt())
+		return svcutil.ExitError
 	}
 
 	cleanConfigDirectory()
@@ -615,7 +628,17 @@ func (c *serveCmd) syncthingMain() {
 		}()
 	}
 
+	stopDone := make(chan struct{})
+	go func() {
+		select {
+		case <-serviceCtx.Done():
+			app.Stop(svcutil.ExitSuccess)
+		case <-stopDone:
+		}
+	}()
+
 	status := app.Wait()
+	close(stopDone)
 
 	if status == svcutil.ExitError {
 		slog.Error("Syncthing stopped with error", slogutil.Error(app.Error()))
@@ -629,7 +652,7 @@ func (c *serveCmd) syncthingMain() {
 	_ = lf.Unlock()
 	_ = os.Remove(locations.Get(locations.LockFile))
 
-	os.Exit(int(status))
+	return status
 }
 
 func setupSignalHandling(app *syncthing.App) {
@@ -716,7 +739,7 @@ func autoUpgrade(cfg config.Wrapper, app *syncthing.App, evLogger events.Logger)
 		select {
 		case event := <-sub.C():
 			data, ok := event.Data.(map[string]string)
-			if !ok || data["clientName"] != "syncthing" || upgrade.CompareVersions(data["clientVersion"], build.Version) != upgrade.Newer {
+			if !ok || data["clientName"] != build.ProgramName || upgrade.CompareVersions(data["clientVersion"], build.Version) != upgrade.Newer {
 				continue
 			}
 			if cfg.Options().AutoUpgradeEnabled() {

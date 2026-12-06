@@ -1,0 +1,52 @@
+<modal id="activityFeed" status="default" icon="fas fa-stream" heading="{{'Recent Activity Feed' | translate}}" large="yes" closeable="yes">
+  <div class="modal-body">
+    <div class="st-activity-toolbar">
+      <div class="st-filter-chips" role="group" aria-label="{{'Filter activity' | translate}}">
+        <button type="button" class="btn btn-xs st-chip" ng-class="activityState.category === 'all' ? 'btn-primary' : 'btn-default'" ng-click="activityState.category = 'all'" translate>All</button>
+        <button type="button" class="btn btn-xs st-chip" ng-class="activityState.category === 'file' ? 'btn-primary' : 'btn-default'" ng-click="activityState.category = 'file'" translate>Files</button>
+        <button type="button" class="btn btn-xs st-chip" ng-class="activityState.category === 'device' ? 'btn-primary' : 'btn-default'" ng-click="activityState.category = 'device'" translate>Devices</button>
+        <button type="button" class="btn btn-xs st-chip" ng-class="activityState.category === 'folder' ? 'btn-primary' : 'btn-default'" ng-click="activityState.category = 'folder'" translate>Folders</button>
+      </div>
+      <button type="button" class="btn btn-sm btn-default" ng-disabled="activityState.loading" ng-click="refreshActivityFeed()">
+        <span class="fas fa-sync-alt" ng-class="{'fa-spin': activityState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Refresh</span>
+      </button>
+    </div>
+
+    <div ng-if="activityState.error" class="alert alert-danger" aria-live="polite">{{ activityState.error }}</div>
+    <div ng-if="!activityState.loading && filteredActivityItems().length === 0" class="text-muted text-center st-empty-diag">
+      <span translate>No recent synchronization events recorded in this session yet.</span>
+    </div>
+
+    <div class="st-activity-list" ng-if="filteredActivityItems().length > 0">
+      <div class="st-activity-row" ng-repeat="item in filteredActivityItems()">
+        <span class="st-activity-badge" ng-class="'is-' + item.action">
+          <span ng-if="item.action === 'synced'" translate>Synced</span>
+          <span ng-if="item.action === 'deleted'" translate>Deleted</span>
+          <span ng-if="item.action === 'error'" translate>Error</span>
+          <span ng-if="item.action === 'connected'" translate>Connected</span>
+          <span ng-if="item.action === 'disconnected'" translate>Disconnected</span>
+          <span ng-if="item.action === 'paused'" translate>Paused</span>
+          <span ng-if="item.action === 'resumed'" translate>Resumed</span>
+          <span ng-if="item.action === 'config_saved'" translate>Config Saved</span>
+        </span>
+        <div class="st-activity-content">
+          <div class="st-activity-main">
+            <strong ng-if="item.folderLabel">{{ item.folderLabel }}</strong>
+            <strong ng-if="!item.folderLabel && item.deviceName">{{ item.deviceName }}</strong>
+            <strong ng-if="!item.folderLabel && !item.deviceName" translate>System</strong>
+            <span ng-if="item.itemPath" class="st-activity-path st-ltr-value text-monospace">{{ item.itemPath }}</span>
+          </div>
+          <div class="st-activity-detail text-muted" ng-if="item.detail">
+            <span class="st-ltr-value">{{ item.detail }}</span>
+          </div>
+        </div>
+        <time class="st-activity-time st-ltr-value text-muted">{{ item.time | date:"HH:mm:ss" }}</time>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+      <span class="fas fa-times" aria-hidden="true"></span>&nbsp;<span translate>Close</span>
+    </button>
+  </div>
+</modal>

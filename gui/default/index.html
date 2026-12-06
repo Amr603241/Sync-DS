@@ -7,7 +7,7 @@
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
 -->
-<html lang="en" ng-app="syncthing" ng-controller="SyncthingController">
+<html lang="en" dir="ltr" ng-app="syncthing" ng-controller="SyncthingController">
 <head>
   <meta charset="utf-8"/>
   <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
@@ -15,13 +15,14 @@
   <link rel="shortcut icon" href="assets/img/favicon-default.png" ng-href="assets/img/favicon-{{syncthingStatus()}}.png" type="image/x-icon"/>
   <link rel="mask-icon" href="assets/img/safari-pinned-tab.svg" color="#0882c8"/>
 
-  <title ng-bind="thisDeviceName() + ' | Syncthing'"></title>
+  <title ng-bind="thisDeviceName() + ' | Sync DS'"></title>
   <link href="vendor/bootstrap/css/bootstrap.css" rel="stylesheet"/>
   <link href="vendor/daterangepicker/daterangepicker.css" rel="stylesheet"/>
   <link href="assets/font/raleway.css" rel="stylesheet"/>
   <link href="vendor/fork-awesome/css/fork-awesome.css" rel="stylesheet"/>
   <link href="vendor/fork-awesome/css/v5-compat.css" rel="stylesheet"/>
   <link href="assets/css/tree.css" rel="stylesheet"/>
+  <link href="assets/css/tokens.css" rel="stylesheet"/>
   <link href="assets/css/overrides.css" rel="stylesheet"/>
   <link href="assets/css/theme.css" rel="stylesheet"/>
 </head>
@@ -31,8 +32,13 @@
     <nav class="navbar navbar-top navbar-default" role="navigation">
       <div class="container">
         <span class="navbar-brand" aria-hidden="true">
-          <img class="logo hidden-xs" src="assets/img/logo-horizontal.svg" height="32" width="117" alt=""/>
-          <img class="logo hidden visible-xs" src="assets/img/favicon-default.png" height="32" alt=""/>
+          <span class="st-brand-lockup">
+            <img class="st-brand-icon" src="assets/img/sync-ds-logo-mark.svg" height="32" width="32" alt="Sync DS"/>
+            <span class="st-brand-wordmark hidden-xs">
+              <strong class="st-brand-name">Sync <span class="st-brand-accent">DS</span></strong>
+              <small class="st-brand-sub">فضاء البيانات</small>
+            </span>
+          </span>
         </span>
       </div>
     </nav>
@@ -51,7 +57,7 @@
             </div>
             <div class="panel-body">
               <p>
-              The Syncthing admin interface requires JavaScript. Please enable JavaScript in your web browser and try again.
+              The Sync DS admin interface requires JavaScript. Please enable JavaScript in your web browser and try again.
               </p>
             </div>
           </div>
@@ -68,10 +74,22 @@
     <nav class="navbar navbar-top navbar-default" role="navigation">
       <div class="container">
         <span class="navbar-brand" aria-hidden="true">
-          <img class="logo hidden-xs" src="assets/img/logo-horizontal.svg" height="32" width="117" alt=""/>
-          <img class="logo hidden visible-xs" src="assets/img/favicon-default.png" height="32" alt=""/>
+          <span class="st-brand-lockup">
+            <img class="st-brand-icon" src="assets/img/sync-ds-logo-mark.svg" height="32" width="32" alt="Sync DS"/>
+            <span class="st-brand-wordmark hidden-xs">
+              <strong class="st-brand-name">Sync <span class="st-brand-accent">DS</span></strong>
+              <small class="st-brand-sub">فضاء البيانات</small>
+            </span>
+          </span>
         </span>
         <p ng-if="authenticated" class="navbar-text hidden-xs" ng-class="{'hidden-sm':upgradeInfo && upgradeInfo.newer}">{{thisDeviceName()}}</p>
+        <a href="" ng-if="authenticated && daemonStatus.mode" class="navbar-text hidden-xs st-daemon-pill" ng-class="'st-daemon-' + daemonStatus.mode" ng-click="showSettings('#settings-background')" tooltip data-original-title="{{'Background & Startup Mode' | translate}}">
+          <span class="fas fa-shield-alt" ng-if="daemonStatus.mode !== 'standard'"></span>
+          <span class="far fa-circle" ng-if="daemonStatus.mode === 'standard'"></span>
+          <span ng-if="daemonStatus.mode === 'service'" translate>Always-On: Service</span>
+          <span ng-if="daemonStatus.mode === 'watchdog'" translate>Always-On: Watchdog</span>
+          <span ng-if="daemonStatus.mode === 'standard'" translate>Session Mode</span>
+        </a>
         <ul class="nav navbar-nav navbar-right">
           <li ng-if="upgradeInfo && upgradeInfo.newer" class="upgrade-newer">
             <button type="button" class="btn navbar-btn btn-primary btn-sm" data-toggle="modal" data-target="#upgrade">
@@ -85,6 +103,61 @@
               <span class="hidden-xs" translate translate-value-version="{{upgradeInfo.latest}}">Upgrade To {%version%}</span>
             </button>
           </li>
+          <li ng-if="authenticated" class="dropdown action-menu">
+            <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false" aria-label="{{'Bandwidth Profile' | translate}}">
+              <span class="fas fa-tachometer-alt" aria-hidden="true"></span>
+              <span class="hidden-xs hidden-sm">
+                <span ng-if="bandwidthProfileState.profile === 'eco'" translate>Eco Mode</span>
+                <span ng-if="bandwidthProfileState.profile === 'balanced'" translate>Balanced</span>
+                <span ng-if="bandwidthProfileState.profile === 'custom'" translate>Custom Limit</span>
+                <span ng-if="!bandwidthProfileState.profile || bandwidthProfileState.profile === 'unlimited'" translate>Max Speed</span>
+              </span>
+              <span class="caret"></span>
+            </a>
+            <ul class="dropdown-menu">
+              <li ng-class="{'active': !bandwidthProfileState.profile || bandwidthProfileState.profile === 'unlimited'}">
+                <a href="" ng-click="setBandwidthProfile('unlimited')"><span class="fas fa-fw fa-bolt" aria-hidden="true"></span>&nbsp;<span translate>Max Speed (Unlimited)</span></a>
+              </li>
+              <li ng-class="{'active': bandwidthProfileState.profile === 'balanced'}">
+                <a href="" ng-click="setBandwidthProfile('balanced')"><span class="fas fa-fw fa-balance-scale" aria-hidden="true"></span>&nbsp;<span translate>Balanced</span> <small class="text-muted st-ltr-value">(4 / 2 MB/s)</small></a>
+              </li>
+              <li ng-class="{'active': bandwidthProfileState.profile === 'eco'}">
+                <a href="" ng-click="setBandwidthProfile('eco')"><span class="fas fa-fw fa-leaf" aria-hidden="true"></span>&nbsp;<span translate>Data &amp; Power Saver</span> <small class="text-muted st-ltr-value">(512 KB/s)</small></a>
+              </li>
+              <li class="divider" aria-hidden="true"></li>
+              <li>
+                <a href="" ng-click="showSettings('#settings-connections')"><span class="fas fa-fw fa-clock" aria-hidden="true"></span>&nbsp;<span translate>Quiet Hours &amp; Custom Limits…</span></a>
+              </li>
+            </ul>
+          </li>
+          <li ng-if="authenticated && quickLock.pinConfigured">
+            <a href="" ng-click="lockGUI()" aria-label="{{'Lock Screen' | translate}}" tooltip data-original-title="{{'Lock Screen' | translate}}">
+              <span class="fas fa-lock" aria-hidden="true"></span>
+            </a>
+          </li>
+          <li ng-if="authenticated">
+            <a href="" ng-click="openNotificationCenter()" aria-label="{{'Notifications Center' | translate}}" tooltip data-original-title="{{'Notifications Center' | translate}}">
+              <span class="fas fa-bell" aria-hidden="true"></span>
+              <span class="badge st-notif-badge" ng-if="notificationCenterCount() > 0" aria-live="polite">{{ notificationCenterCount() }}</span>
+            </a>
+          </li>
+          <li ng-if="authenticated">
+            <a href="" ng-click="openActivityModal()" aria-label="{{'Activity Feed' | translate}}" tooltip data-original-title="{{'Activity Feed' | translate}}">
+              <span class="fas fa-stream" aria-hidden="true"></span>
+              <span class="hidden-xs hidden-sm" translate>Activity</span>
+            </a>
+          </li>
+          <li ng-if="authenticated && themes.length > 1" class="dropdown action-menu">
+            <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false" aria-label="{{'GUI Theme' | translate}}" tooltip data-original-title="{{'GUI Theme' | translate}}">
+              <span class="fas fa-adjust" aria-hidden="true"></span>
+              <span class="caret"></span>
+            </a>
+            <ul class="dropdown-menu">
+              <li ng-repeat="theme in ['auto', 'light', 'dark', 'black', 'default']" ng-if="themes.indexOf(theme) !== -1" ng-class="{'active': config.gui.theme === theme}">
+                <a href="" ng-click="setQuickTheme(theme)">{{ themeName(theme) }}</a>
+              </li>
+            </ul>
+          </li>
           <li class="dropdown" language-select></li>
           <li class="dropdown action-menu">
             <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
@@ -95,15 +168,14 @@
             <ul class="dropdown-menu">
               <li><a class="navbar-link" href="{{docsURL('intro/gui')}}" target="_blank"><span class="fa fa-fw fa-info-circle"></span>&nbsp;<span translate>Introduction</span></a></li>
               <li class="divider" aria-hidden="true"></li>
-              <li><a class="navbar-link" href="https://syncthing.net/" target="_blank"><span class="fa fa-fw fa-home"></span>&nbsp;<span translate>Home page</span></a></li>
+              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS" target="_blank"><span class="fa fa-fw fa-home"></span>&nbsp;<span translate>Home page</span></a></li>
               <li><a class="navbar-link" href="{{docsURL()}}" target="_blank"><span class="fa fa-fw fa-book"></span>&nbsp;<span translate>Documentation</span></a></li>
-              <li><a class="navbar-link" href="https://forum.syncthing.net" target="_blank"><span class="fa fa-fw fa-users"></span>&nbsp;<span translate>Support</span></a></li>
+              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS/discussions" target="_blank"><span class="fa fa-fw fa-users"></span>&nbsp;<span translate>Support</span></a></li>
               <li class="divider" aria-hidden="true"></li>
-              <li><a class="navbar-link" href="https://github.com/syncthing/syncthing/releases" target="_blank"><span class="fa fa-fw fa-file-text"></span>&nbsp;<span translate>Changelog</span></a></li>
-              <li><a class="navbar-link" href="https://data.syncthing.net/" target="_blank"><span class="fa fa-fw fa-bar-chart"></span>&nbsp;<span translate>Statistics</span></a></li>
+              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS/releases" target="_blank"><span class="fa fa-fw fa-file-text"></span>&nbsp;<span translate>Changelog</span></a></li>
               <li class="divider" aria-hidden="true"></li>
-              <li><a class="navbar-link" href="https://github.com/syncthing/syncthing/issues" target="_blank"><span class="fa fa-fw fa-bug"></span>&nbsp;<span translate>Bugs</span></a></li>
-              <li><a class="navbar-link" href="https://github.com/syncthing/syncthing" target="_blank"><span class="fa fa-fw fa-file-code-o"></span>&nbsp;<span translate>Source Code</span></a></li>
+              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS/issues" target="_blank"><span class="fa fa-fw fa-bug"></span>&nbsp;<span translate>Bugs</span></a></li>
+              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS" target="_blank"><span class="fa fa-fw fa-file-code-o"></span>&nbsp;<span translate>Source Code</span></a></li>
               <li class="divider" aria-hidden="true"></li>
               <li><a href="" ng-click="about.show()"><span class="fa fa-fw fa-heart"></span>&nbsp;<span translate>About</span></a></li>
             </ul>
@@ -116,9 +188,15 @@
             </a>
             <ul class="dropdown-menu">
               <li><a href="" ng-click="showSettings()"><span class="fa fa-fw fa-cog"></span>&nbsp;<span translate>Settings</span></a></li>
+              <li><a href="" ng-click="showSettings('#settings-backup')"><span class="fas fa-fw fa-archive"></span>&nbsp;<span translate>Backup &amp; Recovery</span></a></li>
               <li><a href="" ng-click="advanced()"><span class="fa fa-fw fa-cogs"></span>&nbsp;<span translate>Advanced</span></a></li>
               <li class="divider" aria-hidden="true"></li>
               <li><a href="" ng-click="showDeviceIdentification(thisDevice())"><span class="fa fa-fw fa-qrcode"></span>&nbsp;<span translate>Show ID</span></a></li>
+              <li><a href="" ng-click="openDeviceDiagnostics()"><span class="fas fa-fw fa-stethoscope"></span>&nbsp;<span translate>Connection Health</span></a></li>
+              <li><a href="" ng-click="openAnalyticsModal()"><span class="fas fa-fw fa-chart-bar"></span>&nbsp;<span translate>Sync Analytics</span></a></li>
+              <li><a href="" ng-click="openConflictManager()"><span class="fas fa-fw fa-clone"></span>&nbsp;<span translate>Conflict Manager</span></a></li>
+              <li><a href="" ng-click="openActivityModal()"><span class="fas fa-fw fa-stream"></span>&nbsp;<span translate>Activity Feed</span></a></li>
+              <li ng-if="quickLock.pinConfigured"><a href="" ng-click="lockGUI()"><span class="fas fa-fw fa-lock"></span>&nbsp;<span translate>Lock Screen</span></a></li>
               <li><a href="" ng-click="logging.show()"><span class="fa fa-fw fa-wrench"></span>&nbsp;<span translate>Logs</span></a></li>
               <li><a href="/rest/debug/support" target="_blank"><span class="fa fa-fw fa-user-md"></span>&nbsp;<span translate>Support Bundle</span></a></li>
               <li class="divider" aria-hidden="true"></li>
@@ -132,7 +210,7 @@
     </nav>
 
     <div class="container content">
-
+      <div aria-live="polite">
       <!-- Panel: Open, no auth -->
 
       <div ng-if="openNoAuth" class="row">
@@ -338,13 +416,13 @@
       </div>
 
       <!-- Login form -->
-      <div ng-if="!authenticated" class="center-block">
+      <div ng-if="!authenticated" class="center-block st-login-card">
         <h3 translate>Authentication Required</h3>
 
         <form ng-submit="authenticatePassword()">
           <div class="form-group">
             <label for="user" translate>User</label>
-            <input id="user" class="form-control" type="text" name="user" ng-model="login.username" autofocus required autocomplete="username" />
+            <input id="user" class="form-control" type="text" name="user" ng-model="login.username" autofocus required autocomplete="username" spellcheck="false" />
           </div>
 
           <div class="form-group">
@@ -374,19 +452,114 @@
         </form>
       </div>
 
+      </div> <!-- /aria-live alert stack -->
+
+      <!-- Telemetry Summary Strip -->
+      <section ng-if="authenticated && config" class="st-telemetry-strip" aria-label="{{'Cluster Summary' | translate}}">
+        <div class="st-telemetry-card" ng-class="{'is-warn': attentionFoldersCount() > 0, 'is-active': attentionFoldersCount() === 0 && syncingFoldersCount() > 0, 'is-ok': attentionFoldersCount() === 0 && syncingFoldersCount() === 0}">
+          <div class="st-telemetry-label">
+            <span class="fas fa-heartbeat" aria-hidden="true"></span>
+            <span translate>Sync Health</span>
+          </div>
+          <div class="st-telemetry-value">
+            <span ng-if="attentionFoldersCount() > 0" class="text-warning">
+              {{attentionFoldersCount()}} <span translate>Attention Needed</span>
+            </span>
+            <span ng-if="attentionFoldersCount() === 0 && syncingFoldersCount() > 0" class="text-primary">
+              {{syncingFoldersCount()}} <span translate>Active Transfers</span>
+            </span>
+            <span ng-if="attentionFoldersCount() === 0 && syncingFoldersCount() === 0" class="text-success" translate>
+              All Up to Date
+            </span>
+          </div>
+          <div class="st-telemetry-meta">
+            <span>{{folderList().length}}</span>&nbsp;<span translate>Folders</span>
+          </div>
+        </div>
+
+        <div class="st-telemetry-card" ng-click="toggleUnits()" role="button" tabindex="0" aria-label="{{'Transfer Rate' | translate}}">
+          <div class="st-telemetry-label">
+            <span class="fas fa-exchange-alt" aria-hidden="true"></span>
+            <span translate>Transfer Rate</span>
+          </div>
+          <div class="st-telemetry-value st-ltr-value">
+            <span class="fas fa-arrow-down text-success" aria-hidden="true"></span>
+            <span ng-if="!metricRates">{{connectionsTotal.inbps | binary}}B/s</span>
+            <span ng-if="metricRates">{{connectionsTotal.inbps*8 | metric}}bps</span>
+            &ensp;
+            <span class="fas fa-arrow-up text-primary" aria-hidden="true"></span>
+            <span ng-if="!metricRates">{{connectionsTotal.outbps | binary}}B/s</span>
+            <span ng-if="metricRates">{{connectionsTotal.outbps*8 | metric}}bps</span>
+          </div>
+          <div class="st-telemetry-meta st-ltr-value">
+            &darr; {{connectionsTotal.inBytesTotal | binary}}B &ensp; &uarr; {{connectionsTotal.outBytesTotal | binary}}B
+            &middot; <a href="" ng-click="openAnalyticsModal(); $event.stopPropagation()" translate>Analytics</a>
+          </div>
+        </div>
+
+        <div class="st-telemetry-card" ng-click="openDeviceDiagnostics()" role="button" tabindex="0" aria-label="{{'Connected Devices' | translate}}">
+          <div class="st-telemetry-label">
+            <span class="fas fa-laptop" aria-hidden="true"></span>
+            <span translate>Connected Devices</span>
+          </div>
+          <div class="st-telemetry-value">
+            <span class="st-ltr-value">{{connectedDevicesCount()}} / {{otherDevices().length}}</span>
+            <span class="st-telemetry-sub" translate>Online</span>
+          </div>
+          <div class="st-telemetry-meta">
+            <span translate>Uptime</span>: <span class="st-ltr-value">{{system.uptime | duration:"m"}}</span>
+          </div>
+        </div>
+
+        <div class="st-telemetry-card" ng-click="showSettings('#settings-background')" role="button" tabindex="0" aria-label="{{'Local Storage' | translate}}">
+          <div class="st-telemetry-label">
+            <span class="far fa-hdd" aria-hidden="true"></span>
+            <span translate>Local Storage</span>
+          </div>
+          <div class="st-telemetry-value st-ltr-value">
+            ~{{localStateTotal.bytes | binary}}B
+          </div>
+          <div class="st-telemetry-meta">
+            <span class="st-ltr-value">{{localStateTotal.files | alwaysNumber | localeNumber}}</span>&nbsp;<span translate>files</span>
+            <span ng-if="daemonStatus.mode">
+              &middot;
+              <span ng-if="daemonStatus.mode === 'service'" class="text-success" translate>Windows Service</span>
+              <span ng-if="daemonStatus.mode === 'watchdog'" class="text-primary" translate>Always-On Watchdog</span>
+              <span ng-if="daemonStatus.mode === 'standard'" translate>Standard Session</span>
+            </span>
+          </div>
+        </div>
+      </section>
+
       <!-- First regular row -->
       <div ng-if="authenticated" class="row">
 
         <!-- Folder list (top left) -->
 
         <div class="col-md-6" aria-labelledby="folder_list" role="region" >
-          <h3 id="folder_list"><span translate>Folders</span><span ng-if="folderList().length > 1"> ({{folderList().length}})</span></h3>
+          <div class="st-section-header">
+            <h3 id="folder_list"><span translate>Folders</span><span ng-if="folderList().length > 1"> ({{folderList().length}})</span></h3>
+            <div class="st-filter-bar input-group input-group-sm" ng-if="folderList().length > 3">
+              <input type="text" class="form-control" ng-model="$parent.folderSearchQuery" placeholder="{{'Filter folders…' | translate}}" aria-label="{{'Filter folders…' | translate}}" autocomplete="off" spellcheck="false" />
+              <span class="input-group-btn" ng-if="folderSearchQuery">
+                <button type="button" class="btn btn-default" ng-click="$parent.folderSearchQuery = ''" aria-label="{{'Clear filter' | translate}}">
+                  <span class="fas fa-times" aria-hidden="true"></span>
+                </button>
+              </span>
+            </div>
+          </div>
+          <div class="st-filter-chips" ng-if="folderList().length > 0" role="group" aria-label="{{'Filter folders by status' | translate}}">
+            <button type="button" class="btn btn-xs st-chip" ng-class="folderStatusFilter === 'all' ? 'btn-primary' : 'btn-default'" ng-click="setFolderStatusFilter('all')" translate>All</button>
+            <button type="button" class="btn btn-xs st-chip" ng-class="folderStatusFilter === 'syncing' ? 'btn-primary' : 'btn-default'" ng-click="setFolderStatusFilter('syncing')" translate>Syncing</button>
+            <button type="button" class="btn btn-xs st-chip" ng-class="folderStatusFilter === 'paused' ? 'btn-primary' : 'btn-default'" ng-click="setFolderStatusFilter('paused')" translate>Paused</button>
+            <button type="button" class="btn btn-xs st-chip" ng-class="folderStatusFilter === 'attention' ? 'btn-warning' : 'btn-default'" ng-click="setFolderStatusFilter('attention')" translate>Attention</button>
+          </div>
           <div ng-repeat="(folderGroupName, groupedFolders) in foldersGrouped">
             <h4 ng-if="folderGroupName !== ''">{{ folderGroupName }}
               <span ng-if="groupedFolders.length > 1 && folderGroupName.length > 0"> ({{groupedFolders.length}})</span>
             </h4>
             <div class="panel-group" id="folders-{{ $index }}">
-              <div class="panel panel-default" ng-repeat="folder in groupedFolders">
+              <div class="panel panel-default" ng-repeat="folder in groupedFolders" ng-show="matchesFolderFilter(folder)">
                 <button class="btn panel-heading" data-toggle="collapse" data-parent="#folders-{{$parent.$index}}" data-target="#folder-{{$parent.$index}}-{{$index}}" aria-expanded="false">
                   <div class="panel-progress" ng-show="folderStatus(folder) == 'syncing'" ng-attr-style="width: {{syncPercentage(folder.id) | percent}}"></div>
                   <div class="panel-progress" ng-show="folderStatus(folder) == 'scanning' && scanProgress[folder.id] != undefined" ng-attr-style="width: {{scanPercentage(folder.id) | percent}}"></div>
@@ -400,7 +573,7 @@
                     <div class="panel-status pull-right text-{{folderClass(folder)}}" ng-switch="folderStatus(folder)">
                       <span class="hidden-xs">{{folderStatusText(folder)}}</span>
                       <span ng-switch-when="scanning" ng-if="scanPercentage(folder.id) != undefined">({{scanPercentage(folder.id) | percent}})</span>
-                      <span ng-switch-when="syncing">({{syncPercentage(folder.id) | percent}}, {{model[folder.id].needBytes | binary}}B)</span>
+                      <span ng-switch-when="syncing">({{syncPercentage(folder.id) | percent}}, {{model[folder.id].needBytes | binary}}B<span ng-if="folderETA(folder)"> &middot; <span translate>ETA</span>: {{folderETA(folder)}}</span>)</span>
                       <span class="inline-icon">
                         <span class="visible-xs fa fa-fw {{folderStatusIcon(folder)}}" aria-label="{{folderStatusText(folder)}}"></span>
                       </span>
@@ -642,6 +815,9 @@
                       <button type="button" class="btn btn-default btn-sm" ng-click="restoreVersions.show(folder.id)" ng-if="folder.versioning.type && folder.versioning.type != 'external'" ng-disabled="folder.paused">
                         <span class="fas fa-undo"></span>&nbsp;<span translate>Versions</span>
                       </button>
+                      <button type="button" class="btn btn-default btn-sm" ng-click="openConflictManager(folder.id)" tooltip data-original-title="{{'Conflict Manager' | translate}}">
+                        <span class="fas fa-clone"></span>&nbsp;<span class="hidden-xs" translate>Conflicts</span>
+                      </button>
                       <button type="button" class="btn btn-sm btn-default" ng-click="rescanFolder(folder.id)" ng-disabled="['idle', 'stopped', 'unshared', 'outofsync', 'faileditems', 'localadditions'].indexOf(folderStatus(folder)) < 0">
                         <span class="fas fa-refresh"></span>&nbsp;<span translate>Rescan</span>
                       </button>
@@ -774,6 +950,16 @@
                       <th><span class="fas fa-fw fa-tag"></span>&nbsp;<span translate>Version</span></th>
                       <td class="text-right no-overflow-ellipse">{{versionString()}}</td>
                     </tr>
+                    <tr ng-if="daemonStatus.mode">
+                      <th><span class="fas fa-fw fa-shield-alt"></span>&nbsp;<span translate>Background Mode</span></th>
+                      <td class="text-right">
+                        <a href="" ng-click="showSettings('#settings-background')">
+                          <span ng-if="daemonStatus.mode === 'service'" class="text-success" translate>Windows Service</span>
+                          <span ng-if="daemonStatus.mode === 'watchdog'" class="text-primary" translate>Always-On Watchdog</span>
+                          <span ng-if="daemonStatus.mode === 'standard'" class="text-muted" translate>Standard Session</span>
+                        </a>
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
@@ -781,20 +967,41 @@
           </div>
 
           <!-- Remote devices -->
-          <h3><span translate>Remote Devices</span> <span ng-if="otherDevices().length > 1"> ({{otherDevices().length}})</span></h3>
+          <div class="st-section-header">
+            <h3><span translate>Remote Devices</span> <span ng-if="otherDevices().length > 1"> ({{otherDevices().length}})</span></h3>
+            <div class="st-filter-bar input-group input-group-sm" ng-if="otherDevices().length > 3">
+              <input type="text" class="form-control" ng-model="$parent.deviceSearchQuery" placeholder="{{'Filter devices…' | translate}}" aria-label="{{'Filter devices…' | translate}}" autocomplete="off" spellcheck="false" />
+              <span class="input-group-btn" ng-if="deviceSearchQuery">
+                <button type="button" class="btn btn-default" ng-click="$parent.deviceSearchQuery = ''" aria-label="{{'Clear filter' | translate}}">
+                  <span class="fas fa-times" aria-hidden="true"></span>
+                </button>
+              </span>
+            </div>
+          </div>
+          <div class="st-filter-chips" ng-if="otherDevices().length > 0" role="group" aria-label="{{'Filter devices by status' | translate}}">
+            <button type="button" class="btn btn-xs st-chip" ng-class="deviceStatusFilter === 'all' ? 'btn-primary' : 'btn-default'" ng-click="setDeviceStatusFilter('all')" translate>All</button>
+            <button type="button" class="btn btn-xs st-chip" ng-class="deviceStatusFilter === 'connected' ? 'btn-primary' : 'btn-default'" ng-click="setDeviceStatusFilter('connected')" translate>Connected</button>
+            <button type="button" class="btn btn-xs st-chip" ng-class="deviceStatusFilter === 'disconnected' ? 'btn-primary' : 'btn-default'" ng-click="setDeviceStatusFilter('disconnected')" translate>Disconnected</button>
+            <button type="button" class="btn btn-xs st-chip" ng-class="deviceStatusFilter === 'paused' ? 'btn-primary' : 'btn-default'" ng-click="setDeviceStatusFilter('paused')" translate>Paused</button>
+          </div>
           <div ng-repeat="(deviceGroupName, groupedDevices) in devicesGrouped">
             <h4>{{ deviceGroupName }}
               <span ng-if="groupedDevices.length > 1 && deviceGroupName.length > 0"> ({{groupedDevices.length}})</span>
             </h4>
             <div class="panel-group" id="devices-{{ $index }}">
-                <div class="panel panel-default" ng-repeat="deviceCfg in groupedDevices">
+                <div class="panel panel-default" ng-repeat="deviceCfg in groupedDevices" ng-show="matchesDeviceFilter(deviceCfg)">
                   <button class="btn panel-heading" data-toggle="collapse" data-parent="#devices-{{ $parent.$index }}" data-target="#device-{{$parent.$index}}-{{$index}}" aria-expanded="false">
                     <div class="panel-progress" ng-show="deviceStatus(deviceCfg) == 'syncing'" ng-attr-style="width: {{completion[deviceCfg.deviceID]._total | percent}}"></div>
                     <h4 class="panel-title">
                       <identicon class="panel-icon" data-value="deviceCfg.deviceID"></identicon>
                       <div class="panel-status pull-right text-{{deviceClass(deviceCfg)}}" ng-switch="deviceStatus(deviceCfg)">
+                        <span ng-if="connections[deviceCfg.deviceID].connected" class="st-link-badge" ng-class="'is-' + deviceLinkKind(deviceCfg)">
+                          <span ng-if="deviceLinkKind(deviceCfg) === 'lan'" translate>Direct LAN</span>
+                          <span ng-if="deviceLinkKind(deviceCfg) === 'wan'" translate>Direct WAN</span>
+                          <span ng-if="deviceLinkKind(deviceCfg) === 'relay'" translate>Relay</span>
+                        </span>
                         <span class="hidden-xs">{{deviceStatusText(deviceCfg)}}</span>
-                        <span ng-switch-when="syncing">({{completion[deviceCfg.deviceID]._total | percent}}, {{completion[deviceCfg.deviceID]._needBytes | binary}}B)</span>
+                        <span ng-switch-when="syncing">({{completion[deviceCfg.deviceID]._total | percent}}, {{completion[deviceCfg.deviceID]._needBytes | binary}}B<span ng-if="deviceETA(deviceCfg)"> &middot; <span translate>ETA</span>: {{deviceETA(deviceCfg)}}</span>)</span>
                         <span class="inline-icon">
                           <span class="visible-xs fa fa-fw {{deviceStatusIcon(deviceCfg)}}" aria-label="{{deviceStatusText(deviceCfg)}}"></span>
                         </span>
@@ -980,6 +1187,9 @@
                     </div>
                     <div class="panel-footer">
                       <span class="pull-right">
+                        <button type="button" class="btn btn-sm btn-default" ng-click="openDeviceDiagnostics(deviceCfg.deviceID)">
+                          <span class="fas fa-stethoscope" aria-hidden="true"></span>&nbsp;<span translate>Diagnose</span>
+                        </button>
                         <button ng-if="!deviceCfg.paused" type="button" class="btn btn-sm btn-default" ng-click="setDevicePause(deviceCfg.deviceID, true)">
                           <span class="fas fa-pause"></span>&nbsp;<span translate>Pause</span>
                         </button>
@@ -1024,10 +1234,17 @@
   <ng-include src="'syncthing/core/restartingDialogView.html'"></ng-include>
   <ng-include src="'syncthing/core/upgradingDialogView.html'"></ng-include>
   <ng-include src="'syncthing/core/shutdownDialogView.html'"></ng-include>
+  <ng-include src="'syncthing/core/shutdownConfirmDialogView.html'"></ng-include>
   <ng-include src="'syncthing/core/savingChangesDialogView.html'"></ng-include>
   <ng-include src="'syncthing/device/idqrModalView.html'"></ng-include>
   <ng-include src="'syncthing/device/editDeviceModalView.html'"></ng-include>
+  <ng-include src="'syncthing/device/deviceDiagnosticsModalView.html'"></ng-include>
   <ng-include src="'syncthing/device/globalChangesModalView.html'"></ng-include>
+  <ng-include src="'syncthing/core/activityModalView.html'"></ng-include>
+  <ng-include src="'syncthing/core/notificationCenterModalView.html'"></ng-include>
+  <ng-include src="'syncthing/core/analyticsModalView.html'"></ng-include>
+  <ng-include src="'syncthing/core/quickLockOverlayView.html'"></ng-include>
+  <ng-include src="'syncthing/folder/conflictManagerModalView.html'"></ng-include>
   <ng-include src="'syncthing/folder/editFolderModalView.html'"></ng-include>
   <ng-include src="'syncthing/folder/restoreVersionsModalView.html'"></ng-include>
   <ng-include src="'syncthing/folder/restoreVersionsConfirmation.html'"></ng-include>

@@ -1,10 +1,17 @@
 <modal id="about" status="info" icon="far fa-heart" heading="{{'About' | translate}}" large="yes" closeable="yes">
   <div class="modal-body">
-    <h1 class="text-center">
-      <img alt="Syncthing" src="assets/img/logo-horizontal.svg" style="max-width: 366px; vertical-align: -16px" />
-    </h1>
+    <div class="st-about-hero text-center">
+      <img alt="Sync DS" src="assets/img/sync-ds-logo-mark.svg" width="56" height="56" />
+      <h2 class="st-about-title">Sync <span class="st-brand-accent">DS</span></h2>
+      <p class="st-about-subtitle" translate>Data Space — Smart Decentralized File Synchronization</p>
+      <p class="st-about-dev">
+        <span translate>Developed by</span>: <strong>عمرو الميدان / فضاء البيانات — Data Space</strong>
+        &middot;
+        <a href="https://github.com/amr603241/Sync-DS" target="_blank" class="st-ltr-value">github.com/amr603241/Sync-DS</a>
+      </p>
+    </div>
     <h1 ng-if="version.version" class="text-center">
-      <small>{{versionString()}}</small>
+      <small class="st-ltr-value">{{versionString()}}</small>
       <br />
       <small><i>"{{version.codename}}"</i></small>
     </h1>
@@ -12,12 +19,40 @@
       Build {{version.date | date:"yyyy-MM-dd"}}
       <span ng-if="version.tags.length">({{version.tags.join(", ")}})</span>
       <br />
-      Copyright &copy; 2014-{{version.date | date:"yyyy"}} the Syncthing Authors.
+      Copyright &copy; 2026 Amr Al-Maidan (Data Space) &amp; 2014-{{version.date | date:"yyyy"}} the Syncthing Authors.
     </p>
     <p ng-if="!version.version" class="text-center" translate>
       Log in to see version information.
     </p>
-    <p class="text-center" translate>Syncthing is Free and Open Source Software licensed as MPL v2.0.</p>
+    <p class="text-center" translate>Sync DS is Free and Open Source Software licensed as MPL v2.0, powered by the Syncthing core engine.</p>
+
+    <div class="st-persistence-card st-update-center" ng-if="authenticated">
+      <div class="st-diag-toolbar">
+        <div>
+          <h5><span class="fas fa-cloud-download-alt" aria-hidden="true"></span>&nbsp;<span translate>In-App Update Center</span></h5>
+          <div class="st-upgrade-meta">
+            <span><span translate>Running:</span> <code class="st-ltr-value">{{ version.version || upgradeInfo.running }}</code></span>
+            <span ng-if="upgradeInfo && upgradeInfo.latest">
+              &middot;
+              <span translate>Latest on GitHub:</span> <code class="st-ltr-value">{{ upgradeInfo.latest }}</code>
+            </span>
+          </div>
+        </div>
+        <div class="st-backup-actions">
+          <button type="button" class="btn btn-sm btn-default" ng-disabled="upgradeCheckBusy" ng-click="checkUpgradeNow()">
+            <span class="fas fa-sync-alt" ng-class="{'fa-spin': upgradeCheckBusy}" aria-hidden="true"></span>&nbsp;<span translate>Check for Updates</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-primary" ng-if="upgradeInfo && (upgradeInfo.newer || upgradeInfo.majorNewer)" ng-click="upgrade()">
+            <span class="fas fa-arrow-circle-up" aria-hidden="true"></span>&nbsp;<span translate>Upgrade &amp; Restart Now</span>
+          </button>
+        </div>
+      </div>
+      <div ng-if="upgradeInfo && !upgradeInfo.newer && !upgradeInfo.majorNewer && upgradeInfo.latest" class="text-success">
+        <span class="fas fa-check-circle" aria-hidden="true"></span>&nbsp;<span translate>You are running the latest Sync DS release.</span>
+      </div>
+      <p class="text-danger" ng-if="upgradeCheckError">{{ upgradeCheckError }}</p>
+      <pre ng-if="upgradeInfo && upgradeInfo.releaseNotes" class="st-release-notes st-ltr-value">{{ upgradeInfo.releaseNotes }}</pre>
+    </div>
 
     <ul class="nav nav-tabs">
       <li class="active"><a data-toggle="tab" href="#about-authors" translate>Authors</a></li>

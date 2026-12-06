@@ -46,6 +46,27 @@
       <div class="tab-content">
 
         <div id="folder-general" class="tab-pane in active">
+          <div ng-if="!editingFolderExisting() && !editingFolderDefaults()" class="st-folder-templates">
+            <label><span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Smart Folder Templates</span></label>
+            <div class="st-template-grid">
+              <button type="button" class="st-template-card" ng-class="{'is-active': selectedFolderTemplate === 'sync-both'}" ng-click="applyFolderTemplate('sync-both')">
+                <span class="fas fa-sync-alt" aria-hidden="true"></span>
+                <strong translate>Two-Way Full Sync</strong>
+                <small translate>Send &amp; Receive with real-time watcher</small>
+              </button>
+              <button type="button" class="st-template-card" ng-class="{'is-active': selectedFolderTemplate === 'backup-send'}" ng-click="applyFolderTemplate('backup-send')">
+                <span class="fas fa-upload" aria-hidden="true"></span>
+                <strong translate>One-Way Backup (Send Only)</strong>
+                <small translate>Keep source authoritative with simple versioning</small>
+              </button>
+              <button type="button" class="st-template-card" ng-class="{'is-active': selectedFolderTemplate === 'mirror-receive'}" ng-click="applyFolderTemplate('mirror-receive')">
+                <span class="fas fa-download" aria-hidden="true"></span>
+                <strong translate>Receive Only Mirror</strong>
+                <small translate>Accept incoming changes without pushing local edits</small>
+              </button>
+            </div>
+          </div>
+
           <div class="form-group" ng-class="{'has-error': folderEditor.folderLabel.$invalid && folderEditor.folderLabel.$dirty && !editingFolderDefaults()}">
             <label for="folderLabel"><span translate>Folder Label</span></label>
             <input name="folderLabel" id="folderLabel" class="form-control" type="text" ng-model="currentFolder.label" value="{{currentFolder.label}}" />
@@ -65,7 +86,7 @@
           </div>
           <div ng-if="!editingFolderDefaults()" class="form-group" ng-class="{'has-error': folderEditor.folderID.$invalid && folderEditor.folderID.$dirty}">
             <label for="folderID"><span translate>Folder ID</span></label>
-            <input name="folderID" ng-readonly="has(['existing', 'new-pending'], currentFolder._editing)" id="folderID" class="form-control" type="text" ng-model="currentFolder.id" required="" aria-required="true" unique-folder value="{{currentFolder.id}}" />
+            <input name="folderID" ng-readonly="has(['existing', 'new-pending'], currentFolder._editing)" id="folderID" class="form-control text-monospace" type="text" ng-model="currentFolder.id" required="" aria-required="true" unique-folder value="{{currentFolder.id}}" spellcheck="false" autocomplete="off" />
             <p class="help-block">
               <span translate ng-if="folderEditor.folderID.$valid || folderEditor.folderID.$pristine">Required identifier for the folder. Must be the same on all cluster devices.</span>
               <span translate ng-if="folderEditor.folderID.$error.uniqueFolder">The folder ID must be unique.</span>
@@ -75,7 +96,7 @@
           </div>
           <div class="form-group" ng-class="{'has-error': folderEditor.folderPath.$invalid && folderEditor.folderPath.$dirty && !editingFolderDefaults()}">
             <label translate for="folderPath">Folder Path</label>
-            <input name="folderPath" ng-readonly="editingFolderExisting()" id="folderPath" class="form-control" type="text" ng-model="currentFolder.path" list="directory-list" ng-required="!editingFolderDefaults()" ng-aria-required="!editingFolderDefaults()" path-is-sub-dir />
+            <input name="folderPath" ng-readonly="editingFolderExisting()" id="folderPath" class="form-control text-monospace" type="text" ng-model="currentFolder.path" list="directory-list" ng-required="!editingFolderDefaults()" ng-aria-required="!editingFolderDefaults()" path-is-sub-dir spellcheck="false" autocomplete="off" />
             <datalist id="directory-list">
               <option ng-repeat="directory in directoryList" value="{{ directory }}" />
             </datalist>
@@ -89,6 +110,16 @@
                 <span class="text-danger" translate translate-value-other-folder="{{folderPathErrors.otherID}}" translate-value-other-folder-label="{{folderPathErrors.otherLabel}}" ng-if="folderPathErrors.otherLabel.length != 0">Warning, this path is a parent directory of an existing folder "{%otherFolderLabel%}" ({%otherFolder%}).</span>
               </span>
             </p>
+          </div>
+          <div ng-if="!editingFolderExisting() && !editingFolderDefaults() && currentSharing.unrelated.length > 0" class="st-quick-share-box">
+            <label><span class="fas fa-share-alt" aria-hidden="true"></span>&nbsp;<span translate>Quick Share With Devices</span></label>
+            <div class="st-quick-share-grid">
+              <label class="st-quick-share-pill" ng-repeat="device in currentSharing.unrelated">
+                <input type="checkbox" ng-model="currentSharing.selected[device.deviceID]" />
+                <identicon class="st-discovery-identicon" data-value="device.deviceID"></identicon>
+                <span>{{deviceName(device)}}</span>
+              </label>
+            </div>
           </div>
         </div>
 

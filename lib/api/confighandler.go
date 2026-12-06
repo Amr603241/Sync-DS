@@ -23,8 +23,9 @@ import (
 type configMuxBuilder struct {
 	*httprouter.Router
 
-	id  protocol.DeviceID
-	cfg config.Wrapper
+	id            protocol.DeviceID
+	cfg           config.Wrapper
+	onConfigSaved func()
 }
 
 func (c *configMuxBuilder) registerConfig(path string) {
@@ -416,6 +417,10 @@ func (c *configMuxBuilder) adjustGUI(w http.ResponseWriter, r *http.Request, gui
 }
 
 func (c *configMuxBuilder) postAdjustGui(from *config.GUIConfiguration, to *config.GUIConfiguration) error {
+	// QuickLockPINHash is omitted from JSON and managed via /rest/system/lock/pin.
+	if to.QuickLockPINHash == "" && from.QuickLockPINHash != "" {
+		to.QuickLockPINHash = from.QuickLockPINHash
+	}
 	if to.Password != from.Password {
 		if err := to.SetPassword(to.Password); err != nil {
 			slog.Error("Failed to hash password", slogutil.Error(err))
@@ -461,5 +466,9 @@ func (c *configMuxBuilder) finish(w http.ResponseWriter, waiter config.Waiter) {
 	if err := c.cfg.Save(); err != nil {
 		slog.Error("Failed to save config", slogutil.Error(err))
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if c.onConfigSaved != nil {
+		c.onConfigSaved()
 	}
 }

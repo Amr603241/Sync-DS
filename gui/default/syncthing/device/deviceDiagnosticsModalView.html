@@ -1,0 +1,79 @@
+<modal id="deviceDiagnostics" status="info" icon="fas fa-stethoscope" heading="{{'Connection Health & Diagnostics' | translate}}" large="yes" closeable="yes">
+  <div class="modal-body">
+    <div class="st-diag-toolbar">
+      <p class="text-muted" translate>
+        Inspect live transport links (Direct LAN, Direct WAN, Relay) and clear disconnection causes for paired devices.
+      </p>
+      <button type="button" class="btn btn-sm btn-default" ng-disabled="diagnosticsState.loading" ng-click="refreshDeviceDiagnostics(diagnosticsState.filterDeviceID)">
+        <span class="fas fa-sync-alt" ng-class="{'fa-spin': diagnosticsState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Run Check Again</span>
+      </button>
+    </div>
+
+    <div ng-if="diagnosticsState.error" class="alert alert-danger" aria-live="polite">{{ diagnosticsState.error }}</div>
+    <div ng-if="!diagnosticsState.loading && (!diagnosticsState.devices || diagnosticsState.devices.length === 0)" class="text-muted text-center st-empty-diag">
+      <span translate>No paired remote devices found to diagnose.</span>
+    </div>
+
+    <div class="st-diag-list" ng-if="diagnosticsState.devices && diagnosticsState.devices.length > 0">
+      <div class="st-diag-card" ng-repeat="d in diagnosticsState.devices" ng-class="'is-' + d.linkType">
+        <div class="st-diag-head">
+          <div class="st-diag-title">
+            <identicon class="st-discovery-identicon" data-value="d.deviceID"></identicon>
+            <div>
+              <strong>{{ d.name || deviceShortID(d.deviceID) }}</strong>
+              <div class="st-ltr-value text-monospace st-diag-id">{{ deviceShortID(d.deviceID) }} &middot; {{ d.deviceID }}</div>
+            </div>
+          </div>
+          <span class="st-link-badge" ng-class="'is-' + d.linkType">
+            <span ng-if="d.linkType === 'direct-lan'" translate>Direct LAN</span>
+            <span ng-if="d.linkType === 'direct-wan'" translate>Direct WAN</span>
+            <span ng-if="d.linkType === 'relay'" translate>Relay</span>
+            <span ng-if="d.linkType === 'paused'" translate>Paused</span>
+            <span ng-if="d.linkType === 'disconnected'" translate>Disconnected</span>
+          </span>
+        </div>
+
+        <div class="st-diag-body">
+          <p class="st-diag-summary">
+            <span ng-if="d.reasonCode === 'connected_lan'" class="text-success" translate>Healthy direct connection on the local network (fastest throughput).</span>
+            <span ng-if="d.reasonCode === 'connected_wan'" class="text-success" translate>Healthy direct connection over the internet.</span>
+            <span ng-if="d.reasonCode === 'connected_relay'" class="text-warning" translate>Connected via relay server. Opening TCP/QUIC port 22000 on your router can improve speed.</span>
+            <span ng-if="d.reasonCode === 'paused'" class="text-muted" translate>Synchronization with this device is currently paused by you.</span>
+            <span ng-if="d.reasonCode === 'no_addresses'" class="text-warning" translate>No active addresses discovered. Verify the remote device is online and running Sync DS.</span>
+            <span ng-if="d.reasonCode === 'discovery_disabled'" class="text-danger" translate>Both local and global discovery are disabled and no static address is set.</span>
+            <span ng-if="d.reasonCode === 'connection_refused'" class="text-danger" translate>Connection refused by remote host. Ensure Sync DS is running on the other device and firewall allows port 22000.</span>
+            <span ng-if="d.reasonCode === 'dial_timeout'" class="text-warning" translate>Connection timed out. A router NAT or firewall may be blocking direct access; try enabling Relaying.</span>
+            <span ng-if="d.reasonCode === 'tls_mismatch'" class="text-danger" translate>TLS identity mismatch. Re-verify the remote Device ID or pair again using a fresh Invite Token.</span>
+            <span ng-if="d.reasonCode === 'dns_error'" class="text-danger" translate>Hostname could not be resolved via DNS. Check the configured device address.</span>
+            <span ng-if="d.reasonCode === 'connecting_no_relay'" class="text-warning" translate>Trying direct dial while relaying is disabled; consider enabling Relaying in Connections settings.</span>
+            <span ng-if="d.reasonCode === 'connecting'" class="text-info" translate>Waiting for peer handshake or network reachability.</span>
+            <span ng-if="d.reasonCode === 'dial_error'" class="text-danger" translate>Connection attempt failed; check technical dial details below.</span>
+          </p>
+
+          <div class="st-diag-meta" ng-if="d.activeAddress">
+            <span translate>Active endpoint:</span>
+            <code class="st-ltr-value">{{ d.activeAddress }}</code>
+            <span ng-if="d.transportType" class="text-muted st-ltr-value">({{ d.transportType }})</span>
+          </div>
+          <div class="st-diag-meta" ng-if="!d.connected && d.discoveredAddresses && d.discoveredAddresses.length > 0">
+            <span translate>Discovered addresses:</span>
+            <code class="st-ltr-value">{{ d.discoveredAddresses.join(', ') }}</code>
+          </div>
+          <div class="st-diag-errors" ng-if="d.dialErrors">
+            <div ng-repeat="(addr, errMsg) in d.dialErrors" class="st-diag-err-line">
+              <code class="st-ltr-value">{{ addr }}</code>: <span class="text-danger st-ltr-value">{{ errMsg }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-default btn-sm" ng-if="diagnosticsState.filterDeviceID" ng-click="refreshDeviceDiagnostics('')">
+      <span translate>Show All Devices</span>
+    </button>
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+      <span class="fas fa-times" aria-hidden="true"></span>&nbsp;<span translate>Close</span>
+    </button>
+  </div>
+</modal>

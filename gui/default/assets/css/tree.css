@@ -4,7 +4,6 @@
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v. 2.0. If a copy of the MPL was not distributed with this file,
 // You can obtain one at https://mozilla.org/MPL/2.0/.
-
 */
 
 .fancytree-container {
@@ -22,8 +21,9 @@
     display: block;
     white-space: nowrap;
     /* expander 16px + icon 16px + title padding 8px */
-    padding-right: 40px;
+    padding-inline-end: 40px;
 }
+
 .fancytree-expander,
 .fancytree-icon,
 .fancytree-title {
@@ -38,21 +38,30 @@
 }
 
 .fancytree-childcounter {
-    background: #777;
+    background: var(--st-bg-elevated, #64748b);
     border-radius: 10px;
-    border: 1px solid gray;
-    color: #fff;
-    font-size: 13px;
-    opacity: .75;
-    padding: 2px 3px;
+    border: 1px solid var(--st-border, #94a3b8);
+    color: var(--st-text-primary, #fff);
+    font-size: 12px;
+    opacity: 0.85;
+    padding: 1px 5px;
     position: relative;
-    right: 8px;
+    inset-inline-end: 8px;
     top: -9px;
     user-select: none;
 }
 
 .fancytree-title {
-    padding-left: 8px;
+    padding-inline-start: 8px;
     white-space: normal;
     word-break: break-all;
+}
+
+[dir="rtl"] .fancytree-container {
+    text-align: right;
+}
+
+[dir="rtl"] .fancytree-title {
+    direction: ltr;
+    unicode-bidi: isolate;
 }

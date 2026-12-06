@@ -303,7 +303,7 @@ func (s *service) handleConns(ctx context.Context) error {
 
 func (s *service) helloForDevice(remoteID protocol.DeviceID) protocol.Hello {
 	hello := protocol.Hello{
-		ClientName:    "syncthing",
+		ClientName:    build.ProgramName,
 		ClientVersion: build.Version,
 		Timestamp:     time.Now().UnixNano(),
 	}

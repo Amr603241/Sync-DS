@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Sync DS">
+  <defs>
+    <linearGradient id="syncds-mark-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#0891B2"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#syncds-mark-grad)"/>
+  <path d="M19 22.5a14 14 0 0 1 22.5-4.5M45 41.5a14 14 0 0 1-22.5 4.5" fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round"/>
+  <polyline points="38.5,13.5 42.5,18.2 37,21" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="25.5,50.5 21.5,45.8 27,43" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="23" cy="32" r="3.8" fill="#FFFFFF"/>
+  <circle cx="41" cy="32" r="3.8" fill="#E0F2FE"/>
+  <line x1="27" y1="32" x2="37" y2="32" stroke="#BAE6FD" stroke-width="2.8" stroke-linecap="round"/>
+</svg>

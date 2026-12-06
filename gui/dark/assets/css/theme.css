@@ -6,320 +6,153 @@ Author: alessandro.g89
 Source: https://userstyles.org/styles/122502/syncthing-dark
 
 Modified by: fti7
+Modernized with CSS Design Tokens for Syncthing Web GUI.
 
 **/
 
-body {
-    color: #aaa !important;
-    background-color: #272727 !important;
+:root {
+    color-scheme: dark;
+
+    --st-bg-canvas: #181a1f;
+    --st-bg-surface: #21252b;
+    --st-bg-surface-alt: #1c2026;
+    --st-bg-elevated: #282c34;
+    --st-bg-hover: #323842;
+    --st-bg-nav: #21252b;
+    --st-bg-input: #181a1f;
+    --st-bg-input-readonly: #282c34;
+    --st-bg-disabled: #2c313a;
+
+    --st-border: #3a404d;
+    --st-border-subtle: #2e333d;
+    --st-border-strong: #4b5263;
+
+    --st-text-primary: #e2e8f0;
+    --st-text-secondary: #cbd5e1;
+    --st-text-muted: #94a3b8;
+    --st-text-disabled: #64748b;
+    --st-text-inverse: #ffffff;
+    --st-code-text: #fda4af;
+    --st-code-bg: #2c313a;
+
+    --st-accent: #38bdf8;
+    --st-accent-hover: #0ea5e9;
+    --st-accent-soft: rgba(56, 189, 248, 0.14);
+
+    --st-success: #4ade80;
+    --st-success-bg: #14532d;
+    --st-success-border: #166534;
+    --st-success-text: #dcfce7;
+
+    --st-warning: #fbbf24;
+    --st-warning-bg: #78350f;
+    --st-warning-border: #92400e;
+    --st-warning-text: #fef3c7;
+
+    --st-danger: #f87171;
+    --st-danger-hover: #dc2626;
+    --st-danger-bg: #7f1d1d;
+    --st-danger-border: #991b1b;
+    --st-danger-text: #fee2e2;
+
+    --st-info: #38bdf8;
+    --st-info-bg: #0c4a6e;
+    --st-info-border: #075985;
+    --st-info-text: #e0f2fe;
+
+    --st-progress-track: #2e333d;
+    --st-progress-text: #f8fafc;
+
+    --st-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --st-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+    --st-shadow-modal: 0 24px 54px rgba(0, 0, 0, 0.65);
+    --st-focus-ring: #38bdf8;
+
+    --st-identicon-fill: #cbd5e1;
+    --st-identicon-warning-fill: #fef3c7;
+    --st-reception-filter: invert(84%) sepia(8%) saturate(380%) hue-rotate(176deg) brightness(95%) contrast(90%);
 }
 
-a:hover,a:focus,a.focus{
-    outline: none !important;
-}
-
-
-/* navbar */
-.navbar {
-    background-color: #333 !important;
-    border-color: #424242 !important;
-    border-top-width: 1px !important;
-    border-bottom-width: 1px !important;
-
-}
-
-.nav-tabs > li.active > a,
-.nav-tabs > li.active > a:hover,
-.nav-tabs > li.active > a:focus {
-  color: #3498db !important;
-  background-color: #424242 !important;
-  border: 1px solid #424242 !important;
-  border-bottom-color: transparent !important;
-  cursor: default;
-}
-
-.nav-tabs{
-    border-bottom: 1px solid #333;
-}
-
-.nav-tabs > li > a:hover,
-.nav-tabs > li > a:focus {
-  background-color: #424242 !important;
-  border-color: transparent !important;
-}
-
-
-.navbar-text, .dropdown>a, .dropdown-menu>li>a, .hidden-xs>a, .navbar-link {
-    color: #aaa !important;
-}
-
-.dropdown-menu {
-    border-color: #424242 !important;
-    border-width: 2px !important;
-    background-color: #222 !important;
-}
-
-.dropdown-menu>li>a:hover, .dropdown-menu>li>a:focus {
-    color: #fff !important;
-    background-color: #333 !important;
-}
-
-.open>.dropdown-toggle, .dropdown-toggle:hover {
-    border-color: #424242 !important;
-    background-color: #222 !important;
-}
-
-.divider {
-    background-color: #333 !important;
-    height: 2px !important;
-}
-
-li.hidden-xs:hover, .navbar-link:hover, .navbar-link:focus {
-    outline: none !important;
-    border-color: #424242 !important;
-    background-color: #222 !important;
-}
-
-.dropdown-menu>.active>a {
-    color: #fff !important;
-    background-color: #217dbb !important;
-}
-
-
-/* main panel */
-.panel {
-    background-color: #323232 !important;
-    border-width: 2px !important;
-}
-
-.panel-default {
-    border-color: #424242 !important;
-}
-
-.panel-default > .panel-heading {
-    color: #aaa !important;
-    border-color: #222 !important;
-    background-color: #3B3B3B !important;
-}
-.panel-warning > .panel-heading {
-    color: #222 !important;
-}
-
-.panel-progress {
-    background: #3498db;
-}
-
-.panel-footer {
-    background-color: #2D2D2D !important;
-    border-width: 0 !important;
-}
-
-.table-striped>tbody>tr:nth-of-type(odd) {
-    background-color: #2E2E2E !important;
-}
-
-.panel-group .panel-heading+.panel-collapse>.panel-body, .panel-group .panel-heading+.panel-collapse>.list-group {
-    border-top: 1px solid #424242 !important;
-}
-
-.identicon rect {
-    fill: #aaa;
-}
-
-.panel-warning .identicon rect {
-    fill: #222;
-}
-
-.panel-heading:hover, .panel-heading:focus {
-    text-decoration: none;
-}
-
-
-/* buttons */
-.btn {
-    border-radius: 3px !important;
-    border-width: 0px !important;
-}
-
-.btn:hover, .btn:focus, .btn.focus {
-    outline: none !important;
-}
-.btn-default {
-    color: #aaa !important;
-    background-color: #333 !important;
-}
-
-.btn-default:hover, .btn-default:focus, .btn-default.focus {
-    color: #fff !important;
-    background-color: #484848 !important;
-}
-
+/* Primary action contrast adjustment for dark backgrounds */
 .btn-primary {
-    background-color: #217dbb !important;
+    background-color: #0284c7;
+    border-color: #0369a1;
+    color: #ffffff;
 }
 
-.btn-primary:hover, .btn-primary:focus, .btn-primary.focus {
-    background-color: #3498db !important;
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary.focus {
+    background-color: #0369a1;
+    border-color: #075985;
+    color: #ffffff;
 }
 
 .btn-success {
-    color: #fff !important;
-    background-color: #198754 !important;
+    background-color: #15803d;
+    border-color: #166534;
+    color: #ffffff;
 }
 
-.btn-success:hover, .btn-success:focus, .btn-success.focus {
-    background-color: #146c43 !important;
+.btn-success:hover,
+.btn-success:focus,
+.btn-success.focus {
+    background-color: #166534;
+    border-color: #14532d;
+    color: #ffffff;
 }
 
 .btn-warning {
-    color: #fff !important;
-    background-color: #806700 !important;
+    background-color: #b45309;
+    border-color: #92400e;
+    color: #ffffff;
 }
 
-.btn-warning:hover, .btn-warning:focus, .btn-warning.focus {
-    background-color: #6c5700 !important;
+.btn-warning:hover,
+.btn-warning:focus,
+.btn-warning.focus {
+    background-color: #92400e;
+    border-color: #78350f;
+    color: #ffffff;
 }
 
 .btn-danger {
-    color: #fff !important;
-    background-color: #d62c1a !important;
+    background-color: #dc2626;
+    border-color: #b91c1c;
+    color: #ffffff;
 }
 
-.btn-danger:hover, .btn-danger:focus, .btn-danger.focus {
-    background-color: #b62516 !important;
+.btn-danger:hover,
+.btn-danger:focus,
+.btn-danger.focus {
+    background-color: #b91c1c;
+    border-color: #991b1b;
+    color: #ffffff;
 }
 
-
-/* modal dialogs */
-.modal-header {
-    border-bottom-color: #424242 !important;
+/* Date range picker dark styling */
+.daterangepicker {
+    background-color: var(--st-bg-surface);
+    border-color: var(--st-border);
+    color: var(--st-text-primary);
 }
 
-.modal-header:not(.alert) {
-    background-color: #3B3B3B;
+.daterangepicker .calendar-table {
+    background-color: var(--st-bg-surface);
+    border-color: var(--st-border-subtle);
 }
 
-.alert-info {
-    color: #222 !important;
+.daterangepicker td.off,
+.daterangepicker td.off.in-range,
+.daterangepicker td.off.start-date,
+.daterangepicker td.off.end-date {
+    background-color: var(--st-bg-surface-alt);
+    color: var(--st-text-disabled);
 }
 
-.alert-success,
-.alert-warning,
-.alert-danger {
-    color: #fff !important;
-}
-
-.alert-success {
-    background-color: #198754 !important;
-}
-
-.alert-warning {
-    background-color: #806700 !important;
-}
-
-.alert-danger {
-    background-color: #d62c1a !important;
-}
-
-.modal-content {
-    border-color: #666 !important;
-    border-width: 2px !important;
-    background-color: #272727 !important;
-}
-
-.modal-footer {
-    border-color: #303030 !important;
-    background-color: #2D2D2D !important;
-}
-
-.help-block {
-    color: #aaa !important;
-}
-
-.form-control {
-    color: #aaa !important;
-    border-color: #424242 !important;
-    background-color: #3B3B3B !important;
-}
-
-code.ng-binding{
-    color: #f99 !important;
-    background-color: #444 !important;
-}
-
-.well, .form-control[readonly="readonly"], .popover { /* read-only fields*/
-    border-color: #424242 !important;
-    background-color: #3B3B3B !important;
-}
-
-/* buttons for pagination */
-.pagination>li>a, .pagination>li>span {
-    background-color: #333 !important;
-    border-color: #484848 !important;
-}
-
-.pagination>li>a:hover, .pagination>li>a:focus, .pagination>li>a.focus {
-    background-color: #484848 !important;
-}
-
-
-/* progress bars */
-.progress-bar {
-    background-color: #217dbb !important;
-}
-
-.progress-bar-success {
-    background-color: #0A8522 !important;
-}
-
-.progress-bar-info {
-    background-color: #9b59b6 !important;
-}
-
-.progress-bar-warning {
-    background-color: #c29d0b !important;
-}
-
-.progress-bar-danger {
-    background-color: #d62c1a !important;
-}
-
-.progress .frontal {
-    color: #222;
-}
-
-.text-info {
-    color: #9a6dc0;
-}
-
-.text-primary {
-    color: #3fa9f0;
-}
-
-/*
- * Fancytree tweaks
- */
-
-.fancytree-container tr:hover,
-.fancytree-focused {
-    background-color: #424242;
-}
-
-/* Remote Devices 'connection type'-icon color set to #aaa */
-.reception {
-    filter: invert(77%) sepia(0%) saturate(724%) hue-rotate(146deg) brightness(91%) contrast(85%);
-}
-
-/* Disabled checkbox panels */
-
-.checkbox[disabled] {
-    background-color: #3B3B3B;
-}
-
-.checkbox[disabled] * {
-    color: #999999;
-}
-
-.checkbox[disabled] .help-block {
-    color: #999999 !important;
+.daterangepicker td.available:hover,
+.daterangepicker th.available:hover,
+.daterangepicker .ranges li:hover {
+    background-color: var(--st-bg-hover);
+    color: var(--st-text-primary);
 }
