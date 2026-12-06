@@ -197,36 +197,48 @@
           <div class="st-pin-settings-card">
             <div class="st-toolbar-row" style="margin-bottom: 10px;">
               <h4 style="margin: 0;"><span class="fas fa-lock" aria-hidden="true"></span>&nbsp;<span translate>Quick Lock PIN &amp; Session Guard</span></h4>
-              <span class="label" ng-class="quickLock.pinConfigured ? 'label-success' : 'label-default'">
-                <span ng-if="quickLock.pinConfigured" translate>PIN Enabled</span>
-                <span ng-if="!quickLock.pinConfigured" translate>Not Configured</span>
-              </span>
+              <div>
+                <span class="label" ng-class="quickLock.pinConfigured ? 'label-success' : 'label-default'">
+                  <span ng-if="quickLock.pinConfigured" translate>PIN Enabled</span>
+                  <span ng-if="!quickLock.pinConfigured" translate>Not Configured</span>
+                </span>
+                <span class="label label-info" ng-if="quickLock.viewerPinConfigured" translate>Viewer RBAC Active</span>
+              </div>
             </div>
-            <p class="help-block" translate>Protect the dashboard with a quick numeric PIN (4-12 digits) and optional automatic inactivity lock.</p>
+            <p class="help-block" translate>Protect the dashboard with an Admin PIN (4-12 digits) and an optional read-only Viewer PIN for operators.</p>
             <div class="row">
-              <div class="col-md-4">
+              <div class="col-md-3">
                 <div class="form-group">
                   <label for="AutoLockMinutes" translate>Auto-Lock After Inactivity (Minutes)</label>
-                  <input id="AutoLockMinutes" class="form-control st-ltr-value" type="number" min="0" max="1440" ng-model="tmpGUI.autoLockMinutes" />
+                  <input id="AutoLockMinutes" class="form-control st-ltr-value st-tabular" type="number" min="0" max="1440" ng-model="tmpGUI.autoLockMinutes" />
                   <p class="help-block" translate>Set 0 to disable automatic locking.</p>
                 </div>
               </div>
-              <div class="col-md-4" ng-if="quickLock.pinConfigured">
+              <div class="col-md-3" ng-if="quickLock.pinConfigured">
                 <div class="form-group">
                   <label for="QuickLockCurrentPin" translate>Current PIN</label>
                   <input id="QuickLockCurrentPin" class="form-control st-ltr-value" type="password" inputmode="numeric" autocomplete="off" ng-model="quickLockForm.currentPin" />
                 </div>
               </div>
-              <div class="col-md-4">
+              <div class="col-md-3">
                 <div class="form-group">
-                  <label for="QuickLockNewPin" translate>New PIN (4-12 digits)</label>
+                  <label for="QuickLockNewPin" translate>New Admin PIN (4-12 digits)</label>
                   <input id="QuickLockNewPin" class="form-control st-ltr-value" type="password" inputmode="numeric" autocomplete="off" ng-model="quickLockForm.newPin" />
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="form-group">
+                  <label for="QuickLockViewerPin" translate>Read-Only Viewer PIN (Optional)</label>
+                  <input id="QuickLockViewerPin" class="form-control st-ltr-value" type="password" inputmode="numeric" autocomplete="off" ng-model="quickLockForm.viewerPin" />
                 </div>
               </div>
             </div>
             <div class="st-backup-toolbar">
-              <button type="button" class="btn btn-sm btn-primary" ng-click="saveQuickLockPIN(false)" ng-disabled="quickLockForm.busy || !quickLockForm.newPin">
+              <button type="button" class="btn btn-sm btn-primary" ng-click="saveQuickLockPIN(false)" ng-disabled="quickLockForm.busy || (!quickLockForm.newPin && !quickLockForm.viewerPin)">
                 <span class="fas fa-key" aria-hidden="true"></span>&nbsp;<span translate>Save PIN</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-default" ng-click="openAuditTrail()">
+                <span class="fas fa-shield-alt" aria-hidden="true"></span>&nbsp;<span translate>Security Audit Trail</span>
               </button>
               <button type="button" class="btn btn-sm btn-default text-danger" ng-if="quickLock.pinConfigured" ng-click="saveQuickLockPIN(true)" ng-disabled="quickLockForm.busy">
                 <span class="fas fa-trash-alt" aria-hidden="true"></span>&nbsp;<span translate>Remove PIN</span>
@@ -238,6 +250,114 @@
             <div class="alert alert-danger" ng-if="quickLockForm.error" role="alert" style="margin-top: 10px; margin-bottom: 0;">
               {{ quickLockForm.error }}
             </div>
+          </div>
+          <hr/>
+          <div class="st-persistence-card">
+            <div class="st-toolbar-row" style="margin-bottom: 8px;">
+              <h4 style="margin: 0;"><span class="fas fa-bell" aria-hidden="true"></span>&nbsp;<span translate>Remote Operations Alerts (Telegram, Webhook, Email)</span></h4>
+              <label style="margin: 0;">
+                <input type="checkbox" ng-model="alertsForm.enabled" />
+                <span translate>Enable Remote Alerts</span>
+              </label>
+            </div>
+            <p class="help-block" translate>Dispatch notifications for conflicts, disk shortages, offline devices, or backup errors with automatic cooldown deduplication.</p>
+            <div class="row">
+              <div class="col-md-4">
+                <div class="form-group">
+                  <label for="AlertCooldownMinutes" translate>Deduplication Cooldown (Minutes)</label>
+                  <input id="AlertCooldownMinutes" class="form-control st-ltr-value st-tabular" type="number" min="1" max="1440" ng-model="alertsForm.cooldownMinutes" />
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="checkbox" style="margin-top: 28px;">
+                  <label><input type="checkbox" ng-model="alertsForm.telegram.enabled" /> <span translate>Telegram Bot</span></label>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="checkbox" style="margin-top: 28px;">
+                  <label><input type="checkbox" ng-model="alertsForm.webhook.enabled" /> <span translate>Webhook (HMAC-SHA256)</span></label>
+                </div>
+              </div>
+            </div>
+            <div class="row" ng-if="alertsForm.telegram.enabled">
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label for="TelegramBotToken" translate>Telegram Bot Token</label>
+                  <input id="TelegramBotToken" class="form-control st-ltr-value" type="password" autocomplete="off" ng-model="alertsForm.telegram.botToken" placeholder="123456:ABC…" />
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label for="TelegramChatID" translate>Telegram Chat ID</label>
+                  <input id="TelegramChatID" class="form-control st-ltr-value" type="text" autocomplete="off" ng-model="alertsForm.telegram.chatId" placeholder="-1001234567890" />
+                </div>
+              </div>
+            </div>
+            <div class="row" ng-if="alertsForm.webhook.enabled">
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label for="WebhookURL" translate>Webhook Endpoint URL</label>
+                  <input id="WebhookURL" class="form-control st-ltr-value" type="url" autocomplete="off" ng-model="alertsForm.webhook.url" placeholder="https://hooks.example.com/syncds" />
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label for="WebhookHMACSecret" translate>HMAC-SHA256 Secret (Optional)</label>
+                  <input id="WebhookHMACSecret" class="form-control st-ltr-value" type="password" autocomplete="off" ng-model="alertsForm.webhook.hmacSecret" />
+                </div>
+              </div>
+            </div>
+            <div class="checkbox">
+              <label><input type="checkbox" ng-model="alertsForm.email.enabled" /> <span translate>SMTP Email Alerts</span></label>
+            </div>
+            <div class="row" ng-if="alertsForm.email.enabled">
+              <div class="col-md-4">
+                <div class="form-group">
+                  <label for="AlertSMTPHost" translate>SMTP Host</label>
+                  <input id="AlertSMTPHost" class="form-control st-ltr-value" type="text" ng-model="alertsForm.email.smtpHost" placeholder="smtp.example.com" />
+                </div>
+              </div>
+              <div class="col-md-2">
+                <div class="form-group">
+                  <label for="AlertSMTPPort" translate>Port</label>
+                  <input id="AlertSMTPPort" class="form-control st-ltr-value st-tabular" type="number" ng-model="alertsForm.email.smtpPort" />
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="form-group">
+                  <label for="AlertEmailFrom" translate>From</label>
+                  <input id="AlertEmailFrom" class="form-control st-ltr-value" type="email" ng-model="alertsForm.email.from" />
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="form-group">
+                  <label for="AlertEmailTo" translate>To</label>
+                  <input id="AlertEmailTo" class="form-control st-ltr-value" type="text" ng-model="alertsForm.email.to" />
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label for="AlertSMTPUser" translate>SMTP Username</label>
+                  <input id="AlertSMTPUser" class="form-control st-ltr-value" type="text" autocomplete="off" ng-model="alertsForm.email.username" />
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label for="AlertSMTPPass" translate>SMTP Password</label>
+                  <input id="AlertSMTPPass" class="form-control st-ltr-value" type="password" autocomplete="off" ng-model="alertsForm.email.password" />
+                </div>
+              </div>
+            </div>
+            <div class="st-backup-toolbar">
+              <button type="button" class="btn btn-sm btn-primary" ng-click="saveAlertsConfig()" ng-disabled="alertsState.busy">
+                <span class="fas fa-save" aria-hidden="true"></span>&nbsp;<span translate>Save Alert Channels</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-default" ng-click="testAlertsConfig()" ng-disabled="alertsState.busy">
+                <span class="fas fa-paper-plane" aria-hidden="true"></span>&nbsp;<span translate>Send Test Alert</span>
+              </button>
+            </div>
+            <div class="alert alert-success" ng-if="alertsState.message" role="status" style="margin-top: 10px; margin-bottom: 0;">{{ alertsState.message }}</div>
+            <div class="alert alert-danger" ng-if="alertsState.error" role="alert" style="margin-top: 10px; margin-bottom: 0;">{{ alertsState.error }}</div>
           </div>
         </div>
 
@@ -367,13 +487,13 @@
               </span>
             </div>
             <div class="row" style="margin-bottom: 8px;">
-              <div class="col-sm-3"><input class="form-control input-sm" type="text" ng-model="bwScheduleDraft.name" placeholder="Work Hours" /></div>
-              <div class="col-sm-2"><input class="form-control input-sm st-ltr-value" type="text" ng-model="bwScheduleDraft.startHHMM" placeholder="08:00" /></div>
-              <div class="col-sm-2"><input class="form-control input-sm st-ltr-value" type="text" ng-model="bwScheduleDraft.endHHMM" placeholder="17:00" /></div>
-              <div class="col-sm-2"><input class="form-control input-sm st-ltr-value" type="number" min="0" ng-model="bwScheduleDraft.maxSendKbps" placeholder="Send KB/s" /></div>
+              <div class="col-sm-3"><input class="form-control input-sm" type="text" ng-model="bwScheduleDraft.name" placeholder="Work Hours" aria-label="{{ 'Rule Name' | translate }}" /></div>
+              <div class="col-sm-2"><input class="form-control input-sm st-ltr-value st-tabular" type="text" ng-model="bwScheduleDraft.startHHMM" placeholder="08:00" aria-label="Start HH:MM" /></div>
+              <div class="col-sm-2"><input class="form-control input-sm st-ltr-value st-tabular" type="text" ng-model="bwScheduleDraft.endHHMM" placeholder="17:00" aria-label="End HH:MM" /></div>
+              <div class="col-sm-2"><input class="form-control input-sm st-ltr-value st-tabular" type="number" min="0" ng-model="bwScheduleDraft.maxSendKbps" placeholder="Send KB/s" aria-label="{{ 'Send / Recv (KB/s)' | translate }}" /></div>
               <div class="col-sm-3">
                 <button type="button" class="btn btn-sm btn-default" ng-click="addBandwidthScheduleRule()">
-                  <span class="fas fa-plus"></span>&nbsp;<span translate>Add Rule</span>
+                  <span class="fas fa-plus" aria-hidden="true"></span>&nbsp;<span translate>Add Rule</span>
                 </button>
               </div>
             </div>
@@ -389,11 +509,11 @@
               </thead>
               <tbody>
                 <tr ng-repeat="rule in tmpBandwidthSchedules track by $index">
-                  <td><input type="checkbox" ng-model="rule.enabled" /></td>
-                  <td><input class="form-control input-sm" type="text" ng-model="rule.name" /></td>
-                  <td class="st-ltr-value">{{ rule.startHHMM }} - {{ rule.endHHMM }}</td>
-                  <td class="st-ltr-value">{{ rule.maxSendKbps }} / {{ rule.maxRecvKbps }}</td>
-                  <td><button type="button" class="btn btn-xs btn-danger" ng-click="removeBandwidthScheduleRule($index)"><span class="fas fa-trash"></span></button></td>
+                  <td><input type="checkbox" ng-model="rule.enabled" aria-label="{{ 'Enabled' | translate }}" /></td>
+                  <td><input class="form-control input-sm" type="text" ng-model="rule.name" aria-label="{{ 'Rule Name' | translate }}" /></td>
+                  <td class="st-ltr-value st-tabular">{{ rule.startHHMM }} - {{ rule.endHHMM }}</td>
+                  <td class="st-ltr-value st-tabular">{{ rule.maxSendKbps }} / {{ rule.maxRecvKbps }}</td>
+                  <td><button type="button" class="btn btn-xs btn-danger" ng-click="removeBandwidthScheduleRule($index)" aria-label="{{ 'Remove' | translate }}"><span class="fas fa-trash" aria-hidden="true"></span></button></td>
                 </tr>
               </tbody>
             </table>

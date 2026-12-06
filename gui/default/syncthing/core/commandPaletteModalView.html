@@ -1,0 +1,45 @@
+<modal id="commandPalette" status="default" icon="fas fa-search" heading="{{'Quick Command & Search (Ctrl+K)' | translate}}" large="no" close="yes">
+  <div class="modal-body st-cmd-palette-body">
+    <div class="input-group">
+      <span class="input-group-addon"><span class="fas fa-search" aria-hidden="true"></span></span>
+      <input id="commandPaletteInput"
+             type="text"
+             class="form-control"
+             ng-model="commandPalette.query"
+             ng-change="updateCommandPaletteResults()"
+             ng-keydown="onCommandPaletteKeyDown($event)"
+             placeholder="{{'Search folders, devices, conflicts, or actions…' | translate}}"
+             aria-label="{{'Search folders, devices, conflicts, or actions…' | translate}}"
+             autocomplete="off"
+             spellcheck="false" />
+    </div>
+
+    <div class="st-cmd-list" role="listbox" aria-label="{{'Search Results' | translate}}">
+      <button type="button"
+              class="st-cmd-item"
+              ng-repeat="item in commandPalette.filtered track by $index"
+              ng-class="{'is-active': $index === commandPalette.selectedIndex}"
+              ng-mouseenter="commandPalette.selectedIndex = $index"
+              ng-click="runPaletteItem(item)"
+              role="option"
+              aria-selected="{{$index === commandPalette.selectedIndex}}">
+        <span class="st-cmd-icon"><span class="{{item.icon}}" aria-hidden="true"></span></span>
+        <span class="st-cmd-text">
+          <strong class="st-cmd-title">{{item.title}}</strong>
+          <small class="st-cmd-sub text-muted st-ltr-value" ng-if="item.subtitle">{{item.subtitle}}</small>
+        </span>
+        <span class="st-cmd-meta">
+          <span class="label label-default">{{item.category}}</span>
+        </span>
+      </button>
+
+      <div class="st-cmd-empty text-muted text-center" ng-if="commandPalette.filtered.length === 0" translate>
+        No matching folders, devices, or commands found.
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer st-cmd-footer">
+    <span class="text-muted small st-ltr-value">↑↓ Navigate &middot; Enter Run &middot; Esc Close</span>
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal" translate>Close</button>
+  </div>
+</modal>

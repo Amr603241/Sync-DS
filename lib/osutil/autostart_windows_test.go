@@ -124,3 +124,64 @@ func TestRegistryAutoStartManager(t *testing.T) {
 		t.Fatalf("expected TrayEnabled=false after disable, got %+v err=%v", status, err)
 	}
 }
+
+func TestRegistryAutoStartManagerMachineTrayScope(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().UnixNano()
+	hkcuPath := fmt.Sprintf(`Software\SyncthingTestAutoStartUser_%d`, now)
+	hklmSimPath := fmt.Sprintf(`Software\SyncthingTestAutoStartMachine_%d`, now)
+	t.Cleanup(func() {
+		_ = registry.DeleteKey(registry.CURRENT_USER, hkcuPath)
+		_ = registry.DeleteKey(registry.CURRENT_USER, hklmSimPath)
+	})
+
+	mgr := &registryAutoStartManager{
+		keyPath:        hkcuPath,
+		machineRoot:    registry.CURRENT_USER,
+		machineKeyPath: hklmSimPath,
+		valueName:      "SyncDSTest",
+	}
+
+	ctx := context.Background()
+
+	// 1. Machine tray fallback visible even when HKCU has no entry (simulates Session 0 service visibility).
+	if err := mgr.SetMachineTrayEnabled(ctx, true, []string{`--home=C:\ProgramData\SyncDS`}); err != nil {
+		t.Fatalf("SetMachineTrayEnabled(true) failed: %v", err)
+	}
+	st, err := mgr.Status(ctx)
+	if err != nil {
+		t.Fatalf("Status after machine tray enable failed: %v", err)
+	}
+	if !st.TrayEnabled || st.TrayScope != "hklm_run" || !strings.Contains(st.TrayCommand, " tray ") {
+		t.Fatalf("expected TrayEnabled=true TrayScope=hklm_run, got %+v", st)
+	}
+
+	// 2. User HKCU tray entry takes precedence over HKLM for TrayScope.
+	if err := mgr.SetTrayEnabled(ctx, true, []string{`--home=C:\User\SyncDS`}); err != nil {
+		t.Fatalf("SetTrayEnabled(true) failed: %v", err)
+	}
+	st, err = mgr.Status(ctx)
+	if err != nil {
+		t.Fatalf("Status after HKCU tray enable failed: %v", err)
+	}
+	if !st.TrayEnabled || st.TrayScope != "hkcu_run" {
+		t.Fatalf("expected TrayScope=hkcu_run precedence, got %+v", st)
+	}
+
+	// 3. Disabling HKCU falls back to HKLM; disabling HKLM clears TrayEnabled.
+	if err := mgr.SetTrayEnabled(ctx, false, nil); err != nil {
+		t.Fatalf("SetTrayEnabled(false) failed: %v", err)
+	}
+	st, err = mgr.Status(ctx)
+	if err != nil || !st.TrayEnabled || st.TrayScope != "hklm_run" {
+		t.Fatalf("expected fallback to hklm_run after HKCU removal, got %+v err=%v", st, err)
+	}
+	if err := mgr.SetMachineTrayEnabled(ctx, false, nil); err != nil {
+		t.Fatalf("SetMachineTrayEnabled(false) failed: %v", err)
+	}
+	st, err = mgr.Status(ctx)
+	if err != nil || st.TrayEnabled || st.TrayScope != "" {
+		t.Fatalf("expected TrayEnabled=false TrayScope='', got %+v err=%v", st, err)
+	}
+}

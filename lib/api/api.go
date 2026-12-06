@@ -45,6 +45,7 @@ import (
 	"github.com/syncthing/syncthing/internal/db"
 	"github.com/syncthing/syncthing/internal/slogutil"
 	"github.com/syncthing/syncthing/lib/backup"
+	"github.com/syncthing/syncthing/lib/alerts"
 	"github.com/syncthing/syncthing/lib/build"
 	"github.com/syncthing/syncthing/lib/config"
 	"github.com/syncthing/syncthing/lib/connections"
@@ -55,6 +56,7 @@ import (
 	"github.com/syncthing/syncthing/lib/model"
 	"github.com/syncthing/syncthing/lib/osutil"
 	"github.com/syncthing/syncthing/lib/protocol"
+	"github.com/syncthing/syncthing/lib/security"
 	"github.com/syncthing/syncthing/lib/rand"
 	"github.com/syncthing/syncthing/lib/stats"
 	"github.com/syncthing/syncthing/lib/svcutil"
@@ -108,6 +110,8 @@ type service struct {
 	snapshotMgr     *backup.SnapshotManager
 	backupScheduler *backup.Scheduler
 	lockMgr         *quickLockManager
+	auditLog        *security.AuditLog
+	alertsDisp      *alerts.Dispatcher
 	transferHistory *stats.TransferHistory
 	snapshotMgrMu   sync.Mutex
 }

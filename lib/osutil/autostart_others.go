@@ -18,6 +18,11 @@ func DefaultAutoStartManager(_ string) AutoStartManager {
 	return unsupportedAutoStartManager{}
 }
 
+// DefaultAutoStartManagerForExecutable returns an AutoStartManager bound to exePath.
+func DefaultAutoStartManagerForExecutable(_, _ string) AutoStartManager {
+	return unsupportedAutoStartManager{}
+}
+
 func (unsupportedAutoStartManager) Status(_ context.Context) (AutoStartStatus, error) {
 	return AutoStartStatus{Supported: false}, nil
 }
@@ -27,5 +32,9 @@ func (unsupportedAutoStartManager) SetEnabled(_ context.Context, _ bool, _ []str
 }
 
 func (unsupportedAutoStartManager) SetTrayEnabled(_ context.Context, _ bool, _ []string) error {
+	return ErrAutoStartUnsupported
+}
+
+func (unsupportedAutoStartManager) SetMachineTrayEnabled(_ context.Context, _ bool, _ []string) error {
 	return ErrAutoStartUnsupported
 }

@@ -2,7 +2,7 @@ angular.module('syncthing.core')
     .config(function ($locationProvider) {
         $locationProvider.html5Mode({ enabled: true, requireBase: false }).hashPrefix('!');
     })
-    .controller('SyncthingController', function ($scope, $http, $location, LocaleService, Events, $filter, $q, $compile, $timeout, $rootScope, $translate, SyncDSUtils, SyncDSBackupService, SyncDSInviteService, SyncDSSecurityService, SyncDSInsightsService, SyncDSPersistenceService, SyncDSTelemetryService) {
+    .controller('SyncthingController', function ($scope, $http, $location, $controller, LocaleService, Events, $filter, $q, $compile, $timeout, $rootScope, $translate, SyncDSUtils, SyncDSBackupService, SyncDSInviteService, SyncDSSecurityService, SyncDSInsightsService, SyncDSPersistenceService, SyncDSTelemetryService) {
         'use strict';
 
         // private/helper definitions
@@ -136,35 +136,10 @@ angular.module('syncthing.core')
         $scope.progress = {};
         $scope.version = {};
         $scope.needed = {};
-        $scope.daemonStatus = {};
-        $scope.tmpPersistence = {};
-        $scope.origPersistence = {};
-        $scope.serviceActionBusy = false;
-        $scope.serviceActionMessage = '';
-        $scope.serviceActionError = '';
         $scope.folderSearchQuery = '';
         $scope.deviceSearchQuery = '';
         $scope.folderStatusFilter = 'all';
         $scope.deviceStatusFilter = 'all';
-        $scope.bandwidthProfileState = { profile: 'unlimited' };
-        $scope.localInvite = {};
-        $scope.inviteCopied = false;
-        $scope.invitePaste = { token: '' };
-        $scope.inviteBundle = { selected: {}, incomingFolders: [], accepted: {} };
-        $scope.ignorePresets = SyncDSTelemetryService.getIgnorePresets();
-        $scope.ignorePresetUndoStack = [];
-        $scope.ignorePresetMessage = '';
-        $scope.mobileDrawerOpen = false;
-        $scope.diagnosticsState = { loading: false, devices: [], error: '', filterDeviceID: '' };
-        $scope.activityState = { loading: false, items: [], category: 'all', error: '' };
-        $scope.selectedFolderTemplate = '';
-        $scope.backupScheduleStatus = null;
-        $scope.upgradeCheckBusy = false;
-        $scope.upgradeCheckError = '';
-        $scope.quickLock = { locked: false, pinConfigured: false, autoLockMinutes: 0, retryAfterSeconds: 0, unlockPin: '', busy: false, error: '' };
-        $scope.quickLockForm = { currentPin: '', newPin: '', busy: false, message: '', error: '' };
-        $scope.conflictsState = { loading: false, items: [], truncated: false, folderFilter: '', busyKey: '', error: '', message: '' };
-        $scope.analyticsState = { loading: false, days: 14, data: null, bars: [], error: '' };
         $scope.neededFolder = '';
         $scope.failed = {};
         $scope.localChanged = {};
@@ -783,16 +758,12 @@ angular.module('syncthing.core')
                 $scope.discoveryTotal = $scope.sizeOf(data.discoveryStatus);
 
                 refreshNoAuthWarning();
-                refreshDaemonStatus();
+                if ($scope.refreshDaemonStatus) {
+                    $scope.refreshDaemonStatus();
+                }
 
                 console.log("refreshSystem", data);
             }).error($scope.emitHTTPError);
-        }
-
-        function refreshDaemonStatus() {
-            return SyncDSPersistenceService.getDaemonStatus().then(function (data) {
-                $scope.daemonStatus = data;
-            });
         }
 
         $scope.isAuthEnabled = function () {
@@ -1928,43 +1899,8 @@ angular.module('syncthing.core')
             $scope.tmpRemoteIgnoredDevices = angular.copy($scope.config.remoteIgnoredDevices);
             $scope.tmpDevices = angular.copy($scope.config.devices);
 
-            $scope.serviceActionBusy = false;
-            $scope.serviceActionMessage = '';
-            $scope.serviceActionError = '';
-            $scope.backupState = {
-                busy: false,
-                message: '',
-                error: '',
-                confirmSnap: ''
-            };
-            $scope.backupExport = {
-                passphrase: '',
-                includeHttps: true
-            };
-            $scope.backupRestore = {
-                fileName: '',
-                dataBase64: '',
-                passphrase: '',
-                preview: null,
-                confirmArmed: false
-            };
-            $scope.backupSnapshots = {
-                dir: '',
-                enabled: !!($scope.tmpOptions && $scope.tmpOptions.autoBackupEnabled),
-                retention: ($scope.tmpOptions && $scope.tmpOptions.backupRetentionCount) || 10,
-                snapshots: []
-            };
-            $scope.rosterState = {
-                busy: false,
-                fileName: '',
-                dataRaw: '',
-                mode: 'merge',
-                preview: null,
-                message: '',
-                error: ''
-            };
-            $scope.refreshBackupSnapshots();
-            $scope.refreshBackupScheduleStatus();
+            $scope.initSettingsPersistence();
+            $scope.initSettingsFleet();
             $scope.quickLockForm = {
                 currentPin: '',
                 newPin: '',
@@ -1973,27 +1909,6 @@ angular.module('syncthing.core')
                 error: ''
             };
             $scope.refreshLockStatus();
-            $scope.origPersistence = {
-                autoStartEnabled: !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.enabled),
-                autoStartSupported: !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.supported),
-                autoStartCommand: ($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.command) || '',
-                trayAutoStartEnabled: !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.trayEnabled),
-                trayCommand: ($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.trayCommand) || '',
-                serviceSupported: !!($scope.daemonStatus.service && $scope.daemonStatus.service.supported),
-                serviceHomeMode: ''
-            };
-            $scope.tmpPersistence = angular.copy($scope.origPersistence);
-
-            refreshDaemonStatus().then(function () {
-                $scope.origPersistence.autoStartEnabled = !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.enabled);
-                $scope.origPersistence.autoStartSupported = !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.supported);
-                $scope.origPersistence.autoStartCommand = ($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.command) || '';
-                $scope.origPersistence.trayAutoStartEnabled = !!($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.trayEnabled);
-                $scope.origPersistence.trayCommand = ($scope.daemonStatus.autoStart && $scope.daemonStatus.autoStart.trayCommand) || '';
-                $scope.origPersistence.serviceSupported = !!($scope.daemonStatus.service && $scope.daemonStatus.service.supported);
-                $scope.tmpPersistence = angular.copy($scope.origPersistence);
-                $scope.tmpPersistence.serviceHomeMode = '';
-            });
             $scope.refreshBandwidthProfile();
 
             var targetTab = initialTab || '#settings-general';
@@ -2125,13 +2040,15 @@ angular.module('syncthing.core')
                             !!$scope.tmpPersistence.autoStartEnabled,
                             !!$scope.tmpPersistence.trayAutoStartEnabled
                         ).then(function () {
-                            return refreshDaemonStatus();
+                            return $scope.refreshDaemonStatus ? $scope.refreshDaemonStatus() : $q.when();
                         }).catch($scope.emitHTTPError)
                     );
                 }
 
                 $q.all(savePromises).then(function () {
-                    refreshDaemonStatus();
+                    if ($scope.refreshDaemonStatus) {
+                        $scope.refreshDaemonStatus();
+                    }
                     if (themeChanged) {
                         document.location.reload(true);
                     } else {
@@ -2143,58 +2060,6 @@ angular.module('syncthing.core')
                 $('#settings').off('hide.bs.modal');
                 hideModal('#settings');
             }
-        };
-
-        $scope.manageWindowsService = function (action) {
-            $scope.serviceActionBusy = true;
-            $scope.serviceActionMessage = '';
-            $scope.serviceActionError = '';
-            var needsElevation = !($scope.daemonStatus && $scope.daemonStatus.canManageService);
-            var serviceHomeMode = ($scope.tmpPersistence && $scope.tmpPersistence.serviceHomeMode) || '';
-
-            function pollHandoffHealth(attemptsLeft) {
-                if (attemptsLeft <= 0) {
-                    refreshDaemonStatus();
-                    return;
-                }
-                $timeout(function () {
-                    $http.get(urlbase + '/noauth/health').then(function () {
-                        refreshDaemonStatus();
-                        $scope.serviceActionMessage = $translate.instant('SyncDS Windows service is now running.');
-                    }, function () {
-                        pollHandoffHealth(attemptsLeft - 1);
-                    });
-                }, 600);
-            }
-
-            SyncDSPersistenceService.manageWindowsService(action, needsElevation, serviceHomeMode).then(function (data) {
-                $scope.daemonStatus = data;
-                if (data && data.handoffRestarting) {
-                    $scope.serviceActionMessage = $translate.instant('Handing off control to SyncDS Windows Service...');
-                    pollHandoffHealth(25);
-                } else if (data && data.elevationRequested) {
-                    $scope.serviceActionMessage = $translate.instant('Windows service updated successfully via UAC elevation.');
-                    $timeout(refreshDaemonStatus, 800);
-                } else {
-                    $scope.serviceActionMessage = $translate.instant('Windows service state updated.');
-                }
-            }, function (errResp) {
-                var d = errResp && errResp.data;
-                var msg = '';
-                if (d && d.elevationCancelled) {
-                    msg = $translate.instant('Windows UAC prompt was cancelled. Please approve administrator elevation to manage the background service.');
-                } else if (d && (d.output || d.error)) {
-                    msg = d.output ? (d.error + ' — ' + d.output) : d.error;
-                } else if (typeof d === 'string' && d.trim()) {
-                    msg = d.trim();
-                } else {
-                    msg = $translate.instant('Failed to manage Windows service.');
-                }
-                $scope.serviceActionError = msg;
-                refreshDaemonStatus();
-            }).finally(function () {
-                $scope.serviceActionBusy = false;
-            });
         };
 
         $scope.saveAdvanced = function () {
@@ -4331,737 +4196,15 @@ angular.module('syncthing.core')
             }
         };
 
-        var extractHttpErrorMessage = SyncDSUtils.extractHttpErrorMessage;
-
-        $scope.refreshBackupSnapshots = function () {
-            return SyncDSBackupService.listSnapshots().then(function (data) {
-                $scope.backupSnapshots = data;
-            }, function (err) {
-                if ($scope.backupState) {
-                    $scope.backupState.error = extractHttpErrorMessage(err);
-                }
-            });
+        var syncdsHost = {
+            showModal: showModal,
+            hideModal: hideModal,
+            refreshConfig: refreshConfig,
+            setRestarting: function (v) { restarting = !!v; }
         };
-
-        $scope.createManualSnapshot = function () {
-            $scope.backupState.busy = true;
-            $scope.backupState.message = '';
-            $scope.backupState.error = '';
-            SyncDSBackupService.createSnapshot().then(function () {
-                $scope.backupState.message = $translate.instant('Local recovery snapshot created.');
-                return $scope.refreshBackupSnapshots();
-            }, function (err) {
-                $scope.backupState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.backupState.busy = false;
-            });
-        };
-
-        $scope.restoreSnapshot = function (name) {
-            if (!name) { return; }
-            $scope.backupState.busy = true;
-            $scope.backupState.confirmSnap = '';
-            $scope.backupState.message = '';
-            $scope.backupState.error = '';
-            SyncDSBackupService.restoreSnapshot(name).then(function () {
-                $scope.backupState.message = $translate.instant('Snapshot restored successfully. Sync DS is restarting…');
-                hideModal('#settings');
-                $scope.restarting = true;
-                showModal('#restarting');
-            }, function (err) {
-                $scope.backupState.error = extractHttpErrorMessage(err);
-                $scope.backupState.busy = false;
-            });
-        };
-
-        $scope.deleteSnapshot = function (name) {
-            if (!name) { return; }
-            $scope.backupState.busy = true;
-            $scope.backupState.message = '';
-            $scope.backupState.error = '';
-            SyncDSBackupService.deleteSnapshot(name).then(function () {
-                return $scope.refreshBackupSnapshots();
-            }, function (err) {
-                $scope.backupState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.backupState.busy = false;
-            });
-        };
-
-        $scope.exportBackupBundle = function () {
-            $scope.backupState.busy = true;
-            $scope.backupState.message = '';
-            $scope.backupState.error = '';
-            var payload = {
-                passphrase: ($scope.backupExport && $scope.backupExport.passphrase) || '',
-                includeHttps: !($scope.backupExport && $scope.backupExport.includeHttps === false)
-            };
-            SyncDSBackupService.exportBundle(payload).then(function () {
-                $scope.backupState.message = $translate.instant('Backup bundle exported successfully.');
-            }, function (err) {
-                $scope.backupState.error = SyncDSUtils.parseArrayBufferError(err, extractHttpErrorMessage(err));
-            }).finally(function () {
-                $scope.backupState.busy = false;
-            });
-        };
-
-        $scope.triggerBackupFileSelect = function () {
-            var input = document.getElementById('backupRestoreFileInput');
-            if (input) { input.value = ''; input.click(); }
-        };
-
-        $scope.onBackupFileSelected = function (inputEl) {
-            if (!inputEl || !inputEl.files || !inputEl.files.length) { return; }
-            var file = inputEl.files[0];
-            var reader = new FileReader();
-            reader.onload = function (ev) {
-                $scope.$apply(function () {
-                    var result = (ev && ev.target && ev.target.result) || '';
-                    var commaIdx = result.indexOf(',');
-                    $scope.backupRestore.fileName = file.name;
-                    $scope.backupRestore.dataBase64 = commaIdx >= 0 ? result.slice(commaIdx + 1) : result;
-                    $scope.backupRestore.preview = null;
-                    $scope.backupRestore.confirmArmed = false;
-                    $scope.backupState.error = '';
-                    $scope.backupState.message = '';
-                });
-            };
-            reader.readAsDataURL(file);
-        };
-
-        $scope.inspectBackupBundle = function () {
-            if (!$scope.backupRestore.dataBase64) { return; }
-            $scope.backupState.busy = true;
-            $scope.backupState.message = '';
-            $scope.backupState.error = '';
-            $scope.backupRestore.preview = null;
-            SyncDSBackupService.inspectBundle($scope.backupRestore.dataBase64, $scope.backupRestore.passphrase).then(function (data) {
-                $scope.backupRestore.preview = data;
-            }, function (err) {
-                $scope.backupState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.backupState.busy = false;
-            });
-        };
-
-        $scope.restoreBackupBundle = function () {
-            if (!$scope.backupRestore.dataBase64) { return; }
-            $scope.backupState.busy = true;
-            $scope.backupState.message = '';
-            $scope.backupState.error = '';
-            $scope.backupRestore.confirmArmed = false;
-            SyncDSBackupService.restoreBundle($scope.backupRestore.dataBase64, $scope.backupRestore.passphrase).then(function () {
-                $scope.backupState.message = $translate.instant('Backup restored successfully. Sync DS is restarting…');
-                hideModal('#settings');
-                $scope.restarting = true;
-                showModal('#restarting');
-            }, function (err) {
-                $scope.backupState.error = extractHttpErrorMessage(err);
-                $scope.backupState.busy = false;
-            });
-        };
-
-        $scope.downloadConnectionProfile = function () {
-            SyncDSInviteService.downloadProfile($scope.myID).catch($scope.emitHTTPError);
-        };
-
-        $scope.deployKitState = { serviceHomeMode: 'shared', busy: false, message: '', error: '' };
-        $scope.downloadMultiPCDeployKit = function () {
-            $scope.deployKitState.busy = true;
-            $scope.deployKitState.message = '';
-            $scope.deployKitState.error = '';
-            var folderIds = [];
-            if ($scope.inviteBundle && $scope.inviteBundle.selected) {
-                Object.keys($scope.inviteBundle.selected).forEach(function (fid) {
-                    if ($scope.inviteBundle.selected[fid]) {
-                        folderIds.push(fid);
-                    }
-                });
-            }
-            SyncDSInviteService.downloadDeployKit(folderIds, $scope.deployKitState.serviceHomeMode).then(function () {
-                $scope.deployKitState.message = $translate.instant('Downloaded SyncDS-Deploy.ps1. Run as Administrator on any new Windows PC.');
-            }, function (err) {
-                $scope.deployKitState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.deployKitState.busy = false;
-            });
-        };
-
-        $scope.triggerProfileImport = function () {
-            var input = document.getElementById('profileFileInput');
-            if (input) { input.value = ''; input.click(); }
-        };
-
-        $scope.onProfileFileSelected = function (inputEl) {
-            if (!inputEl || !inputEl.files || !inputEl.files.length) { return; }
-            var reader = new FileReader();
-            reader.onload = function (ev) {
-                $scope.$apply(function () {
-                    $scope.profileImportMessage = '';
-                    $scope.profileImportError = '';
-                    try {
-                        var parsed = JSON.parse((ev && ev.target && ev.target.result) || '{}');
-                        if (!parsed || !parsed.deviceID || typeof parsed.deviceID !== 'string') {
-                            $scope.profileImportError = $translate.instant('Selected file is not a valid Sync DS connection profile.');
-                            return;
-                        }
-                        $scope.currentDevice.deviceID = parsed.deviceID;
-                        if (parsed.name) { $scope.currentDevice.name = parsed.name; }
-                        if (Array.isArray(parsed.addresses) && parsed.addresses.length > 0) {
-                            $scope.currentDevice._addressesStr = parsed.addresses.join(', ');
-                        }
-                        if ($scope.deviceEditor && $scope.deviceEditor.deviceID) {
-                            $scope.deviceEditor.deviceID.$setViewValue(parsed.deviceID);
-                            $scope.deviceEditor.deviceID.$render();
-                            $scope.deviceEditor.deviceID.$setDirty();
-                        }
-                        $scope.profileImportMessage = $translate.instant('Connection profile loaded. Review settings and click Save.');
-                    } catch (e) {
-                        $scope.profileImportError = $translate.instant('Could not parse connection profile JSON.');
-                    }
-                });
-            };
-            reader.readAsText(inputEl.files[0], 'utf-8');
-        };
-
-        $scope.deviceLinkKind = function (deviceCfg) {
-            return SyncDSInviteService.deviceLinkKind(deviceCfg, $scope.connections);
-        };
-
-        $scope.setQuickTheme = function (theme) {
-            if (!theme || ($scope.config && $scope.config.gui && $scope.config.gui.theme === theme)) { return; }
-            SyncDSPersistenceService.setTheme(theme).then(function () {
-                document.location.reload(true);
-            }, $scope.emitHTTPError);
-        };
-
-        $scope.bwScheduleDraft = { name: 'Work Hours', startHHMM: '08:00', endHHMM: '17:00', maxSendKbps: 2048, maxRecvKbps: 5120 };
-        $scope.bwScheduleState = { busy: false, message: '', error: '' };
-
-        $scope.refreshBandwidthProfile = function () {
-            return SyncDSPersistenceService.getBandwidthProfile().then(function (data) {
-                $scope.bandwidthProfileState = data;
-                $scope.tmpBandwidthSchedules = angular.copy((data && data.schedules) || []);
-            });
-        };
-
-        $scope.addBandwidthScheduleRule = function () {
-            if (!Array.isArray($scope.tmpBandwidthSchedules)) {
-                $scope.tmpBandwidthSchedules = [];
-            }
-            var d = $scope.bwScheduleDraft || {};
-            $scope.tmpBandwidthSchedules.push({
-                id: 'rule-' + Date.now(),
-                name: d.name || 'Work Hours',
-                enabled: true,
-                days: [0, 1, 2, 3, 4],
-                startHHMM: d.startHHMM || '08:00',
-                endHHMM: d.endHHMM || '17:00',
-                maxSendKbps: parseInt(d.maxSendKbps, 10) || 0,
-                maxRecvKbps: parseInt(d.maxRecvKbps, 10) || 0,
-                profile: 'custom'
-            });
-        };
-
-        $scope.removeBandwidthScheduleRule = function (idx) {
-            if (Array.isArray($scope.tmpBandwidthSchedules)) {
-                $scope.tmpBandwidthSchedules.splice(idx, 1);
-            }
-        };
-
-        $scope.saveBandwidthSchedules = function () {
-            $scope.bwScheduleState.busy = true;
-            $scope.bwScheduleState.message = '';
-            $scope.bwScheduleState.error = '';
-            SyncDSPersistenceService.saveBandwidthSchedule($scope.tmpBandwidthSchedules || []).then(function (data) {
-                $scope.bandwidthProfileState = data;
-                $scope.tmpBandwidthSchedules = angular.copy((data && data.schedules) || []);
-                $scope.bwScheduleState.message = $translate.instant('Bandwidth schedule rules saved.');
-            }, function (err) {
-                $scope.bwScheduleState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.bwScheduleState.busy = false;
-            });
-        };
-
-        $scope.snoozeBandwidthSchedule = function (minutes) {
-            $scope.bwScheduleState.busy = true;
-            $scope.bwScheduleState.error = '';
-            SyncDSPersistenceService.saveBandwidthSchedule(null, minutes).then(function (data) {
-                $scope.bandwidthProfileState = data;
-                $scope.bwScheduleState.message = minutes > 0
-                    ? $translate.instant('Scheduled throttling snoozed for 1 hour.')
-                    : $translate.instant('Bandwidth schedule snooze cleared.');
-            }, function (err) {
-                $scope.bwScheduleState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.bwScheduleState.busy = false;
-            });
-        };
-
-        $scope.setBandwidthProfile = function (profile) {
-            if (!profile) { return; }
-            SyncDSPersistenceService.setBandwidthProfile(profile).then(function (data) {
-                $scope.bandwidthProfileState = data;
-                refreshConfig();
-            }, $scope.emitHTTPError);
-        };
-
-        $scope.copyInviteToken = function (event) {
-            if (!$scope.localInvite || !$scope.localInvite.inviteToken) { return; }
-            $scope.copyToClipboard(event, $scope.localInvite.inviteToken);
-            $scope.inviteCopied = true;
-            $timeout(function () { $scope.inviteCopied = false; }, 2200);
-        };
-
-        $scope.quickShareInvite = function (event) {
-            if (!$scope.localInvite || !$scope.localInvite.inviteToken) { return; }
-            if (navigator.share) {
-                navigator.share({
-                    title: 'Sync DS - ' + ($scope.localInvite.name || $scope.thisDeviceName()),
-                    text: $scope.localInvite.inviteToken
-                }).catch(function () {
-                    $scope.copyInviteToken(event);
-                });
-                return;
-            }
-            $scope.copyInviteToken(event);
-        };
-
-        $scope.onInviteTokenInputChange = function () {
-            if ($scope.invitePaste && $scope.invitePaste.token && $scope.invitePaste.token.trim().indexOf('STINV1-') === 0) {
-                $scope.applyInviteToken(false);
-            }
-        };
-
-        $scope.applyInviteToken = function (autoSave) {
-            var token = ($scope.invitePaste && $scope.invitePaste.token) || '';
-            if (!token.trim()) { return; }
-            $scope.profileImportMessage = '';
-            $scope.profileImportError = '';
-            SyncDSInviteService.parseInviteToken(token).then(function (parsed) {
-                if (!parsed || !parsed.id) {
-                    $scope.profileImportError = $translate.instant('Invalid invite token.');
-                    return;
-                }
-                if (parsed.id === $scope.myID) {
-                    $scope.profileImportError = $translate.instant('This invite token belongs to the current device.');
-                    return;
-                }
-                $scope.currentDevice.deviceID = parsed.id;
-                if (parsed.n && !$scope.currentDevice.name) { $scope.currentDevice.name = parsed.n; }
-                if (Array.isArray(parsed.a) && parsed.a.length > 0) {
-                    $scope.currentDevice._addressesStr = parsed.a.join(', ');
-                }
-                if ($scope.deviceEditor && $scope.deviceEditor.deviceID) {
-                    $scope.deviceEditor.deviceID.$setViewValue(parsed.id);
-                    $scope.deviceEditor.deviceID.$render();
-                    $scope.deviceEditor.deviceID.$setDirty();
-                }
-                $scope.inviteBundle.incomingFolders = Array.isArray(parsed.f) ? parsed.f : [];
-                $scope.inviteBundle.accepted = {};
-                $scope.profileImportMessage = $translate.instant('Invite token applied. Device details are ready.');
-                if (autoSave && $scope.inviteBundle.incomingFolders.length === 0) {
-                    $timeout(function () { $scope.saveDevice(); }, 220);
-                }
-            }, function (err) {
-                $scope.profileImportError = extractHttpErrorMessage(err);
-            });
-        };
-
-        $scope.exportDeviceRoster = function () {
-            $scope.rosterState.busy = true;
-            $scope.rosterState.message = '';
-            $scope.rosterState.error = '';
-            SyncDSBackupService.exportDeviceRoster().then(function () {
-                $scope.rosterState.message = $translate.instant('Paired devices roster exported successfully.');
-            }, function (err) {
-                $scope.rosterState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.rosterState.busy = false;
-            });
-        };
-
-        $scope.triggerRosterFileSelect = function () {
-            var input = document.getElementById('rosterImportFileInput');
-            if (input) { input.value = ''; input.click(); }
-        };
-
-        $scope.onRosterFileSelected = function (inputEl) {
-            if (!inputEl || !inputEl.files || !inputEl.files.length) { return; }
-            var file = inputEl.files[0];
-            var reader = new FileReader();
-            reader.onload = function (ev) {
-                $scope.$apply(function () {
-                    $scope.rosterState.fileName = file.name;
-                    $scope.rosterState.dataRaw = (ev && ev.target && ev.target.result) || '';
-                    $scope.rosterState.preview = null;
-                    $scope.rosterState.message = '';
-                    $scope.rosterState.error = '';
-                });
-            };
-            reader.readAsText(file, 'utf-8');
-        };
-
-        $scope.inspectDeviceRoster = function () {
-            if (!$scope.rosterState.dataRaw) { return; }
-            $scope.rosterState.busy = true;
-            $scope.rosterState.message = '';
-            $scope.rosterState.error = '';
-            SyncDSBackupService.importDeviceRoster($scope.rosterState.dataRaw, $scope.rosterState.mode, true).then(function (data) {
-                $scope.rosterState.preview = data;
-            }, function (err) {
-                $scope.rosterState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.rosterState.busy = false;
-            });
-        };
-
-        $scope.importDeviceRoster = function () {
-            if (!$scope.rosterState.dataRaw) { return; }
-            $scope.rosterState.busy = true;
-            $scope.rosterState.message = '';
-            $scope.rosterState.error = '';
-            SyncDSBackupService.importDeviceRoster($scope.rosterState.dataRaw, $scope.rosterState.mode, false).then(function (r) {
-                $scope.rosterState.message = $translate.instant('Device roster imported: {%added%} added, {%updated%} updated.', {
-                    added: r.added || 0,
-                    updated: r.updated || 0
-                });
-                $scope.rosterState.preview = null;
-                refreshConfig();
-                $scope.refreshBackupSnapshots();
-            }, function (err) {
-                $scope.rosterState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.rosterState.busy = false;
-            });
-        };
-
-        $scope.openDeviceDiagnostics = function (deviceID) {
-            $scope.refreshDeviceDiagnostics(deviceID || '');
-            showModal('#deviceDiagnostics');
-        };
-
-        $scope.portDiagState = { loading: false, report: null, message: '', error: '' };
-        $scope.storageHealthState = { loading: false, report: null, pruneResult: null, error: '' };
-
-        $scope.refreshDeviceDiagnostics = function (deviceID) {
-            $scope.diagnosticsState.loading = true;
-            $scope.diagnosticsState.error = '';
-            $scope.diagnosticsState.filterDeviceID = deviceID || '';
-            SyncDSInsightsService.getDeviceDiagnostics(deviceID).then(function (devices) {
-                $scope.diagnosticsState.devices = devices;
-            }, function (err) {
-                $scope.diagnosticsState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.diagnosticsState.loading = false;
-            });
-
-            $scope.portDiagState.loading = true;
-            SyncDSInsightsService.getPortDiagnostics().then(function (rep) {
-                $scope.portDiagState.report = rep;
-            }).finally(function () {
-                $scope.portDiagState.loading = false;
-            });
-        };
-
-        $scope.resolveGUIPortConflict = function (targetPort) {
-            $scope.portDiagState.loading = true;
-            $scope.portDiagState.message = '';
-            $scope.portDiagState.error = '';
-            SyncDSInsightsService.resolveGUIPort(targetPort).then(function (res) {
-                $scope.portDiagState.message = $translate.instant('GUI port updated to {%url%}. Restart Sync DS to bind the new port.', { url: res.url || res.address });
-            }, function (err) {
-                $scope.portDiagState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.portDiagState.loading = false;
-            });
-        };
-
-        $scope.openActivityModal = function () {
-            $scope.refreshActivityFeed();
-            showModal('#activityFeed');
-        };
-
-        $scope.refreshActivityFeed = function () {
-            $scope.activityState.loading = true;
-            $scope.activityState.error = '';
-            SyncDSInsightsService.getActivityFeed(60).then(function (items) {
-                $scope.activityState.items = items;
-            }, function (err) {
-                $scope.activityState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.activityState.loading = false;
-            });
-        };
-
-        $scope.filteredActivityItems = function () {
-            var items = ($scope.activityState && $scope.activityState.items) || [];
-            var cat = ($scope.activityState && $scope.activityState.category) || 'all';
-            if (cat === 'all') { return items; }
-            return items.filter(function (it) { return it.category === cat; });
-        };
-
-        $scope.folderETA = function (folder) {
-            return SyncDSTelemetryService.folderETA(folder, $scope.model, $scope.connectionsTotal);
-        };
-
-        $scope.deviceETA = function (deviceCfg) {
-            return SyncDSTelemetryService.deviceETA(deviceCfg, $scope.completion, $scope.connections);
-        };
-
-        $scope.applyFolderTemplate = function (templateId) {
-            $scope.selectedFolderTemplate = templateId;
-            SyncDSTelemetryService.applyFolderTemplate($scope.currentFolder, templateId, $scope.setDefaultsForFolderType);
-        };
-
-        $scope.refreshBackupScheduleStatus = function () {
-            return SyncDSBackupService.getScheduleStatus().then(function (data) {
-                $scope.backupScheduleStatus = data;
-            });
-        };
-
-        $scope.runScheduledBackupNow = function () {
-            $scope.backupState.busy = true;
-            $scope.backupState.message = '';
-            $scope.backupState.error = '';
-            SyncDSBackupService.runScheduleNow().then(function (data) {
-                $scope.backupScheduleStatus = data || $scope.backupScheduleStatus;
-                $scope.backupState.message = $translate.instant('Scheduled backup completed successfully.');
-            }, function (err) {
-                $scope.backupState.error = extractHttpErrorMessage(err);
-                $scope.refreshBackupScheduleStatus();
-            }).finally(function () {
-                $scope.backupState.busy = false;
-            });
-        };
-
-        $scope.checkUpgradeNow = function () {
-            $scope.upgradeCheckBusy = true;
-            $scope.upgradeCheckError = '';
-            return SyncDSInsightsService.checkUpgrade().then(function (data) {
-                $scope.upgradeInfo = data;
-            }, function (err) {
-                $scope.upgradeCheckError = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.upgradeCheckBusy = false;
-            });
-        };
-
-        $scope.openUpgradeFromSettings = function () { hideModal('#settings'); showModal('#upgrade'); };
-        $scope.openUpgradeFromCenter = function () { hideModal('#notificationCenter'); showModal('#upgrade'); };
-        $scope.openSettingsFromCenter = function (tab) { hideModal('#notificationCenter'); $scope.showSettings(tab || '#settings-general'); };
-
-        $scope.notificationCenterCount = function () {
-            var count = 0;
-            if ($scope.pendingDevices) { count += Object.keys($scope.pendingDevices).length; }
-            if ($scope.pendingFolders) {
-                for (var fid in $scope.pendingFolders) {
-                    if ($scope.pendingFolders[fid] && $scope.pendingFolders[fid].offeredBy) {
-                        count += Object.keys($scope.pendingFolders[fid].offeredBy).length;
-                    }
-                }
-            }
-            if ($scope.upgradeInfo && ($scope.upgradeInfo.newer || $scope.upgradeInfo.majorNewer)) { count += 1; }
-            if ($scope.backupScheduleStatus && $scope.backupScheduleStatus.lastError) { count += 1; }
-            if ($scope.errorList) { count += $scope.errorList().length; }
-            return count;
-        };
-
-        $scope.refreshNotificationCenter = function () {
-            $scope.refreshBackupScheduleStatus();
-            $scope.checkUpgradeNow();
-        };
-
-        $scope.openNotificationCenter = function () {
-            $scope.refreshBackupScheduleStatus();
-            showModal('#notificationCenter');
-        };
-
-        function applyLockStatus(data) {
-            if (!data) { return; }
-            $scope.quickLock.locked = !!data.locked;
-            $scope.quickLock.pinConfigured = !!data.pinConfigured;
-            $scope.quickLock.autoLockMinutes = data.autoLockMinutes || 0;
-            $scope.quickLock.retryAfterSeconds = data.retryAfterSeconds || 0;
-        }
-
-        $scope.refreshLockStatus = function () {
-            return SyncDSSecurityService.getStatus().then(applyLockStatus, function () {});
-        };
-
-        $scope.lockGUI = function () {
-            $scope.quickLock.error = '';
-            $scope.quickLock.unlockPin = '';
-            return SyncDSSecurityService.lock().then(function (data) {
-                applyLockStatus(data);
-                $scope.quickLock.locked = true;
-            }, function (err) {
-                $scope.quickLock.error = extractHttpErrorMessage(err);
-            });
-        };
-
-        $scope.unlockGUI = function () {
-            if (!$scope.quickLock.unlockPin || $scope.quickLock.busy) { return; }
-            $scope.quickLock.busy = true;
-            $scope.quickLock.error = '';
-            SyncDSSecurityService.unlock($scope.quickLock.unlockPin).then(function (data) {
-                applyLockStatus(data);
-                $scope.quickLock.locked = false;
-                $scope.quickLock.unlockPin = '';
-                $scope.quickLock.retryAfterSeconds = 0;
-                $scope.refresh();
-            }, function (err) {
-                $scope.quickLock.error = extractHttpErrorMessage(err);
-                $scope.quickLock.unlockPin = '';
-                $scope.refreshLockStatus();
-            }).finally(function () {
-                $scope.quickLock.busy = false;
-            });
-        };
-
-        $scope.saveQuickLockPIN = function (clearPin) {
-            $scope.quickLockForm.busy = true;
-            $scope.quickLockForm.message = '';
-            $scope.quickLockForm.error = '';
-            var payload = {
-                currentPin: $scope.quickLockForm.currentPin || '',
-                newPin: clearPin ? '' : ($scope.quickLockForm.newPin || '')
-            };
-            if ($scope.tmpGUI && typeof $scope.tmpGUI.autoLockMinutes === 'number') {
-                payload.autoLockMinutes = $scope.tmpGUI.autoLockMinutes;
-            }
-            SyncDSSecurityService.savePin(payload).then(function (data) {
-                applyLockStatus(data);
-                $scope.quickLockForm.currentPin = '';
-                $scope.quickLockForm.newPin = '';
-                $scope.quickLockForm.message = clearPin
-                    ? $translate.instant('Quick Lock PIN removed.')
-                    : $translate.instant('Quick Lock PIN updated.');
-            }, function (err) {
-                $scope.quickLockForm.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.quickLockForm.busy = false;
-            });
-        };
-
-        $scope.openConflictManager = function (folderID) {
-            $scope.conflictsState.folderFilter = folderID || '';
-            $scope.conflictsState.message = '';
-            $scope.conflictsState.error = '';
-            showModal('#conflictManager');
-            $scope.refreshConflicts();
-        };
-
-        $scope.refreshConflicts = function () {
-            $scope.conflictsState.loading = true;
-            $scope.conflictsState.error = '';
-            return SyncDSInsightsService.getConflicts().then(function (data) {
-                $scope.conflictsState.items = data.conflicts || [];
-                $scope.conflictsState.truncated = !!data.truncated;
-            }, function (err) {
-                $scope.conflictsState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.conflictsState.loading = false;
-            });
-        };
-
-        $scope.filteredConflicts = function () {
-            var items = $scope.conflictsState.items || [];
-            var filter = $scope.conflictsState.folderFilter;
-            if (!filter) { return items; }
-            return items.filter(function (item) { return item.folderID === filter; });
-        };
-
-        $scope.resolveConflict = function (item, action) {
-            $scope.conflictsState.busyKey = item.folderID + ':' + item.conflictPath;
-            $scope.conflictsState.error = '';
-            $scope.conflictsState.message = '';
-            SyncDSInsightsService.resolveConflict(item.folderID, item.conflictPath, action).then(function () {
-                $scope.conflictsState.message = action === 'keep_conflict'
-                    ? $translate.instant('Conflict file promoted as the active file.')
-                    : $translate.instant('Conflict file deleted.');
-                $scope.refreshConflicts();
-            }, function (err) {
-                $scope.conflictsState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.conflictsState.busyKey = '';
-            });
-        };
-
-        $scope.openAnalyticsModal = function () {
-            showModal('#analyticsModal');
-            $scope.refreshAnalytics($scope.analyticsState.days || 14);
-        };
-
-        $scope.refreshAnalytics = function (days) {
-            var windowDays = days || $scope.analyticsState.days || 14;
-            $scope.analyticsState.days = windowDays;
-            $scope.analyticsState.loading = true;
-            $scope.analyticsState.error = '';
-            $scope.storageHealthState.loading = true;
-            SyncDSInsightsService.getStorageHealth().then(function (rep) {
-                $scope.storageHealthState.report = rep;
-            }).finally(function () {
-                $scope.storageHealthState.loading = false;
-            });
-            return SyncDSInsightsService.getAnalytics(windowDays).then(function (data) {
-                $scope.analyticsState.data = data;
-                $scope.analyticsState.bars = SyncDSInsightsService.buildAnalyticsBars(data.daily || []);
-            }, function (err) {
-                $scope.analyticsState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.analyticsState.loading = false;
-            });
-        };
-
-        $scope.pruneOldVersions = function (days, dryRun, folderId) {
-            $scope.storageHealthState.loading = true;
-            $scope.storageHealthState.error = '';
-            SyncDSInsightsService.pruneOldVersions(days || 30, !!dryRun, folderId || '').then(function (res) {
-                $scope.storageHealthState.pruneResult = res;
-                if (!dryRun) {
-                    return SyncDSInsightsService.getStorageHealth().then(function (rep) {
-                        $scope.storageHealthState.report = rep;
-                    });
-                }
-            }, function (err) {
-                $scope.storageHealthState.error = extractHttpErrorMessage(err);
-            }).finally(function () {
-                $scope.storageHealthState.loading = false;
-            });
-        };
-
-        $scope.applyIgnorePreset = function (preset) {
-            if (!preset || ($scope.ignores && $scope.ignores.disabled)) { return; }
-            var currentText = ($scope.ignores && $scope.ignores.text) || '';
-            var res = SyncDSTelemetryService.mergeIgnorePresets(currentText, [preset.id]);
-            if (res.addedCount > 0) {
-                $scope.ignorePresetUndoStack.push(currentText);
-                $scope.ignores.text = res.text;
-                $scope.ignorePresetMessage = $translate.instant('Added {%count%} ignore patterns.', { count: res.addedCount });
-            } else {
-                $scope.ignorePresetMessage = $translate.instant('Preset patterns are already present.');
-            }
-        };
-
-        $scope.undoIgnorePreset = function () {
-            if (!$scope.ignorePresetUndoStack || $scope.ignorePresetUndoStack.length === 0) { return; }
-            $scope.ignores.text = $scope.ignorePresetUndoStack.pop();
-            $scope.ignorePresetMessage = '';
-        };
-
-        $scope.toggleMobileDrawer = function (state) {
-            $scope.mobileDrawerOpen = typeof state === 'boolean' ? state : !$scope.mobileDrawerOpen;
-        };
-
-        $scope.scrollToSection = function (elementId) {
-            $scope.mobileDrawerOpen = false;
-            var el = document.getElementById(elementId);
-            if (el && el.scrollIntoView) {
-                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-        };
+        $controller('SyncDSPersistenceCtrl', { $scope: $scope, syncdsHost: syncdsHost });
+        $controller('SyncDSFleetCtrl', { $scope: $scope, syncdsHost: syncdsHost });
+        $controller('SyncDSInsightsCtrl', { $scope: $scope, syncdsHost: syncdsHost });
     })
     .directive('shareTemplate', function () {
         return {
@@ -5078,6 +4221,36 @@ angular.module('syncthing.core')
             link: function (scope, elem, attrs) {
                 scope.togglePasswordVisibility = function() {
                     scope.plain = !scope.plain;
+                };
+                scope.generatePassword = function () {
+                    var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_';
+                    var out = '';
+                    var buf = new Uint32Array(24);
+                    if (window.crypto && window.crypto.getRandomValues) {
+                        window.crypto.getRandomValues(buf);
+                        for (var i = 0; i < 24; i++) {
+                            out += alphabet.charAt(buf[i] % alphabet.length);
+                        }
+                    } else {
+                        for (var j = 0; j < 24; j++) {
+                            out += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+                        }
+                    }
+                    scope.encryptionPasswords[scope.id] = out;
+                    scope.plain = true;
+                };
+                scope.passwordStrength = function () {
+                    var key = (scope.encryptionPasswords && scope.encryptionPasswords[scope.id]) || '';
+                    if (!key) { return 'weak'; }
+                    var score = 0;
+                    if (key.length >= 10) { score++; }
+                    if (key.length >= 16) { score++; }
+                    if (/[A-Z]/.test(key) && /[a-z]/.test(key)) { score++; }
+                    if (/[0-9]/.test(key)) { score++; }
+                    if (/[^A-Za-z0-9]/.test(key)) { score++; }
+                    if (score >= 4) { return 'strong'; }
+                    if (score >= 2) { return 'fair'; }
+                    return 'weak';
                 };
             },
         }

@@ -24,6 +24,7 @@ type AutoStartStatus struct {
 	TrayEnabled bool   `json:"trayEnabled"`
 	TrayCommand string `json:"trayCommand,omitempty"`
 	Scope       string `json:"scope,omitempty"`
+	TrayScope   string `json:"trayScope,omitempty"`
 }
 
 // AutoStartManager manages OS-level auto-start registration for Syncthing and its tray icon.
@@ -31,6 +32,7 @@ type AutoStartManager interface {
 	Status(ctx context.Context) (AutoStartStatus, error)
 	SetEnabled(ctx context.Context, enabled bool, launchArgs []string) error
 	SetTrayEnabled(ctx context.Context, enabled bool, launchArgs []string) error
+	SetMachineTrayEnabled(ctx context.Context, enabled bool, launchArgs []string) error
 }
 
 // BuildLaunchCommand constructs a properly quoted command line for launching

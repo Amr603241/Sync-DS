@@ -102,3 +102,107 @@ func TestQuickLockPINAndMiddleware(t *testing.T) {
 		t.Fatalf("expected 200 after unlock, got %d", rec.Code)
 	}
 }
+
+func TestViewerPINRBACAndAuditTrail(t *testing.T) {
+	t.Parallel()
+	srv, _, _, _ := newTestBackupService(t)
+
+	// Configure Admin PIN (2580) + Viewer PIN (1357)
+	body, _ := json.Marshal(quickLockPinUpdateRequest{NewPIN: "2580", ViewerPIN: "1357"})
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/rest/system/lock/pin", bytes.NewReader(body))
+	srv.postSystemLockPIN(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("configure PINs failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	if redacted := getRedactedConfig(srv); redacted.GUI.ViewerLockPINHash != "REDACTED" {
+		t.Fatalf("expected REDACTED ViewerLockPINHash, got %q", redacted.GUI.ViewerLockPINHash)
+	}
+
+	// Lock, then unlock with Viewer PIN -> role becomes "viewer"
+	rec = httptest.NewRecorder()
+	srv.postSystemLock(rec, httptest.NewRequest(http.MethodPost, "/rest/system/lock", bytes.NewBufferString(`{}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("lock failed: %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	srv.postNoAuthUnlock(rec, httptest.NewRequest(http.MethodPost, "/rest/noauth/unlock", bytes.NewBufferString(`{"pin":"1357"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("viewer unlock failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var st quickLockStatusResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
+		t.Fatal(err)
+	}
+	if st.Role != roleViewer || st.Locked || !st.ViewerPINConfigured {
+		t.Fatalf("unexpected viewer status: %+v", st)
+	}
+
+	protected := quickLockMiddleware(srv, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	// GET allowed in viewer mode
+	rec = httptest.NewRecorder()
+	protected.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/rest/system/status", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected GET 200 in viewer mode, got %d", rec.Code)
+	}
+
+	// POST/PUT/PATCH/DELETE blocked with 403 Forbidden and logged to audit trail
+	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
+		rec = httptest.NewRecorder()
+		protected.ServeHTTP(rec, httptest.NewRequest(method, "/rest/system/restart", nil))
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected 403 Forbidden for %s in viewer mode, got %d", method, rec.Code)
+		}
+	}
+
+	// Elevate back via /rest/noauth/unlock with Admin PIN -> role becomes "admin"
+	rec = httptest.NewRecorder()
+	protected.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/rest/noauth/unlock", bytes.NewBufferString(`{"pin":"2580"}`)))
+	// Note: protected wrapper calls inner mux; invoke postNoAuthUnlock directly then check POST allowed
+	rec = httptest.NewRecorder()
+	srv.postNoAuthUnlock(rec, httptest.NewRequest(http.MethodPost, "/rest/noauth/unlock", bytes.NewBufferString(`{"pin":"2580"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("admin re-unlock failed: %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	protected.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/rest/system/restart", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected POST 200 after admin unlock, got %d", rec.Code)
+	}
+
+	// Verify audit trail captured denied entries cleanly and chain is intact
+	rec = httptest.NewRecorder()
+	srv.getSyncDSAudit(rec, httptest.NewRequest(http.MethodGet, "/rest/syncds/audit?limit=20", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("getSyncDSAudit failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var auditResp struct {
+		ChainValid bool `json:"chainValid"`
+		Entries    []struct {
+			Action  string `json:"action"`
+			Outcome string `json:"outcome"`
+		} `json:"entries"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &auditResp); err != nil {
+		t.Fatalf("unmarshal audit response: %v", err)
+	}
+	if !auditResp.ChainValid {
+		t.Fatalf("expected ChainValid=true, got false: %s", rec.Body.String())
+	}
+	var sawDenied bool
+	for _, e := range auditResp.Entries {
+		if e.Action == "rbac_denied" && e.Outcome == "denied" {
+			sawDenied = true
+			break
+		}
+	}
+	if !sawDenied {
+		t.Fatalf("expected rbac_denied audit entry, got: %s", rec.Body.String())
+	}
+}

@@ -48,6 +48,12 @@ angular.module('syncthing.syncds')
                 });
             },
 
+            getFleetSummary: function () {
+                return $http.get(urlbase + '/syncds/fleet/summary').then(function (resp) {
+                    return resp.data || { devices: [] };
+                });
+            },
+
             resolveGUIPort: function (targetPort) {
                 return $http.post(urlbase + '/syncds/ports/resolve-gui', {
                     targetPort: targetPort || 0

@@ -587,9 +587,14 @@
     margin-bottom: 4px;
 }
 
+.st-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
 .st-analytics-kpi-val {
     font-size: 1.35em;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
 }
 
 .st-chart-card {
@@ -816,6 +821,173 @@
     body {
         padding-bottom: calc(68px + env(safe-area-inset-bottom));
     }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .st-action-tile,
+    .st-mobile-drawer,
+    .st-fleet-card,
+    .st-cmd-item {
+        transition: none !important;
+    }
+}
+
+/* Command Palette (Ctrl+K), Layout Switcher & Live Fleet Operations */
+.st-kbd-hint {
+    font-size: 0.78em;
+    padding: 1px 5px;
+    border-radius: 3px;
+    opacity: 0.8;
+    margin-inline-start: 4px;
+}
+
+.st-cmd-palette-body {
+    padding: 12px 14px;
+}
+
+.st-cmd-list {
+    margin-top: 10px;
+    max-height: 360px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.st-cmd-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    text-align: start;
+    padding: 8px 10px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--st-radius-sm, 6px);
+    color: var(--st-text-primary);
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.st-cmd-item.is-active,
+.st-cmd-item:hover,
+.st-cmd-item:focus-visible {
+    background: var(--st-bg-surface-alt);
+    border-color: var(--st-border);
+    outline: none;
+}
+
+.st-cmd-icon {
+    width: 24px;
+    text-align: center;
+    opacity: 0.85;
+}
+
+.st-cmd-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.st-cmd-title,
+.st-cmd-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.st-cmd-empty {
+    padding: 18px 8px;
+}
+
+.st-cmd-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.st-workspace-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.st-fleet-panel {
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    background: var(--st-bg-surface);
+    border: 1px solid var(--st-border);
+    border-radius: var(--st-radius-md);
+}
+
+.st-fleet-kpis {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.st-fleet-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+}
+
+.st-fleet-card {
+    text-align: start;
+    padding: 10px 12px;
+    background: var(--st-bg-surface-alt);
+    border: 1px solid var(--st-border-subtle);
+    border-radius: var(--st-radius-sm, 6px);
+    transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+.st-fleet-card:hover,
+.st-fleet-card:focus-visible {
+    border-color: var(--st-border);
+    outline: none;
+}
+
+.st-fleet-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.st-fleet-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.st-fleet-card-meta {
+    font-size: 0.84em;
+    margin-bottom: 6px;
+}
+
+.st-fleet-progress {
+    height: 5px;
+    margin-bottom: 0;
+}
+
+body.st-density-compact .st-telemetry-strip {
+    margin-bottom: 8px;
+}
+
+body.st-density-compact .st-telemetry-card {
+    padding: 7px 10px;
+}
+
+body.st-density-compact .panel-heading {
+    padding: 7px 12px;
+}
+
+body.st-density-compact .panel-body {
+    padding: 8px 12px;
 }
 
 

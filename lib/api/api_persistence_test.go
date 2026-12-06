@@ -26,23 +26,30 @@ import (
 )
 
 type fakeAutoStartMgr struct {
-	mu          sync.Mutex
-	enabled     bool
-	cmd         string
-	trayEnabled bool
-	trayCmd     string
+	mu           sync.Mutex
+	enabled      bool
+	cmd          string
+	trayEnabled  bool
+	trayCmd      string
+	machineTray  bool
+	trayScope    string
 }
 
 func (f *fakeAutoStartMgr) Status(_ context.Context) (osutil.AutoStartStatus, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	scope := f.trayScope
+	if scope == "" && f.trayEnabled {
+		scope = "hkcu_run"
+	}
 	return osutil.AutoStartStatus{
 		Supported:   true,
 		Enabled:     f.enabled,
 		Command:     f.cmd,
-		TrayEnabled: f.trayEnabled,
+		TrayEnabled: f.trayEnabled || f.machineTray,
 		TrayCommand: f.trayCmd,
 		Scope:       "hkcu_run",
+		TrayScope:   scope,
 	}, nil
 }
 
@@ -64,8 +71,26 @@ func (f *fakeAutoStartMgr) SetTrayEnabled(_ context.Context, enabled bool, args 
 	f.trayEnabled = enabled
 	if enabled {
 		f.trayCmd = osutil.BuildTrayCommand(`C:\Syncthing\syncthing.exe`, args)
-	} else {
+		f.trayScope = "hkcu_run"
+	} else if !f.machineTray {
 		f.trayCmd = ""
+		f.trayScope = ""
+	}
+	return nil
+}
+
+func (f *fakeAutoStartMgr) SetMachineTrayEnabled(_ context.Context, enabled bool, args []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.machineTray = enabled
+	if enabled {
+		f.trayCmd = osutil.BuildTrayCommand(`C:\Syncthing\syncthing.exe`, args)
+		if !f.trayEnabled {
+			f.trayScope = "hklm_run"
+		}
+	} else if !f.trayEnabled {
+		f.trayCmd = ""
+		f.trayScope = ""
 	}
 	return nil
 }

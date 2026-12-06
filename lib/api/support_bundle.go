@@ -26,6 +26,9 @@ func getRedactedConfig(s *service) config.Configuration {
 	if rawConf.GUI.QuickLockPINHash != "" {
 		rawConf.GUI.QuickLockPINHash = "REDACTED"
 	}
+	if rawConf.GUI.ViewerLockPINHash != "" {
+		rawConf.GUI.ViewerLockPINHash = "REDACTED"
+	}
 	if rawConf.Options.ScheduledBackupPassphrase != "" {
 		rawConf.Options.ScheduledBackupPassphrase = "REDACTED"
 	}

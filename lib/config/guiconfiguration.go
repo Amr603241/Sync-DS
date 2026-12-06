@@ -36,6 +36,7 @@ type GUIConfiguration struct {
 	SessionCookieDurationS    int      `json:"sessionCookieDurationS" xml:"sessionCookieDurationS,omitempty" default:"604800"`
 	SessionCookiePath         string   `json:"sessionCookiePath" xml:"sessionCookiePath,omitempty" default:"/"`
 	QuickLockPINHash          string   `json:"-" xml:"quickLockPinHash,omitempty"`
+	ViewerLockPINHash         string   `json:"-" xml:"viewerLockPinHash,omitempty"`
 	AutoLockMinutes           int      `json:"autoLockMinutes" xml:"autoLockMinutes,omitempty"`
 }
 
@@ -166,27 +167,46 @@ func (c GUIConfiguration) HasQuickLockPIN() bool {
 	return len(c.QuickLockPINHash) > 0
 }
 
-// SetQuickLockPIN hashes pin using bcrypt (or clears it when pin is empty).
-func (c *GUIConfiguration) SetQuickLockPIN(pin string) error {
+// HasViewerLockPIN reports whether a read-only Viewer PIN hash is configured.
+func (c GUIConfiguration) HasViewerLockPIN() bool {
+	return len(c.ViewerLockPINHash) > 0
+}
+
+func setHashedPIN(target *string, pin string) error {
 	if pin == "" {
-		c.QuickLockPINHash = ""
+		*target = ""
 		return nil
 	}
 	if bcryptExpr.MatchString(pin) {
-		c.QuickLockPINHash = pin
+		*target = pin
 		return nil
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(pin), bcrypt.DefaultCost)
 	if err != nil {
 		return err
 	}
-	c.QuickLockPINHash = string(hash)
+	*target = string(hash)
 	return nil
+}
+
+// SetQuickLockPIN hashes pin using bcrypt (or clears it when pin is empty).
+func (c *GUIConfiguration) SetQuickLockPIN(pin string) error {
+	return setHashedPIN(&c.QuickLockPINHash, pin)
+}
+
+// SetViewerLockPIN hashes viewer pin using bcrypt (or clears it when pin is empty).
+func (c *GUIConfiguration) SetViewerLockPIN(pin string) error {
+	return setHashedPIN(&c.ViewerLockPINHash, pin)
 }
 
 // CompareQuickLockPIN returns nil when pin matches the stored QuickLockPINHash.
 func (c GUIConfiguration) CompareQuickLockPIN(pin string) error {
 	return bcrypt.CompareHashAndPassword([]byte(c.QuickLockPINHash), []byte(pin))
+}
+
+// CompareViewerLockPIN returns nil when pin matches the stored ViewerLockPINHash.
+func (c GUIConfiguration) CompareViewerLockPIN(pin string) error {
+	return bcrypt.CompareHashAndPassword([]byte(c.ViewerLockPINHash), []byte(pin))
 }
 
 // IsValidAPIKey returns true when the given API key is valid, including both

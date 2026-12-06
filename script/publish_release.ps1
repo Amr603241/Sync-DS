@@ -34,6 +34,7 @@ Push-Location $repoRoot
 
 $stagingDir = Join-Path $repoRoot "dist-release"
 $tempKeyFile = $null
+$setupPayloadPath = Join-Path $repoRoot "cmd\sync-ds-setup\payload.zip"
 
 try {
     if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
@@ -57,7 +58,7 @@ try {
 
     if (-not $SkipTests) {
         Write-Host "==> Running Sync DS verification test suites..." -ForegroundColor Cyan
-        go test -count=1 ./lib/build/... ./lib/upgrade/... ./lib/backup/... ./lib/conflicts/... ./lib/diagnostics/... ./lib/stats/... ./lib/config/... ./lib/osutil/... ./lib/tray/... ./lib/api/... ./cmd/syncthing/...
+        go test -count=1 ./lib/build/... ./lib/upgrade/... ./lib/backup/... ./lib/conflicts/... ./lib/diagnostics/... ./lib/stats/... ./lib/config/... ./lib/osutil/... ./lib/tray/... ./lib/installer/... ./lib/security/... ./lib/alerts/... ./lib/api/... ./cmd/syncthing/... ./cmd/sync-ds-setup/...
         Assert-LastExitCode "go test"
     }
 
@@ -109,6 +110,28 @@ try {
         $archives += $destPath
     }
 
+    $winAmd64Archive = $archives | Where-Object { (Split-Path $_ -Leaf) -like "sync-ds-windows-amd64-*.zip" } | Select-Object -First 1
+    if ($winAmd64Archive) {
+        Write-Host "==> Building standalone sync-ds-setup-windows-amd64-$Version.exe..." -ForegroundColor Cyan
+        Copy-Item -Force $winAmd64Archive $setupPayloadPath
+        $setupOut = Join-Path $stagingDir "sync-ds-setup-windows-amd64-$Version.exe"
+        $env:GOOS = "windows"
+        $env:GOARCH = "amd64"
+        $env:CGO_ENABLED = "0"
+        go build -tags embedpayload -ldflags "-s -w -H windowsgui -X main.setupVersion=$Version" -o $setupOut ./cmd/sync-ds-setup
+        Assert-LastExitCode "build sync-ds-setup-windows-amd64"
+        Remove-Item env:GOOS, env:GOARCH, env:CGO_ENABLED -ErrorAction SilentlyContinue
+        Remove-Item -Force $setupPayloadPath -ErrorAction SilentlyContinue
+
+        Write-Host "==> Signing $(Split-Path $setupOut -Leaf)..." -ForegroundColor Cyan
+        go run -tags tools ./script/signrelease.go $setupOut $resolvedKey
+        Assert-LastExitCode "sign sync-ds-setup"
+        $archives += $setupOut
+        if (Test-Path "$setupOut.asc") {
+            $archives += "$setupOut.asc"
+        }
+    }
+
     Write-Host "==> Generating SHA256SUMS (UTF-8 LF)..." -ForegroundColor Cyan
     $sumLines = foreach ($a in $archives) {
         $hash = (Get-FileHash -Path $a -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -140,6 +163,9 @@ try {
 
     Write-Host "Release $Version published successfully to https://github.com/$Repo/releases/tag/$Version" -ForegroundColor Green
 } finally {
+    if (Test-Path $setupPayloadPath) {
+        Remove-Item -Force $setupPayloadPath -ErrorAction SilentlyContinue
+    }
     if ($tempKeyFile -and (Test-Path $tempKeyFile)) {
         Remove-Item -Force $tempKeyFile -ErrorAction SilentlyContinue
     }

@@ -75,7 +75,8 @@
 
 ### 1. واجهة حديثة بـ 4 ثيمات ودعم عربي كامل (`RTL`)
 - **أربعة ثيمات مدمجة:** التبديل الفوري من الشريط العلوي بين `Auto` و`Light` و`Dark` و`Black OLED`.
-- **تعريب شامل واتجاه `RTL`:** دعم كامل للغة العربية عبر **`904` مفتاح ترجمة** متزامنة في [lang-ar.json](gui/default/assets/lang/lang-ar.json) و[lang-en.json](gui/default/assets/lang/lang-en.json)، مع عزل اتجاه المعرّفات والمسارات والأرقام التقنية (`Bidi Isolation`).
+- **تعريب شامل واتجاه `RTL`:** دعم كامل للغة العربية عبر **`977` مفتاح ترجمة** متزامنة في [lang-ar.json](gui/default/assets/lang/lang-ar.json) و[lang-en.json](gui/default/assets/lang/lang-en.json)، مع عزل اتجاه المعرّفات والمسارات والأرقام التقنية (`Bidi Isolation`).
+- **البحث والأوامر السريعة (`Ctrl+K`) ولوحة الأسطول الحي (`v4.0`):** نافذة بحث فورية للوصول للمجلدات والأجهزة والتعارضات والأدوات بلوحة المفاتيح، مع مبدّل كثافة اللوحة (`Compact` / `Standard` / `Operations Fleet`) وشبكة أسطول حية (`LAN` / `WAN` / `Relay`).
 - **لوحة قياس وتشغيل فورية:** شريط ملخص حي (`Telemetry Strip`) يعرض حالة المزامنة، معدل الرفع والتنزيل، الأجهزة المتصلة، وحجم التخزين المحلي، مع حساب الوقت المتبقي للمزامنة (**Live ETA**) وقوالب المجلدات الذكية مع المشاركة الفورية.
 
 ### 2. الاقتران السريع وإدارة أسطول الأجهزة
@@ -88,11 +89,13 @@
 - **تشفير قياسي قوي:** حماية اختيارية بكلمة مرور عبر `PBKDF2-SHA256` + `AES-256-GCM`، مع حماية من ثغرات `Zip-Slip` والكتابة الذرية وأخذ لقطة أمان تلقائية قبل أي استعادة.
 - **لقطات وجدولة تلقائية:** حفظ لقطات محلية تلقائية عند تغيير الإعدادات في مجلد `backups/`، وجدولة دورية تلقائية إلى أي مجلد محلي أو متزامن مع حجب كلمة المرور عن حزم الدعم الفني.
 
-### 4. الأمان، التشخيص، وإحصائيات المزامنة
-- **قفل الواجهة السريع (`Quick Lock PIN`):** حماية اللوحة برمز مرور رقمي مشفّر بـ `bcrypt` مع عدّاد خمول تلقائي، وحماية ضد محاولات التخمين، وفرض `423 Locked` من الخادم على نقاط الواجهة البرمجية عند القفل.
+### 4. الأمان، صلاحيات RBAC، والتدقيق وإحصائيات المزامنة
+- **قفل الواجهة السريع وصلاحيات المشاهد (`Admin / Viewer PIN RBAC`):** حماية اللوحة برمز مسؤول رقمي مشفّر بـ `bcrypt` مع عدّاد خمول، ورمز مشاهد اختياري للقراءة فقط يمنع التعديلات (`403 Forbidden`) ويوثّق أي محاولة مرفوضة تلقائياً.
+- **سجل التدقيق المقاوم للتلاعب (`SHA-256 Audit Trail`):** توثيق العمليات الحساسة في `audit-syncds.jsonl` بتسلسل تجزئة مترابط مع حجب تلقائي للأسرار وإمكانية التحقق والتصدير.
+- **معالج التشفير من طرف إلى طرف (`E2EE Wizard`):** توليد وتطبيق كلمات مرور تشفير قوية للأجهزة غير الموثوقة مع مؤشر قوة المفتاح وتحذير الحفظ الآمن.
 - **مدير التعارضات (`Conflict Manager`):** فحص جميع المجلدات بحثاً عن ملفات `.sync-conflict-*` ومقارنتها مع الملف الأصلي (الحجم وتاريخ التعديل) لحذف المتعارض أو اعتماده بضغطة واحدة.
 - **إحصائيات المزامنة (`Sync Analytics`):** تتبّع حجم التنزيل والرفع والملفات المتزامنة يومياً لمدة `30` يوماً مع مخطط بياني `SVG` مدمج وترتيب أكثر المجلدات نشاطاً.
-- **مركز الإشعارات وسجل النشاط وصحة الاتصال:** تجميع التنبيهات الحرجة وأوضاع السرعة السريعة (`Max Speed` / `Balanced` / `Eco`) وساعات الهدوء ومراقب حالة الاتصال مع كل جهاز.
+- **التنبيهات التشغيلية عن بُعد (`Telegram` / `Webhook HMAC-SHA256` / `SMTP Email`):** موزّع تنبيهات متعدد القنوات مع منع تكرار الإشعارات (`Cooldown`) وزر اختبار فوري من الإعدادات.
 
 ### 5. خدمة Windows دائمة، أيقونة شريط المهام، وميزات الشركات
 - **خدمة خلفية أصلية موثوقة (`SyncDS`):** تثبيت وإدارة وإصلاح Sync DS كخدمة Windows عبر `--service-home=<path|portable|shared>` مع ضبط أذونات NTFS لحساب `LocalSystem` تلقائياً، ورفع صلاحيات UAC تفاعلي يلتقط رمز الخروج ورسالة الخطأ الحقيقية، وتشخيص أسباب التوقف من `Event Log` مع زر **"إصلاح وتشغيل الخدمة بنقرة واحدة"**.
@@ -106,8 +109,16 @@
 
 ## دليل التثبيت والتشغيل السريع
 
-### 1. التنزيل والتشغيل المباشر (Windows)
-1. نزّل أحدث إصدار من صفحة [Releases](https://github.com/Amr603241/Sync-DS/releases) وفك ضغط الملف التنفيذي `sync-ds.exe` في المجلد المطلوب (مثل `C:\SyncDS`).
+### 1. برنامج التثبيت المستقل بنقرة واحدة (Windows — الموصى به في v4.0)
+1. نزّل `sync-ds-setup-windows-amd64-v4.0.0-ds.1.exe` من صفحة [Releases](https://github.com/Amr603241/Sync-DS/releases) وشغّله مباشرة.
+2. يقوم المثبّت المدمج (بدون أي اعتماديات خارجية) بفك التثبيت في `C:\Program Files\SyncDS`، ضبط أذونات المجلد المشترك `C:\ProgramData\SyncDS`، إزالة أي قواعد حظر متعارضة وفتح الجدار الناري، تثبيت وتشغيل خدمة `SyncDS`، تفعيل أيقونة شريط المهام لجميع الجلسات (`HKLM`)، وإضافة اختصارات قائمة ابدأ وإزالة التثبيت في Windows.
+3. لدعم التثبيت الصامت في الشبكات والمؤسسات:
+   ```powershell
+   .\sync-ds-setup-windows-amd64-v4.0.0-ds.1.exe /VERYSILENT /DATAMODE=shared
+   ```
+
+### 2. التنزيل والتشغيل المحمول المباشر (Windows / Linux / macOS)
+1. أو نزّل الأرشيف المحمول من صفحة [Releases](https://github.com/Amr603241/Sync-DS/releases) وفك ضغط الملف التنفيذي `sync-ds.exe` في المجلد المطلوب (مثل `C:\SyncDS`).
 2. للتشغيل التفاعلي المباشر:
    ```powershell
    .\sync-ds.exe
@@ -183,11 +194,11 @@ go run build.go build sync-ds
 
 | Area | Highlights |
 | :--- | :--- |
-| **UI & Bilingual RTL** | 4 themes (`Auto`, `Light`, `Dark`, `Black OLED`), live Telemetry Strip, real-time Sync ETA, Smart Folder Templates, and `904` synchronized `EN`/`AR` keys with Bidi isolation. |
-| **Quick Pairing & Fleet** | One-click `STINV1-...` invite tokens, One-Click Multi-PC `SyncDS-Deploy.ps1` kit, rich device discovery cards (`LAN`/`WAN`/`Relay`), and `.syncds-devices.json` fleet roster import/export. |
+| **UI & Bilingual RTL** | 4 themes (`Auto`, `Light`, `Dark`, `Black OLED`), `Ctrl+K` Command Palette, Dashboard Density modes (`Compact` / `Standard` / `Operations Fleet`), live Telemetry & Fleet Grids, Sync ETA, Smart Folder Templates, and `977` synchronized `EN`/`AR` keys. |
+| **Quick Pairing & Fleet** | One-click `STINV1-...` invite tokens, One-Click Multi-PC `SyncDS-Deploy.ps1` kit, live Fleet topology endpoint (`/rest/syncds/fleet/summary`), rich device discovery cards (`LAN`/`WAN`/`Relay`), and `.syncds-devices.json` roster import/export. |
 | **Encrypted Backups** | Password-protected `.stbackup` bundles (`PBKDF2-SHA256` + `AES-256-GCM`), Zip-Slip protection, automatic local snapshots, and scheduled directory backups. |
-| **Security & Insights** | `bcrypt`-hashed Quick Lock PIN (`423 Locked`), Conflict Manager (`.sync-conflict-*`), 30-day SVG Sync Analytics, Smart Disk Guard & `.stversions` Pruner, Weekly QoS Bandwidth Schedules, and Port Conflict Detector. |
-| **Windows Native & CLI** | Persistent `SyncDS` Windows Service (`--service-home`, NTFS ACL repair, UAC error capture, Event Log diagnostics), Pure-Go `sync-ds tray` system tray icon, `sync-ds doctor`, and signed self-updates from `Amr603241/Sync-DS`. |
+| **Security, RBAC & Alerts** | Admin + Read-Only Viewer PIN RBAC (`403 Forbidden`), SHA-256 hash-chained `audit-syncds.jsonl` log, Zero-Trust E2EE key wizard, Conflict Manager, 30-day SVG Analytics, Smart Disk Guard Pruner, Weekly QoS Schedules, Port Conflict Detector, and Telegram / HMAC Webhook / SMTP Alerts. |
+| **Windows Installer & CLI** | Pure-Go standalone `sync-ds-setup.exe` (`/SILENT`, `/VERYSILENT`, `/UNINSTALL`), persistent `SyncDS` Windows Service (ACL + Firewall `Block` rule cleanup + HKLM Tray), `sync-ds tray`, `sync-ds doctor`, and ECDSA-signed self-updates. |
 
 ### Quick Commands
 

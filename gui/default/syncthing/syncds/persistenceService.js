@@ -54,6 +54,24 @@ angular.module('syncthing.syncds')
 
             setTheme: function (theme) {
                 return $http.patch(urlbase + '/config/gui', { theme: theme });
+            },
+
+            getAlertsConfig: function () {
+                return $http.get(urlbase + '/syncds/alerts').then(function (resp) {
+                    return resp.data || {};
+                });
+            },
+
+            saveAlertsConfig: function (cfg) {
+                return $http.post(urlbase + '/syncds/alerts', cfg).then(function (resp) {
+                    return resp.data || {};
+                });
+            },
+
+            testAlertsConfig: function () {
+                return $http.post(urlbase + '/syncds/alerts/test', {}).then(function (resp) {
+                    return resp.data || {};
+                });
             }
         };
     });

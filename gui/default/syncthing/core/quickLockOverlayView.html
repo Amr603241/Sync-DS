@@ -5,7 +5,8 @@
         <span class="fas fa-lock"></span>
       </div>
       <h3 id="stQuickLockTitle" translate>Sync DS is Locked</h3>
-      <p class="text-muted" translate>Enter your Quick Lock PIN to resume access to the dashboard.</p>
+      <p class="text-muted" ng-if="!quickLock.viewerPinConfigured" translate>Enter your Quick Lock PIN to resume access to the dashboard.</p>
+      <p class="text-muted" ng-if="quickLock.viewerPinConfigured" translate>Enter your Admin PIN for full control, or your Viewer PIN for read-only monitoring.</p>
     </div>
     <form ng-submit="unlockGUI()" novalidate>
       <div class="form-group" ng-class="{'has-error': quickLock.error}">

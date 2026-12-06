@@ -69,7 +69,7 @@
               <strong>{{ rank.label || rank.folderID }}</strong>
               <span class="text-muted small st-ltr-value" ng-if="rank.label && rank.label !== rank.folderID"> ({{ rank.folderID }})</span>
             </td>
-            <td class="text-right st-ltr-value">{{ rank.filesSynced | alwaysNumber | localeNumber }}</td>
+            <td class="text-right st-ltr-value st-tabular">{{ rank.filesSynced | alwaysNumber | localeNumber }}</td>
           </tr>
         </tbody>
       </table>
@@ -107,9 +107,9 @@
         <tbody>
           <tr ng-repeat="f in storageHealthState.report.folders track by f.id">
             <td><strong>{{ f.label || f.id }}</strong></td>
-            <td class="st-ltr-value">{{ f.driveFreeBytes | binary }}B ({{ f.freePct | number:1 }}%)</td>
-            <td class="st-ltr-value">{{ f.versionsBytes | binary }}B ({{ f.versionsFiles }})</td>
-            <td class="st-ltr-value">{{ f.conflictBytes | binary }}B ({{ f.conflictFiles }})</td>
+            <td class="st-ltr-value st-tabular">{{ f.driveFreeBytes | binary }}B ({{ f.freePct | number:1 }}%)</td>
+            <td class="st-ltr-value st-tabular">{{ f.versionsBytes | binary }}B ({{ f.versionsFiles }})</td>
+            <td class="st-ltr-value st-tabular">{{ f.conflictBytes | binary }}B ({{ f.conflictFiles }})</td>
             <td>
               <span class="label" ng-class="f.status === 'critical' ? 'label-danger' : (f.status === 'warn' ? 'label-warning' : 'label-success')">
                 {{ f.status.toUpperCase() }}

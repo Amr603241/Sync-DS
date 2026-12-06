@@ -417,9 +417,12 @@ func (c *configMuxBuilder) adjustGUI(w http.ResponseWriter, r *http.Request, gui
 }
 
 func (c *configMuxBuilder) postAdjustGui(from *config.GUIConfiguration, to *config.GUIConfiguration) error {
-	// QuickLockPINHash is omitted from JSON and managed via /rest/system/lock/pin.
+	// QuickLockPINHash and ViewerLockPINHash are omitted from JSON and managed via /rest/system/lock/pin.
 	if to.QuickLockPINHash == "" && from.QuickLockPINHash != "" {
 		to.QuickLockPINHash = from.QuickLockPINHash
+	}
+	if to.ViewerLockPINHash == "" && from.ViewerLockPINHash != "" {
+		to.ViewerLockPINHash = from.ViewerLockPINHash
 	}
 	if to.Password != from.Password {
 		if err := to.SetPassword(to.Password); err != nil {

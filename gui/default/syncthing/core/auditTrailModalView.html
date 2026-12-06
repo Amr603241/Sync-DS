@@ -1,0 +1,63 @@
+<modal id="auditTrailModal" status="default" icon="fas fa-shield-alt" heading="{{'Security Audit Trail' | translate}}" large="yes" close="yes">
+  <div class="modal-body">
+    <div class="st-toolbar-row" style="margin-bottom: 10px;">
+      <div class="st-diag-toolbar" style="margin-bottom: 0;">
+        <button type="button" class="btn btn-xs" ng-class="!auditState.filter ? 'btn-primary' : 'btn-default'" ng-click="refreshAuditTrail('')" translate>All Events</button>
+        <button type="button" class="btn btn-xs" ng-class="auditState.filter === 'rbac_denied' ? 'btn-danger' : 'btn-default'" ng-click="refreshAuditTrail('rbac_denied')" translate>RBAC Denied</button>
+        <button type="button" class="btn btn-xs" ng-class="auditState.filter === 'unlock' ? 'btn-primary' : 'btn-default'" ng-click="refreshAuditTrail('unlock')" translate>Auth &amp; Lock</button>
+        <button type="button" class="btn btn-xs btn-default" ng-click="refreshAuditTrail(auditState.filter)" ng-disabled="auditState.loading">
+          <span class="fas fa-sync-alt" ng-class="{'fa-spin': auditState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Refresh</span>
+        </button>
+      </div>
+      <div>
+        <span class="label label-success" ng-if="auditState.chainValid">
+          <span class="fas fa-check-circle" aria-hidden="true"></span>&nbsp;<span translate>SHA-256 Chain Verified</span> (<span class="st-tabular">{{auditState.verifiedCount}}</span>)
+        </span>
+        <span class="label label-danger" ng-if="auditState.loaded && !auditState.chainValid">
+          <span class="fas fa-exclamation-triangle" aria-hidden="true"></span>&nbsp;<span translate>Chain Tamper Detected</span> (#<span class="st-tabular">{{auditState.brokenAtLine}}</span>)
+        </span>
+        <a class="btn btn-xs btn-default" href="/rest/syncds/audit/export" download="audit-syncds.jsonl">
+          <span class="fas fa-download" aria-hidden="true"></span>&nbsp;<span translate>Export JSONL</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="alert alert-danger small" ng-if="auditState.error" role="alert">{{auditState.error}}</div>
+    <div class="alert alert-danger small" ng-if="auditState.loaded && !auditState.chainValid && auditState.brokenReason" role="alert">
+      {{auditState.brokenReason}}
+    </div>
+
+    <div class="table-responsive" ng-if="auditState.entries.length > 0">
+      <table class="table table-condensed table-striped">
+        <thead>
+          <tr>
+            <th translate>Time</th>
+            <th translate>Role</th>
+            <th translate>Action</th>
+            <th translate>Target</th>
+            <th translate>Outcome</th>
+            <th translate>Digest</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr ng-repeat="e in auditState.entries track by ($index + '-' + e.entryHash)">
+            <td class="st-ltr-value st-tabular small">{{e.timestamp | date:'yyyy-MM-dd HH:mm:ss'}}</td>
+            <td><span class="label" ng-class="e.role === 'viewer' ? 'label-info' : 'label-default'">{{e.role}}</span></td>
+            <td class="st-ltr-value small"><strong>{{e.action}}</strong> <span class="text-muted" ng-if="e.method">({{e.method}})</span></td>
+            <td class="st-ltr-value small">{{e.target}} <span class="text-muted" ng-if="e.detail">&mdash; {{e.detail}}</span></td>
+            <td>
+              <span class="label" ng-class="e.outcome === 'ok' ? 'label-success' : 'label-danger'">{{e.outcome}}</span>
+            </td>
+            <td class="text-monospace st-ltr-value st-tabular small" title="{{e.entryHash}}">{{e.entryHash.slice(0, 10)}}…</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-muted text-center" ng-if="auditState.loaded && auditState.entries.length === 0" translate>
+      No audit records match this filter yet.
+    </p>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal" translate>Close</button>
+  </div>
+</modal>

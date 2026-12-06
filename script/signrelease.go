@@ -53,6 +53,12 @@ func main() {
 		}
 		return
 	}
+	if strings.HasSuffix(strings.ToLower(archivePath), ".exe") {
+		if err := signDetached(archivePath, privKeyPEM); err != nil {
+			log.Fatalf("sign exe %s: %v", archivePath, err)
+		}
+		return
+	}
 	log.Fatalf("unsupported archive format: %s", archivePath)
 }
 
@@ -236,4 +242,17 @@ func signTarGz(archivePath string, privKeyPEM []byte) error {
 		return err
 	}
 	return os.WriteFile(archivePath, out.Bytes(), 0o644)
+}
+
+func signDetached(filePath string, privKeyPEM []byte) error {
+	raw, err := os.ReadFile(filePath)
+	if err != nil {
+		return err
+	}
+	base := filepath.Base(filePath)
+	sig, err := signature.Sign(privKeyPEM, io.MultiReader(strings.NewReader(base+"\n"), bytes.NewReader(raw)))
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filePath+".asc", sig, 0o644)
 }

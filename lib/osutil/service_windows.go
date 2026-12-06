@@ -291,6 +291,7 @@ func (m *windowsServiceManager) Install(ctx context.Context, exePath string, ser
 			return err
 		}
 	}
+	_ = EnsureSyncDSFirewallRules(exePath)
 
 	scm, err := mgr.Connect()
 	if err != nil {
@@ -325,6 +326,7 @@ func (m *windowsServiceManager) Repair(ctx context.Context, exePath string, serv
 		}
 		ClearServiceLastError(homeDir)
 	}
+	_ = EnsureSyncDSFirewallRules(exePath)
 
 	scm, err := mgr.Connect()
 	if err != nil {

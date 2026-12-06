@@ -36,11 +36,20 @@
     </span>
     <span ng-switch="selected[id] && folderType !== 'receiveencrypted'" class="input-group-addon">
       <span ng-switch-when='true'>
-        <span class="button fas fa-fw {{plain ? 'fa-eye-slash' : 'fa-eye'}}" ng-click="togglePasswordVisibility()"></span>
+        <button type="button" class="btn btn-link btn-xs" style="padding: 0 4px 0 0;" ng-click="generatePassword()" aria-label="{{'Generate strong password' | translate}}" title="{{'Generate strong password' | translate}}">
+          <span class="fas fa-magic" aria-hidden="true"></span>
+        </button>
+        <span class="button fas fa-fw {{plain ? 'fa-eye-slash' : 'fa-eye'}}" ng-click="togglePasswordVisibility()" role="button" tabindex="0" aria-label="{{'Toggle password visibility' | translate}}"></span>
       </span>
       <span ng-switch-default>
         <span class="button fas fa-fw fa-eye" disabled></span>
       </span>
+    </span>
+  </div>
+  <div class="small text-muted" ng-if="selected[id] && folderType !== 'receiveencrypted' && encryptionPasswords[id]" style="margin-top: 2px;">
+    <span translate>Key Strength:</span>
+    <span class="label" ng-class="passwordStrength() === 'strong' ? 'label-success' : (passwordStrength() === 'fair' ? 'label-warning' : 'label-danger')">
+      {{passwordStrength() | uppercase}}
     </span>
   </div>
 </div>

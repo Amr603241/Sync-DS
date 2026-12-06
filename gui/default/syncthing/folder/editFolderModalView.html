@@ -124,6 +124,22 @@
         </div>
 
         <div id="folder-sharing" class="tab-pane">
+          <div class="st-persistence-card" ng-if="currentFolder.type !== 'receiveencrypted' && otherDevices().length > 0" style="margin-bottom: 12px;">
+            <div class="st-toolbar-row" style="margin-bottom: 6px;">
+              <strong><span class="fas fa-user-secret" aria-hidden="true"></span>&nbsp;<span translate>Zero-Trust E2EE Encryption Wizard</span></strong>
+              <button type="button" class="btn btn-xs btn-primary" ng-click="applyStrongE2EEKey()">
+                <span class="fas fa-key" aria-hidden="true"></span>&nbsp;<span translate>Generate &amp; Apply Strong Key</span>
+              </button>
+            </div>
+            <p class="help-block small" style="margin-bottom: 6px;" translate>
+              Encrypted remote devices store only unreadable ciphertext. Save your encryption password securely — lost keys cannot be recovered.
+            </p>
+            <div class="alert alert-warning small" ng-if="e2eeWizard.generatedKey" style="margin-bottom: 0;">
+              <strong translate>Generated E2EE Key:</strong>
+              <code class="st-ltr-value" style="user-select: all;">{{ e2eeWizard.generatedKey }}</code>
+              <span class="label label-success" style="margin-inline-start: 6px;" translate>Strong</span>
+            </div>
+          </div>
           <div class="form-horizontal" ng-if="currentSharing.shared.length">
             <label translate>Currently Shared With Devices</label>
             <p class="help-block">

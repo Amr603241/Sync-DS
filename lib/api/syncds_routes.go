@@ -29,6 +29,10 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/analytics", s.getSystemAnalytics)                   // [days]
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/ports/diagnose", s.getSyncDSPortsDiagnose)          // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/storage/health", s.getSyncDSStorageHealth)          // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/fleet/summary", s.getSyncDSFleetSummary)            // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/audit", s.getSyncDSAudit)                         // [limit, action]
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/audit/export", s.getSyncDSAuditExport)            // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/alerts", s.getSyncDSAlerts)                       // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/lock", s.getNoAuthLockStatus)                       // -
 
 	// POST handlers
@@ -50,6 +54,8 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/conflicts/resolve", s.postSystemConflictsResolve)          // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/ports/resolve-gui", s.postSyncDSPortsResolveGUI)           // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/storage/prune", s.postSyncDSStoragePrune)                  // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/alerts", s.postSyncDSAlerts)                               // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/alerts/test", s.postSyncDSAlertsTest)                      // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock", s.postNoAuthUnlock)                               // -
 
 	// DELETE handlers

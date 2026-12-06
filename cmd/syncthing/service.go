@@ -96,6 +96,8 @@ func runServiceInstallOrRepair(repair bool, start bool, handoffPID int, override
 		}
 		fmt.Printf("Sync DS Windows service installed (%s).\n", strings.Join(dirArgs, " "))
 	}
+	autoMgr := osutil.DefaultAutoStartManager("SyncDS")
+	_ = autoMgr.SetMachineTrayEnabled(ctx, true, dirArgs)
 	if handoffPID > 0 {
 		return launchDetachedHandoffStart(exePath, dirArgs, handoffPID, homeDir)
 	}
@@ -123,6 +125,7 @@ func launchDetachedTrayIfInteractive(ctx context.Context, exePath string, dirArg
 	autoMgr := osutil.DefaultAutoStartManager("SyncDS")
 	_ = autoMgr.SetEnabled(ctx, false, nil)
 	_ = autoMgr.SetTrayEnabled(ctx, true, dirArgs)
+	_ = autoMgr.SetMachineTrayEnabled(ctx, true, dirArgs)
 	trayArgs := append(append([]string(nil), dirArgs...), "tray", "--tray-worker")
 	_ = osutil.LaunchDetachedCommand(exePath, trayArgs)
 }

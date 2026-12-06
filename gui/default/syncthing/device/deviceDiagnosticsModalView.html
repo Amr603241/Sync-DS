@@ -82,7 +82,7 @@
         <tbody>
           <tr ng-repeat="p in portDiagState.report.ports">
             <td class="st-ltr-value">{{ p.role.toUpperCase() }} ({{ p.protocol.toUpperCase() }})</td>
-            <td class="st-ltr-value"><strong>{{ p.port }}</strong></td>
+            <td class="st-ltr-value st-tabular"><strong>{{ p.port }}</strong></td>
             <td>
               <span class="label" ng-class="p.available ? 'label-success' : 'label-danger'">
                 {{ p.available ? ('OK' | translate) : ('Conflict' | translate) }}

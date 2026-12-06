@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/syncthing/syncthing/lib/config"
+	"github.com/syncthing/syncthing/lib/conflicts"
 	"github.com/syncthing/syncthing/lib/diagnostics"
 	"github.com/syncthing/syncthing/lib/model"
 	"github.com/syncthing/syncthing/lib/protocol"
@@ -26,18 +27,7 @@ import (
 
 type DeviceDiagnostic = diagnostics.DeviceHealth
 
-func (s *service) getSystemDiagnosticsDevices(w http.ResponseWriter, r *http.Request) {
-	filterIDStr := strings.TrimSpace(r.URL.Query().Get("device"))
-	var filterID protocol.DeviceID
-	if filterIDStr != "" {
-		parsed, err := protocol.DeviceIDFromString(filterIDStr)
-		if err != nil {
-			writeJSONError(w, http.StatusBadRequest, err)
-			return
-		}
-		filterID = parsed
-	}
-
+func (s *service) collectDiagnosticsInputs() (map[string]model.ConnectionStats, map[string]string, map[protocol.DeviceID][]string) {
 	var conns map[string]model.ConnectionStats
 	if s.model != nil {
 		if raw, ok := s.model.ConnectionStats()["connections"].(map[string]model.ConnectionStats); ok {
@@ -66,7 +56,22 @@ func (s *service) getSystemDiagnosticsDevices(w http.ResponseWriter, r *http.Req
 			}
 		}
 	}
+	return conns, dialStatus, discoveryCache
+}
 
+func (s *service) getSystemDiagnosticsDevices(w http.ResponseWriter, r *http.Request) {
+	filterIDStr := strings.TrimSpace(r.URL.Query().Get("device"))
+	var filterID protocol.DeviceID
+	if filterIDStr != "" {
+		parsed, err := protocol.DeviceIDFromString(filterIDStr)
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, err)
+			return
+		}
+		filterID = parsed
+	}
+
+	conns, dialStatus, discoveryCache := s.collectDiagnosticsInputs()
 	results := diagnostics.BuildDeviceHealth(
 		s.id,
 		s.cfg.Devices(),
@@ -80,6 +85,78 @@ func (s *service) getSystemDiagnosticsDevices(w http.ResponseWriter, r *http.Req
 	sendJSON(w, map[string]any{
 		"devices": results,
 	})
+}
+
+func (s *service) getSyncDSFleetSummary(w http.ResponseWriter, r *http.Request) {
+	conns, dialStatus, discoveryCache := s.collectDiagnosticsInputs()
+	devices := s.cfg.Devices()
+	folders := s.cfg.Folders()
+	completions := make(map[protocol.DeviceID]diagnostics.FleetCompletionInput, len(devices))
+
+	if s.model != nil {
+		for devID := range devices {
+			if devID == s.id {
+				continue
+			}
+			var agg diagnostics.FleetCompletionInput
+			var folderHits int
+			for _, f := range folders {
+				sharedWithDev := false
+				for _, fd := range f.Devices {
+					if fd.DeviceID == devID {
+						sharedWithDev = true
+						break
+					}
+				}
+				if !sharedWithDev {
+					continue
+				}
+				comp, err := s.model.Completion(devID, f.ID)
+				if err != nil {
+					continue
+				}
+				folderHits++
+				agg.GlobalBytes += comp.GlobalBytes
+				agg.NeedBytes += comp.NeedBytes
+				agg.NeedItems += comp.NeedItems
+				agg.CompletionPct += comp.CompletionPct
+			}
+			switch {
+			case agg.GlobalBytes > 0:
+				done := float64(agg.GlobalBytes-agg.NeedBytes) / float64(agg.GlobalBytes) * 100
+				if done < 0 {
+					done = 0
+				} else if done > 100 {
+					done = 100
+				}
+				agg.CompletionPct = done
+			case folderHits > 0:
+				agg.CompletionPct /= float64(folderHits)
+			default:
+				agg.CompletionPct = 100
+			}
+			completions[devID] = agg
+		}
+	}
+
+	conflictCount := 0
+	if scanRes, err := conflicts.Scan(r.Context(), folders, ""); err == nil {
+		conflictCount = len(scanRes.Conflicts)
+	}
+
+	summary := diagnostics.BuildFleetSummary(diagnostics.FleetInput{
+		LocalID:        s.id,
+		Devices:        devices,
+		Options:        s.cfg.Options(),
+		Connections:    conns,
+		DialStatus:     dialStatus,
+		DiscoveryCache: discoveryCache,
+		Completions:    completions,
+		ConflictCount:  conflictCount,
+		FolderCount:    len(folders),
+		Now:            time.Now().UTC(),
+	})
+	sendJSON(w, summary)
 }
 
 func (s *service) buildPortTargets() []diagnostics.PortTarget {

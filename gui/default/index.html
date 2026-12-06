@@ -131,6 +131,12 @@
               </li>
             </ul>
           </li>
+          <li ng-if="authenticated">
+            <a href="" ng-click="openCommandPalette()" aria-label="{{'Quick Command & Search (Ctrl+K)' | translate}}" tooltip data-original-title="{{'Quick Command & Search (Ctrl+K)' | translate}}">
+              <span class="fas fa-search" aria-hidden="true"></span>
+              <kbd class="hidden-xs st-ltr-value st-kbd-hint">Ctrl+K</kbd>
+            </a>
+          </li>
           <li ng-if="authenticated && quickLock.pinConfigured">
             <a href="" ng-click="lockGUI()" aria-label="{{'Lock Screen' | translate}}" tooltip data-original-title="{{'Lock Screen' | translate}}">
               <span class="fas fa-lock" aria-hidden="true"></span>
@@ -197,6 +203,7 @@
               <li><a href="" ng-click="openAnalyticsModal()"><span class="fas fa-fw fa-chart-bar"></span>&nbsp;<span translate>Sync Analytics</span></a></li>
               <li><a href="" ng-click="openConflictManager()"><span class="fas fa-fw fa-clone"></span>&nbsp;<span translate>Conflict Manager</span></a></li>
               <li><a href="" ng-click="openActivityModal()"><span class="fas fa-fw fa-stream"></span>&nbsp;<span translate>Activity Feed</span></a></li>
+              <li><a href="" ng-click="openAuditTrail()"><span class="fas fa-fw fa-shield-alt"></span>&nbsp;<span translate>Security Audit Trail</span></a></li>
               <li ng-if="quickLock.pinConfigured"><a href="" ng-click="lockGUI()"><span class="fas fa-fw fa-lock"></span>&nbsp;<span translate>Lock Screen</span></a></li>
               <li><a href="" ng-click="logging.show()"><span class="fa fa-fw fa-wrench"></span>&nbsp;<span translate>Logs</span></a></li>
               <li><a href="/rest/debug/support" target="_blank"><span class="fa fa-fw fa-user-md"></span>&nbsp;<span translate>Support Bundle</span></a></li>
@@ -455,7 +462,22 @@
 
       </div> <!-- /aria-live alert stack -->
 
-      <!-- Telemetry Summary Strip -->
+      <!-- Dashboard Layout Switcher & Telemetry Summary Strip -->
+      <div ng-if="authenticated && quickLock.role === 'viewer'" class="alert alert-info st-toolbar-row" role="status">
+        <span><span class="fas fa-eye" aria-hidden="true"></span>&nbsp;<strong translate>Read-Only Viewer Mode</strong> &mdash; <span translate>Configuration changes are blocked. Unlock with Admin PIN to edit settings.</span></span>
+        <button type="button" class="btn btn-xs btn-primary" ng-click="lockGUI()" translate>Switch to Admin PIN</button>
+      </div>
+      <div ng-if="authenticated && config" class="st-workspace-bar">
+        <div class="btn-group btn-group-xs st-layout-switcher" role="group" aria-label="{{'Dashboard Density' | translate}}">
+          <button type="button" class="btn" ng-class="layoutDensity === 'compact' ? 'btn-primary' : 'btn-default'" ng-click="setLayoutDensity('compact')" translate>Compact</button>
+          <button type="button" class="btn" ng-class="layoutDensity === 'standard' ? 'btn-primary' : 'btn-default'" ng-click="setLayoutDensity('standard')" translate>Standard</button>
+          <button type="button" class="btn" ng-class="layoutDensity === 'operations' ? 'btn-primary' : 'btn-default'" ng-click="setLayoutDensity('operations')" translate>Operations Fleet</button>
+        </div>
+        <button ng-if="layoutDensity === 'operations'" type="button" class="btn btn-xs btn-default" ng-click="refreshFleetSummary()" ng-disabled="fleetSummaryState.loading">
+          <span class="fas fa-sync-alt" ng-class="{'fa-spin': fleetSummaryState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Refresh Fleet</span>
+        </button>
+      </div>
+
       <section ng-if="authenticated && config" class="st-telemetry-strip" aria-label="{{'Cluster Summary' | translate}}">
         <div class="st-telemetry-card" ng-class="{'is-warn': attentionFoldersCount() > 0, 'is-active': attentionFoldersCount() === 0 && syncingFoldersCount() > 0, 'is-ok': attentionFoldersCount() === 0 && syncingFoldersCount() === 0}">
           <div class="st-telemetry-label">
@@ -483,7 +505,7 @@
             <span class="fas fa-exchange-alt" aria-hidden="true"></span>
             <span translate>Transfer Rate</span>
           </div>
-          <div class="st-telemetry-value st-ltr-value">
+          <div class="st-telemetry-value st-ltr-value st-tabular">
             <span class="fas fa-arrow-down text-success" aria-hidden="true"></span>
             <span ng-if="!metricRates">{{connectionsTotal.inbps | binary}}B/s</span>
             <span ng-if="metricRates">{{connectionsTotal.inbps*8 | metric}}bps</span>
@@ -492,7 +514,7 @@
             <span ng-if="!metricRates">{{connectionsTotal.outbps | binary}}B/s</span>
             <span ng-if="metricRates">{{connectionsTotal.outbps*8 | metric}}bps</span>
           </div>
-          <div class="st-telemetry-meta st-ltr-value">
+          <div class="st-telemetry-meta st-ltr-value st-tabular">
             &darr; {{connectionsTotal.inBytesTotal | binary}}B &ensp; &uarr; {{connectionsTotal.outBytesTotal | binary}}B
             &middot; <a href="" ng-click="openAnalyticsModal(); $event.stopPropagation()" translate>Analytics</a>
           </div>
@@ -517,11 +539,11 @@
             <span class="far fa-hdd" aria-hidden="true"></span>
             <span translate>Local Storage</span>
           </div>
-          <div class="st-telemetry-value st-ltr-value">
+          <div class="st-telemetry-value st-ltr-value st-tabular">
             ~{{localStateTotal.bytes | binary}}B
           </div>
           <div class="st-telemetry-meta">
-            <span class="st-ltr-value">{{localStateTotal.files | alwaysNumber | localeNumber}}</span>&nbsp;<span translate>files</span>
+            <span class="st-ltr-value st-tabular">{{localStateTotal.files | alwaysNumber | localeNumber}}</span>&nbsp;<span translate>files</span>
             <span ng-if="daemonStatus.mode">
               &middot;
               <span ng-if="daemonStatus.mode === 'service'" class="text-success" translate>Windows Service</span>
@@ -530,6 +552,45 @@
             </span>
           </div>
         </div>
+      </section>
+
+      <!-- Live Fleet Operations Panel (Operations Mode) -->
+      <section id="fleetOperationsPanel" ng-if="authenticated && config && layoutDensity === 'operations'" class="st-fleet-panel" aria-label="{{'Live Fleet Operations' | translate}}">
+        <div class="st-fleet-kpis" ng-if="fleetSummaryState.data">
+          <span class="label label-success st-tabular"><span translate>LAN</span>: {{fleetSummaryState.data.lanCount || 0}}</span>
+          <span class="label label-info st-tabular"><span translate>WAN</span>: {{fleetSummaryState.data.wanCount || 0}}</span>
+          <span class="label label-warning st-tabular"><span translate>Relay</span>: {{fleetSummaryState.data.relayCount || 0}}</span>
+          <span class="label label-default st-tabular"><span translate>Offline</span>: {{fleetSummaryState.data.disconnectedCount || 0}}</span>
+          <span class="label st-tabular" ng-class="(fleetSummaryState.data.conflictCount || 0) > 0 ? 'label-danger' : 'label-default'">
+            <span translate>Conflicts</span>: {{fleetSummaryState.data.conflictCount || 0}}
+          </span>
+          <span class="label label-primary st-tabular"><span translate>Overall</span>: {{fleetSummaryState.data.overallCompletionPct | number:1}}%</span>
+        </div>
+        <div class="alert alert-danger small" ng-if="fleetSummaryState.error">{{fleetSummaryState.error}}</div>
+        <div class="st-fleet-grid" ng-if="fleetSummaryState.data && fleetSummaryState.data.devices && fleetSummaryState.data.devices.length > 0">
+          <button type="button"
+                  class="st-fleet-card"
+                  ng-repeat="fd in fleetSummaryState.data.devices track by fd.deviceID"
+                  ng-class="'is-' + fd.linkClass"
+                  ng-click="openDeviceDiagnostics(fd.deviceID)">
+            <div class="st-fleet-card-head">
+              <strong class="st-fleet-name">{{fd.name || deviceShortID(fd.deviceID)}}</strong>
+              <span class="label" ng-class="fd.connected ? (fd.linkClass === 'relay' ? 'label-warning' : 'label-success') : 'label-default'">
+                {{fd.linkClass.toUpperCase()}}
+              </span>
+            </div>
+            <div class="st-fleet-card-meta text-muted st-ltr-value st-tabular">
+              <span>{{fd.completionPct | number:1}}%</span>
+              <span ng-if="fd.needBytes > 0"> &middot; {{fd.needBytes | binary}}B left</span>
+            </div>
+            <div class="progress st-fleet-progress">
+              <div class="progress-bar" ng-class="fd.connected ? 'progress-bar-success' : 'progress-bar-info'" style="width: {{fd.completionPct}}%"></div>
+            </div>
+          </button>
+        </div>
+        <p class="text-muted small" ng-if="fleetSummaryState.data && (!fleetSummaryState.data.devices || fleetSummaryState.data.devices.length === 0)" translate>
+          No remote devices paired yet. Use Quick Invite or Add Remote Device to grow your fleet.
+        </p>
       </section>
 
       <!-- First regular row -->
@@ -1316,6 +1377,8 @@
   <ng-include src="'syncthing/core/activityModalView.html'"></ng-include>
   <ng-include src="'syncthing/core/notificationCenterModalView.html'"></ng-include>
   <ng-include src="'syncthing/core/analyticsModalView.html'"></ng-include>
+  <ng-include src="'syncthing/core/auditTrailModalView.html'"></ng-include>
+  <ng-include src="'syncthing/core/commandPaletteModalView.html'"></ng-include>
   <ng-include src="'syncthing/core/quickLockOverlayView.html'"></ng-include>
   <ng-include src="'syncthing/folder/conflictManagerModalView.html'"></ng-include>
   <ng-include src="'syncthing/folder/editFolderModalView.html'"></ng-include>
@@ -1376,8 +1439,12 @@
   <script type="text/javascript" src="syncthing/syncds/inviteService.js"></script>
   <script type="text/javascript" src="syncthing/syncds/securityLockService.js"></script>
   <script type="text/javascript" src="syncthing/syncds/insightsService.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/commandPaletteService.js"></script>
   <script type="text/javascript" src="syncthing/syncds/persistenceService.js"></script>
   <script type="text/javascript" src="syncthing/syncds/telemetryHelpers.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/persistenceController.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/fleetController.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/insightsController.js"></script>
   <script type="text/javascript" src="syncthing/core/syncthingController.js"></script>
   <script type="text/javascript" src="syncthing/core/tooltipDirective.js"></script>
   <script type="text/javascript" src="syncthing/core/lazyCollapseDirective.js"></script>

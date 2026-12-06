@@ -27,6 +27,45 @@ angular.module('syncthing.syncds')
                 });
             },
 
+            getAuditTrail: function (limit, action) {
+                var params = { limit: limit || 100 };
+                if (action) { params.action = action; }
+                return $http.get(urlbase + '/syncds/audit', { params: params }).then(function (resp) {
+                    return resp.data || { entries: [], chainValid: true };
+                });
+            },
+
+            generateStrongKey: function (length) {
+                var len = length || 24;
+                var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_';
+                var out = '';
+                var buf = new Uint32Array(len);
+                if (window.crypto && window.crypto.getRandomValues) {
+                    window.crypto.getRandomValues(buf);
+                    for (var i = 0; i < len; i++) {
+                        out += alphabet.charAt(buf[i] % alphabet.length);
+                    }
+                    return out;
+                }
+                for (var j = 0; j < len; j++) {
+                    out += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+                }
+                return out;
+            },
+
+            evaluateKeyStrength: function (key) {
+                if (!key) { return { level: 'none', score: 0 }; }
+                var score = 0;
+                if (key.length >= 10) { score++; }
+                if (key.length >= 16) { score++; }
+                if (/[A-Z]/.test(key) && /[a-z]/.test(key)) { score++; }
+                if (/[0-9]/.test(key)) { score++; }
+                if (/[^A-Za-z0-9]/.test(key)) { score++; }
+                if (score >= 4) { return { level: 'strong', score: score }; }
+                if (score >= 2) { return { level: 'fair', score: score }; }
+                return { level: 'weak', score: score };
+            },
+
             startInactivityWatcher: function (shouldCheckFn, getMinutesFn, onLockFn) {
                 var lastUserActivityAt = Date.now();
                 var markUserActivity = function () {
