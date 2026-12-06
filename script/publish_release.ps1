@@ -118,8 +118,11 @@ try {
     [System.IO.File]::WriteAllText($sumsPath, ($sumLines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
 
     $releaseFiles = $archives + $sumsPath
-    gh release view $Version -R $Repo *> $null
+    $prevErrPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    gh release view $Version -R $Repo 2>$null | Out-Null
     $exists = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $prevErrPref
 
     if ($exists) {
         Write-Host "==> Updating existing GitHub Release $Version..." -ForegroundColor Cyan
