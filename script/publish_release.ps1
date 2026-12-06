@@ -118,12 +118,8 @@ try {
     [System.IO.File]::WriteAllText($sumsPath, ($sumLines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
 
     $releaseFiles = $archives + $sumsPath
-    $exists = $true
-    try {
-        gh release view $Version -R $Repo | Out-Null
-    } catch {
-        $exists = $false
-    }
+    gh release view $Version -R $Repo *> $null
+    $exists = ($LASTEXITCODE -eq 0)
 
     if ($exists) {
         Write-Host "==> Updating existing GitHub Release $Version..." -ForegroundColor Cyan
