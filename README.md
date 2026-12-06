@@ -1,110 +1,201 @@
-[![Syncthing][14]][15]
+<div align="center">
+
+<a href="https://github.com/Amr603241/Sync-DS">
+  <img src="docs/images/sync-ds-logo-horizontal.svg" alt="Sync DS — فضاء البيانات (Data Space)" width="420" />
+</a>
+
+<h3>منصة المزامنة الخاصة من نظير إلى نظير — هوية عربية متكاملة، أمان مشفر، وإدارة احترافية</h3>
+<p><strong>Sync DS (Data Space)</strong> — Private Peer-to-Peer File Synchronization Engine Built on Syncthing</p>
+
+<p>
+  <a href="https://github.com/Amr603241/Sync-DS/releases">
+    <img src="https://img.shields.io/github/v/release/Amr603241/Sync-DS?include_prereleases&style=for-the-badge&color=1D4ED8&label=Latest%20Release" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/Amr603241/Sync-DS/actions/workflows/release.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/Amr603241/Sync-DS/release.yml?style=for-the-badge&label=Build%20Status" alt="Build Status" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-MPL--2.0-0891B2?style=for-the-badge" alt="License: MPL-2.0" />
+  </a>
+  <a href="go.mod">
+    <img src="https://img.shields.io/badge/Go-1.27-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go 1.27" />
+  </a>
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0F172A?style=for-the-badge" alt="Platform: Windows / Linux / macOS" />
+</p>
+
+<p>
+  <a href="#نظرة-عامة">نظرة عامة</a> &bull;
+  <a href="#معرض-الواجهة">معرض الواجهة</a> &bull;
+  <a href="#المميزات-الرئيسية">المميزات الرئيسية</a> &bull;
+  <a href="#دليل-التثبيت-والتشغيل-السريع">التثبيت والتشغيل</a> &bull;
+  <a href="#english-overview">English</a> &bull;
+  <a href="#المطور-والترخيص">المطوّر والترخيص</a>
+</p>
+
+</div>
 
 ---
 
-[![MPLv2 License](https://img.shields.io/badge/license-MPLv2-blue.svg?style=flat-square)](https://www.mozilla.org/MPL/2.0/)
-[![CII Best Practices](https://bestpractices.coreinfrastructure.org/projects/88/badge)](https://bestpractices.coreinfrastructure.org/projects/88)
-[![Go Report Card](https://goreportcard.com/badge/github.com/syncthing/syncthing)](https://goreportcard.com/report/github.com/syncthing/syncthing)
+## نظرة عامة
 
-## Goals
+**Sync DS — فضاء البيانات (Data Space)** هو نظام مزامنة ملفات مستمر وخاص بين أجهزتك مباشرةً (**Peer-to-Peer**) دون الحاجة لوسيط سحابي مركزي، مع تشفير كامل لحركة النقل والتحقق من هوية الأجهزة عبر شهادات TLS.
 
-Syncthing is a **continuous file synchronization program**. It synchronizes
-files between two or more computers. We strive to fulfill the goals below.
-The goals are listed in order of importance, the most important ones first.
-This is the summary version of the goal list - for more
-commentary, see the full [Goals document][13].
+تم تطوير هذه النسخة لتقديم تجربة استخدام عربية احترافية من الدرجة الأولى مع واجهة قياس فورية، ونسخ احتياطي مشفّر للهوية والإعدادات، وأدوات تشخيص وأمان وتشغيل دائم مدمجة لبيئة Windows ومنصات سطح المكتب والخوادم.
 
-Syncthing should be:
+---
 
-1. **Safe From Data Loss**
+## معرض الواجهة
 
-   Protecting the user's data is paramount. We take every reasonable
-   precaution to avoid corrupting the user's files.
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <strong>الواجهة العربية RTL — الثيم الداكن وشريط الملخص الفوري</strong><br />
+      <img src="docs/images/dashboard-ar-dark.png" alt="Sync DS Arabic RTL Dark Dashboard with Telemetry Strip" />
+    </td>
+    <td width="50%" align="center">
+      <strong>الثيم الفاتح — واجهة نظيفة ومتعددة اللغات</strong><br />
+      <img src="docs/images/dashboard-light.png" alt="Sync DS Light Theme Dashboard" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <strong>رمز الدعوة السريع بضغطة واحدة (<code>STINV1</code>) ورمز QR</strong><br />
+      <img src="docs/images/quick-pairing-invite.png" alt="Quick Pairing Invite Token and Device QR Code" />
+    </td>
+    <td width="50%" align="center">
+      <strong>النسخ الاحتياطي المشفر واللقطات التلقائية والجدولة</strong><br />
+      <img src="docs/images/backup-analytics.png" alt="Encrypted Backup, Local Snapshots, and Scheduled Backup" />
+    </td>
+  </tr>
+</table>
 
-2. **Secure Against Attackers**
+---
 
-   Again, protecting the user's data is paramount. Regardless of our other
-   goals, we must never allow the user's data to be susceptible to
-   eavesdropping or modification by unauthorized parties.
+## المميزات الرئيسية
 
-3. **Easy to Use**
+### 1. واجهة حديثة بـ 4 ثيمات ودعم عربي كامل (`RTL`)
+- **أربعة ثيمات مدمجة:** التبديل الفوري من الشريط العلوي بين `Auto` و`Light` و`Dark` و`Black OLED`.
+- **تعريب شامل واتجاه `RTL`:** دعم كامل للغة العربية عبر **`838` مفتاح ترجمة** متزامنة في [lang-ar.json](gui/default/assets/lang/lang-ar.json) و[lang-en.json](gui/default/assets/lang/lang-en.json)، مع عزل اتجاه المعرّفات والمسارات والأرقام التقنية (`Bidi Isolation`).
+- **لوحة قياس وتشغيل فورية:** شريط ملخص حي (`Telemetry Strip`) يعرض حالة المزامنة، معدل الرفع والتنزيل، الأجهزة المتصلة، وحجم التخزين المحلي، مع حساب الوقت المتبقي للمزامنة (**Live ETA**) وقوالب المجلدات الذكية مع المشاركة الفورية.
 
-   Syncthing should be approachable, understandable, and inclusive.
+### 2. الاقتران السريع وإدارة أسطول الأجهزة
+- **رمز الدعوة السريع (`STINV1-...`):** توليد ونسخ رمز دعوة موقّع يتضمن هوية الجهاز والاسم والعناوين للربط الفوري في نافذة إضافة الجهاز دون إدخال يدوي معقّد.
+- **اكتشاف فوري محسّن:** بطاقات تفاعلية للأجهزة المكتشفة تعرض نوع الاتصال (`LAN` / `WAN` / `Relay`) وآخر ظهور، مع تنظيف تلقائي وفحص فوري للمعرّف عند اللصق.
+- **مشاركة أسطول الأجهزة (`Roster`):** تصدير واستيراد قائمة الأجهزة الموثوقة بصيغة `.syncds-devices.json` لإعادة تهيئة الأجهزة المتعددة بسرعة.
 
-4. **Automatic**
+### 3. النسخ الاحتياطي المشفر والجدولة الذكية
+- **حزمة استعادة كاملة (`.stbackup`):** تصدير واستعادة الإعدادات ومفاتيح الهوية (`config.xml`، `cert.pem`، `key.pem`، مع خيار شهادات HTTPS) وبصمات SHA-256 في `manifest.json`.
+- **تشفير قياسي قوي:** حماية اختيارية بكلمة مرور عبر `PBKDF2-SHA256` + `AES-256-GCM`، مع حماية من ثغرات `Zip-Slip` والكتابة الذرية وأخذ لقطة أمان تلقائية قبل أي استعادة.
+- **لقطات وجدولة تلقائية:** حفظ لقطات محلية تلقائية عند تغيير الإعدادات في مجلد `backups/`، وجدولة دورية تلقائية إلى أي مجلد محلي أو متزامن مع حجب كلمة المرور عن حزم الدعم الفني.
 
-   User interaction should be required only when absolutely necessary.
+### 4. الأمان، التشخيص، وإحصائيات المزامنة
+- **قفل الواجهة السريع (`Quick Lock PIN`):** حماية اللوحة برمز مرور رقمي مشفّر بـ `bcrypt` مع عدّاد خمول تلقائي، وحماية ضد محاولات التخمين، وفرض `423 Locked` من الخادم على نقاط الواجهة البرمجية عند القفل.
+- **مدير التعارضات (`Conflict Manager`):** فحص جميع المجلدات بحثاً عن ملفات `.sync-conflict-*` ومقارنتها مع الملف الأصلي (الحجم وتاريخ التعديل) لحذف المتعارض أو اعتماده بضغطة واحدة.
+- **إحصائيات المزامنة (`Sync Analytics`):** تتبّع حجم التنزيل والرفع والملفات المتزامنة يومياً لمدة `30` يوماً مع مخطط بياني `SVG` مدمج وترتيب أكثر المجلدات نشاطاً.
+- **مركز الإشعارات وسجل النشاط وصحة الاتصال:** تجميع التنبيهات الحرجة وأوضاع السرعة السريعة (`Max Speed` / `Balanced` / `Eco`) وساعات الهدوء ومراقب حالة الاتصال مع كل جهاز.
 
-5. **Universally Available**
+### 5. خدمة Windows دائمة والتحديث التلقائي المباشر
+- **خدمة خلفية أصلية (`SyncDS`):** تثبيت وإدارة Sync DS كخدمة Windows تعمل باستمرار حتى قبل تسجيل الدخول، إلى جانب وضع الحارس (`--always-on`).
+- **فحص البيئة الذكي (`sync-ds doctor`):** أداة تشخيص قرائية شاملة للتحقق من الهوية والمنافذ وجدار حماية Windows وحالة الخدمة ومساحة القرص الحرة مع دعم `--json`.
+- **تحديثات موقّعة من المستودع:** تحقق وتحديث مباشر من [Amr603241/Sync-DS Releases](https://github.com/Amr603241/Sync-DS/releases) مع التحقق بتوقيع ECDSA مدمج.
 
-   Syncthing should run on every common computer. We are mindful that the
-   latest technology is not always available to every individual.
+---
 
-6. **For Individuals**
+## دليل التثبيت والتشغيل السريع
 
-   Syncthing is primarily about empowering the individual user with safe,
-   secure, and easy to use file synchronization.
+### 1. التنزيل والتشغيل المباشر (Windows)
+1. نزّل أحدث إصدار من صفحة [Releases](https://github.com/Amr603241/Sync-DS/releases) وفك ضغط الملف التنفيذي `sync-ds.exe` في المجلد المطلوب (مثل `C:\SyncDS`).
+2. للتشغيل التفاعلي المباشر:
+   ```powershell
+   .\sync-ds.exe
+   ```
+   ثم افتح المتصفح على العنوان الافتراضي: `http://127.0.0.1:8384`
 
-7. **Everything Else**
+### 2. التثبيت والتشغيل كخدمة Windows دائمة (`SyncDS`)
+شغّل الطرفية بصلاحيات المسؤول (**Run as Administrator**) ونفّذ:
 
-   There are many things we care about that don't make it on to the list. It
-   is fine to optimize for these values, as long as they are not in conflict
-   with the stated goals above.
+```powershell
+# تثبيت الخدمة وتشغيلها مباشرة مع تثبيت مجلد الإعدادات
+.\sync-ds.exe service install --service-home="C:\SyncDS\Data" --start
 
-## Getting Started
+# فحص حالة الخدمة
+.\sync-ds.exe service status
 
-Take a look at the [getting started guide][2].
+# إيقاف الخدمة أو إزالتها عند الحاجة
+.\sync-ds.exe service stop
+.\sync-ds.exe service uninstall
+```
 
-There are a few examples for keeping Syncthing running in the background
-on your system in [the etc directory][3]. There are also several [GUI
-implementations][11] for Windows, Mac, and Linux.
+> [!TIP]
+> إذا وُجد ملف `config.xml` بجانب `sync-ds.exe` دون تمرير `--service-home` أو `--home`، تلتقط الخدمة مسار المجلد المحمول تلقائياً عند التثبيت.
 
-## Docker
+### 3. أوامر التشخيص والنسخ الاحتياطي (`CLI`)
 
-To run Syncthing in Docker, see [the Docker README][16].
+```powershell
+# فحص شامل للهوية والمنافذ وجدار الحماية والخدمة ومساحة القرص
+.\sync-ds.exe doctor
+.\sync-ds.exe doctor --json
 
-## Getting in Touch
+# تصدير نسخة احتياطية مشفرة كاملة
+.\sync-ds.exe backup export --out="D:\Backups\syncds-identity.stbackup" --passphrase="StrongPassword"
 
-The first and best point of contact is the [Forum][8].
-If you've found something that is clearly a
-bug, feel free to report it in the [GitHub issue tracker][10].
+# التحقق من سلامة النسخة واستعراض محتواها دون تعديل
+.\sync-ds.exe backup restore --in="D:\Backups\syncds-identity.stbackup" --passphrase="StrongPassword" --dry-run
 
-If you believe that you’ve found a Syncthing-related security vulnerability,
-please report it by emailing security@syncthing.net. Do not report it in the
-Forum or issue tracker.
+# استعادة النسخة مع أخذ لقطة أمان مسبقة تلقائياً
+.\sync-ds.exe backup restore --in="D:\Backups\syncds-identity.stbackup" --passphrase="StrongPassword"
 
-## Building
+# استعراض اللقطات التلقائية المحلية
+.\sync-ds.exe backup list
+```
 
-Building Syncthing from source is easy. After extracting the source bundle from
-a release or checking out git, you just need to run `go run build.go` and the
-binaries are created in `./bin`. There's [a guide][5] with more details on the
-build process.
+### 4. البناء من المصدر
 
-## Signed Releases
+يتطلب [Go 1.27+](https://go.dev/dl/) و[Node.js](https://nodejs.org/) (للتحقق من ملفات الواجهة):
 
-Release binaries are GPG signed with the key available from
-https://syncthing.net/security/. There is also a built-in automatic
-upgrade mechanism (disabled in some distribution channels) which uses a
-compiled in ECDSA signature. macOS and Windows binaries are also
-code-signed.
+```powershell
+# تضمين ملفات الواجهة الرسومية والترجمات المحدّثة
+go run build.go assets
 
-## Documentation
+# بناء الملف التنفيذي Sync DS
+go run build.go build sync-ds
+```
 
-Please see the Syncthing [documentation site][6] [[source]][17].
+---
 
-All code is licensed under the [MPLv2 License][7].
+## English Overview
 
-[1]: https://docs.syncthing.net/specs/bep-v1.html
-[2]: https://docs.syncthing.net/intro/getting-started.html
-[3]: https://github.com/syncthing/syncthing/blob/main/etc
-[5]: https://docs.syncthing.net/dev/building.html
-[6]: https://docs.syncthing.net/
-[7]: https://github.com/syncthing/syncthing/blob/main/LICENSE
-[8]: https://forum.syncthing.net/
-[10]: https://github.com/syncthing/syncthing/issues
-[11]: https://docs.syncthing.net/users/contrib.html#gui-wrappers
-[13]: https://github.com/syncthing/syncthing/blob/main/GOALS.md
-[14]: assets/logo-text-128.png
-[15]: https://syncthing.net/
-[16]: https://github.com/syncthing/syncthing/blob/main/README-Docker.md
-[17]: https://github.com/syncthing/docs
+**Sync DS (Data Space)** is a privacy-first, continuous peer-to-peer file synchronization platform powered by the Syncthing engine and re-engineered with a cohesive multi-theme UI, full Arabic RTL localization, encrypted identity portability, and Windows service management.
+
+### Key Capabilities
+
+| Area | Highlights |
+| :--- | :--- |
+| **UI & Bilingual RTL** | 4 themes (`Auto`, `Light`, `Dark`, `Black OLED`), live Telemetry Strip, real-time Sync ETA, Smart Folder Templates, and `838` synchronized `EN`/`AR` keys with Bidi isolation. |
+| **Quick Pairing & Fleet** | One-click `STINV1-...` invite tokens, rich device discovery cards (`LAN`/`WAN`/`Relay`), real-time Device ID validation, and `.syncds-devices.json` fleet roster import/export. |
+| **Encrypted Backups** | Password-protected `.stbackup` bundles (`PBKDF2-SHA256` + `AES-256-GCM`), Zip-Slip protection, automatic local snapshots, and scheduled directory backups. |
+| **Security & Insights** | `bcrypt`-hashed Quick Lock PIN with idle auto-lock & HTTP `423 Locked` guard, Conflict Manager (`.sync-conflict-*`), 30-day SVG Sync Analytics, Notification Center, and Bandwidth Profiles. |
+| **Windows Native & CLI** | Persistent `SyncDS` Windows Service + `--always-on` watchdog, read-only `sync-ds doctor` diagnostics (`--json`), and signed self-updates from `Amr603241/Sync-DS`. |
+
+### Quick Commands
+
+```powershell
+# Run read-only system health diagnostics
+.\sync-ds.exe doctor
+
+# Install & start the Windows Service
+.\sync-ds.exe service install --service-home="C:\SyncDS\Data" --start
+
+# Build GUI assets and executable from source
+go run build.go assets
+go run build.go build sync-ds
+```
+
+---
+
+## المطوّر والترخيص
+
+- **المطوّر:** عمرو الميدان (**Amr Al-Maidan — فضاء البيانات / Data Space**)
+- **مستودع GitHub الرسمي:** [github.com/Amr603241/Sync-DS](https://github.com/Amr603241/Sync-DS)
+- **الإبلاغ عن المشكلات والمقترحات:** [GitHub Issues](https://github.com/Amr603241/Sync-DS/issues)
+- **الترخيص:** هذا المشروع مفتوح المصدر بموجب ترخيص [Mozilla Public License 2.0 (MPL-2.0)](LICENSE)، ويعتمد في نواته على محرك المزامنة مفتوح المصدر [Syncthing](https://github.com/syncthing/syncthing).
