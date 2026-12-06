@@ -19,14 +19,18 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -65,7 +69,13 @@ const (
 	maxMetadataSize = 10 << 20 // 10 MiB
 )
 
-var osVersion string
+var (
+	osVersion       string
+	githubAPIHost   = "api.github.com"
+	githubWebOrigin = "https://github.com"
+)
+
+var githubDownloadHrefRe = regexp.MustCompile(`href="([^"]*/releases/download/[^"]+)"`)
 
 func init() {
 	osVersion, _ = host.KernelVersion()
@@ -105,6 +115,12 @@ func FetchLatestReleases(releasesURL, current string) []Release {
 	}
 	defer cancel()
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
+		if rels := fetchGitHubWebReleases(releasesURL); len(rels) > 0 {
+			slog.Info("Fetched release metadata via GitHub web fallback after API rate limit", "status", resp.Status, "count", len(rels))
+			return rels
+		}
+	}
 	if resp.StatusCode > 299 {
 		slog.Warn("Failed to fetch latest release information", slogutil.Error(resp.Status))
 		return nil
@@ -117,6 +133,186 @@ func FetchLatestReleases(releasesURL, current string) []Release {
 	}
 
 	return rels
+}
+
+func githubWebRepoBase(releasesURL string) (origin, repoBase string, ok bool) {
+	u, err := url.Parse(releasesURL)
+	if err != nil || !strings.EqualFold(u.Host, githubAPIHost) {
+		return "", "", false
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(parts) != 4 || parts[0] != "repos" || parts[3] != "releases" || parts[1] == "" || parts[2] == "" {
+		return "", "", false
+	}
+	origin = strings.TrimRight(githubWebOrigin, "/")
+	return origin, origin + "/" + parts[1] + "/" + parts[2], true
+}
+
+func fetchGitHubWebReleases(releasesURL string) []Release {
+	origin, repoBase, ok := githubWebRepoBase(releasesURL)
+	if !ok {
+		return nil
+	}
+
+	const maxFallbackReleases = 3
+	latestTag := fetchGitHubLatestTag(repoBase)
+	tags := fetchGitHubAtomTags(repoBase, maxFallbackReleases)
+	if latestTag != "" {
+		combined := make([]string, 0, len(tags)+1)
+		seen := map[string]bool{latestTag: true}
+		combined = append(combined, latestTag)
+		for _, tag := range tags {
+			if !seen[tag] {
+				seen[tag] = true
+				combined = append(combined, tag)
+			}
+		}
+		if len(combined) > maxFallbackReleases {
+			combined = combined[:maxFallbackReleases]
+		}
+		tags = combined
+	}
+
+	rels := make([]Release, 0, len(tags))
+	for _, tag := range tags {
+		assets := fetchGitHubExpandedAssets(origin, repoBase, tag)
+		if len(assets) == 0 {
+			continue
+		}
+		prerelease := isLikelyPrereleaseTag(tag)
+		if latestTag != "" && tag == latestTag {
+			prerelease = false
+		}
+		rels = append(rels, Release{
+			Tag:        tag,
+			Prerelease: prerelease,
+			Assets:     assets,
+		})
+	}
+	return rels
+}
+
+func fetchGitHubLatestTag(repoBase string) string {
+	resp, cancel, err := upgradeClientGet(repoBase + "/releases/latest")
+	if err != nil {
+		return ""
+	}
+	defer cancel()
+	defer resp.Body.Close()
+	if resp.StatusCode > 299 || resp.Request == nil || resp.Request.URL == nil {
+		return ""
+	}
+	const marker = "/releases/tag/"
+	idx := strings.LastIndex(resp.Request.URL.Path, marker)
+	if idx < 0 {
+		return ""
+	}
+	return strings.Trim(resp.Request.URL.Path[idx+len(marker):], "/")
+}
+
+func fetchGitHubAtomTags(repoBase string, limit int) []string {
+	resp, cancel, err := upgradeClientGet(repoBase + "/releases.atom")
+	if err != nil {
+		return nil
+	}
+	defer cancel()
+	defer resp.Body.Close()
+	if resp.StatusCode > 299 {
+		return nil
+	}
+
+	var feed struct {
+		Entries []struct {
+			Links []struct {
+				Rel  string `xml:"rel,attr"`
+				Href string `xml:"href,attr"`
+			} `xml:"link"`
+		} `xml:"entry"`
+	}
+	if err := xml.NewDecoder(io.LimitReader(resp.Body, maxMetadataSize)).Decode(&feed); err != nil {
+		return nil
+	}
+
+	const marker = "/releases/tag/"
+	tags := make([]string, 0, min(len(feed.Entries), limit))
+	seen := make(map[string]bool, limit)
+	for _, entry := range feed.Entries {
+		for _, link := range entry.Links {
+			if link.Rel != "" && link.Rel != "alternate" {
+				continue
+			}
+			idx := strings.LastIndex(link.Href, marker)
+			if idx < 0 {
+				continue
+			}
+			tag := strings.Trim(link.Href[idx+len(marker):], "/")
+			if tag != "" && !seen[tag] {
+				seen[tag] = true
+				tags = append(tags, tag)
+				if len(tags) >= limit {
+					return tags
+				}
+			}
+		}
+	}
+	return tags
+}
+
+func fetchGitHubExpandedAssets(origin, repoBase, tag string) []Asset {
+	resp, cancel, err := upgradeClientGet(repoBase + "/releases/expanded_assets/" + url.PathEscape(tag))
+	if err != nil {
+		return nil
+	}
+	defer cancel()
+	defer resp.Body.Close()
+	if resp.StatusCode > 299 {
+		return nil
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxMetadataSize))
+	if err != nil {
+		return nil
+	}
+
+	matches := githubDownloadHrefRe.FindAllSubmatch(body, -1)
+	if len(matches) == 0 {
+		return nil
+	}
+
+	tagSeg := "/releases/download/" + tag + "/"
+	escapedSeg := "/releases/download/" + url.PathEscape(tag) + "/"
+	assets := make([]Asset, 0, len(matches))
+	seen := make(map[string]bool, len(matches))
+	for _, m := range matches {
+		href := html.UnescapeString(string(m[1]))
+		if !strings.Contains(href, tagSeg) && !strings.Contains(href, escapedSeg) {
+			continue
+		}
+		assetURL := href
+		if strings.HasPrefix(href, "/") {
+			assetURL = origin + href
+		}
+		name := path.Base(href)
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		assets = append(assets, Asset{
+			Name: name,
+			URL:  assetURL,
+		})
+	}
+	return assets
+}
+
+func isLikelyPrereleaseTag(tag string) bool {
+	lower := strings.ToLower(tag)
+	for _, marker := range []string{"-alpha", "-beta", "-rc", "-dev", "-pre", "-snapshot"} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 type SortByRelease []Release

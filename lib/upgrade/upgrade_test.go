@@ -322,3 +322,79 @@ func TestRetryFileOp(t *testing.T) {
 		t.Fatalf("expected bounded failure after 2 attempts, got attempts=%d err=%v", failAttempts, err)
 	}
 }
+
+func TestGitHubWebRepoBase(t *testing.T) {
+	origin, repoBase, ok := githubWebRepoBase("https://api.github.com/repos/Amr603241/Sync-DS/releases")
+	if !ok || origin != "https://github.com" || repoBase != "https://github.com/Amr603241/Sync-DS" {
+		t.Fatalf("unexpected parse result: origin=%q repoBase=%q ok=%v", origin, repoBase, ok)
+	}
+	if _, _, ok := githubWebRepoBase("https://upgrades.example.com/releases"); ok {
+		t.Fatal("expected non-GitHub URL to be ignored")
+	}
+}
+
+func TestGitHubWebFallbackOnRateLimit(t *testing.T) {
+	tag := "v3.0.1-ds.1"
+	assetName := releaseNames(tag)[0]
+	if runtime.GOOS == "windows" {
+		assetName += ".zip"
+	} else {
+		assetName += ".tar.gz"
+	}
+
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/Amr603241/Sync-DS/releases":
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"message":"API rate limit exceeded"}`))
+		case "/Amr603241/Sync-DS/releases/latest":
+			http.Redirect(w, r, "/Amr603241/Sync-DS/releases/tag/"+tag, http.StatusFound)
+		case "/Amr603241/Sync-DS/releases/tag/" + tag:
+			w.WriteHeader(http.StatusOK)
+		case "/Amr603241/Sync-DS/releases.atom":
+			w.Header().Set("Content-Type", "application/atom+xml")
+			_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry><link rel="alternate" type="text/html" href="%s/Amr603241/Sync-DS/releases/tag/%s"/></entry>
+  <entry><link rel="alternate" type="text/html" href="%s/Amr603241/Sync-DS/releases/tag/v3.0.0-ds.1"/></entry>
+</feed>`, srv.URL, tag, srv.URL)
+		case "/Amr603241/Sync-DS/releases/expanded_assets/" + tag:
+			_, _ = fmt.Fprintf(w, `<ul>
+  <li><a href="/Amr603241/Sync-DS/releases/download/%s/SHA256SUMS">SHA256SUMS</a></li>
+  <li><a href="/Amr603241/Sync-DS/releases/download/%s/%s">%s</a></li>
+</ul>`, tag, tag, assetName, assetName)
+		case "/Amr603241/Sync-DS/releases/expanded_assets/v3.0.0-ds.1":
+			_, _ = fmt.Fprintf(w, `<ul><li><a href="/Amr603241/Sync-DS/releases/download/v3.0.0-ds.1/sync-ds-linux-amd64-v3.0.0-ds.1.tar.gz">bin</a></li></ul>`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	origHost := githubAPIHost
+	origOrigin := githubWebOrigin
+	githubAPIHost = srv.Listener.Addr().String()
+	githubWebOrigin = srv.URL
+	defer func() {
+		githubAPIHost = origHost
+		githubWebOrigin = origOrigin
+	}()
+
+	rel, err := LatestRelease(srv.URL+"/repos/Amr603241/Sync-DS/releases", "v3.0.0-ds.1", false)
+	if err != nil {
+		t.Fatalf("LatestRelease with GitHub web fallback failed: %v", err)
+	}
+	if rel.Tag != tag {
+		t.Fatalf("expected tag %q, got %q", tag, rel.Tag)
+	}
+	if rel.Prerelease {
+		t.Fatal("expected latest fallback release not to be flagged as prerelease")
+	}
+	if sums := findAssetByName(rel.Assets, "SHA256SUMS"); sums == nil || sums.URL != srv.URL+"/Amr603241/Sync-DS/releases/download/"+tag+"/SHA256SUMS" {
+		t.Fatalf("unexpected SHA256SUMS asset: %+v", sums)
+	}
+	if pkg := findAssetByName(rel.Assets, assetName); pkg == nil || pkg.URL != srv.URL+"/Amr603241/Sync-DS/releases/download/"+tag+"/"+assetName {
+		t.Fatalf("unexpected binary asset %q: %+v", assetName, pkg)
+	}
+}
