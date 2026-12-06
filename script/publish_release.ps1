@@ -130,7 +130,7 @@ try {
         Assert-LastExitCode "gh release upload"
     } else {
         Write-Host "==> Publishing new GitHub Release $Version..." -ForegroundColor Cyan
-        gh release create $Version -R $Repo --title "Sync DS $Version" --generate-release-notes @releaseFiles
+        gh release create $Version -R $Repo --title "Sync DS $Version" --generate-notes @releaseFiles
         Assert-LastExitCode "gh release create"
     }
 
