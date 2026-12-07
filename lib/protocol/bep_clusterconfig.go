@@ -19,6 +19,9 @@ const (
 	CompressionMetadata = Compression(bep.Compression_COMPRESSION_METADATA)
 	CompressionNever    = Compression(bep.Compression_COMPRESSION_NEVER)
 	CompressionAlways   = Compression(bep.Compression_COMPRESSION_ALWAYS)
+	// CompressionAuto applies adaptive per-file LZ4 compression locally while remaining
+	// compatible with standard BEP peers over ClusterConfig.
+	CompressionAuto Compression = 3
 )
 
 type FolderType bep.FolderType
@@ -141,11 +144,15 @@ type Device struct {
 }
 
 func (d *Device) toWire() *bep.Device {
+	wireCompression := bep.Compression(d.Compression)
+	if d.Compression == CompressionAuto {
+		wireCompression = bep.Compression_COMPRESSION_METADATA
+	}
 	return &bep.Device{
 		Id:                       d.ID[:],
 		Name:                     d.Name,
 		Addresses:                d.Addresses,
-		Compression:              bep.Compression(d.Compression),
+		Compression:              wireCompression,
 		CertName:                 d.CertName,
 		MaxSequence:              d.MaxSequence,
 		Introducer:               d.Introducer,

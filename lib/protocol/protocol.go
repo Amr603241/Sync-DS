@@ -191,6 +191,7 @@ type rawConnection struct {
 	closeOnce             sync.Once
 	sendCloseOnce         sync.Once
 	compression           Compression
+	reqNames              boundedRequestNameTracker
 	startStopMut          sync.Mutex // start and stop must be serialized
 
 	loopWG sync.WaitGroup // Need to ensure no leftover routines in testing
@@ -715,6 +716,9 @@ func (c *rawConnection) handleRequest(req *Request) {
 		Data: res.Data(),
 		Code: errorToCode(nil),
 	}
+	if c.compression == CompressionAuto {
+		c.reqNames.Put(int32(req.ID), req.Name)
+	}
 	c.send(context.Background(), resp.toWire(), done)
 	<-done
 	res.Close()
@@ -959,6 +963,17 @@ func (c *rawConnection) shouldCompressMessage(msg proto.Message) bool {
 		_, isResponse := msg.(*bep.Response)
 		// Compress if it's large enough and not a response message
 		return !isResponse && proto.Size(msg) >= compressionThreshold
+
+	case CompressionAuto:
+		if proto.Size(msg) < compressionThreshold {
+			return false
+		}
+		resp, isResponse := msg.(*bep.Response)
+		if !isResponse {
+			return true
+		}
+		name, ok := c.reqNames.Pop(resp.Id)
+		return ok && ShouldCompressFilename(name)
 
 	default:
 		panic("unknown compression setting")

@@ -14,6 +14,7 @@ func TestCompressionMarshal(t *testing.T) {
 		{"never", CompressionNever},
 		{"metadata", CompressionMetadata},
 		{"always", CompressionAlways},
+		{"auto", CompressionAuto},
 		{"whatever", CompressionMetadata},
 	}
 
@@ -24,6 +25,7 @@ func TestCompressionMarshal(t *testing.T) {
 		{"never", CompressionNever},
 		{"metadata", CompressionMetadata},
 		{"always", CompressionAlways},
+		{"auto", CompressionAuto},
 	}
 
 	var c Compression
