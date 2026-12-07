@@ -178,6 +178,7 @@ type service struct {
 	dialNow           chan struct{}
 	dialNowDevices    map[protocol.DeviceID]struct{}
 	dialNowDevicesMut sync.Mutex
+	relayUpgrader     *relayUpgradeTracker
 
 	listenersMut   sync.RWMutex
 	listeners      map[string]genericListener
@@ -208,6 +209,7 @@ func NewService(cfg config.Wrapper, myID protocol.DeviceID, mdl Model, tlsCfg *t
 
 		dialNow:        make(chan struct{}, 1),
 		dialNowDevices: make(map[protocol.DeviceID]struct{}),
+		relayUpgrader:  newRelayUpgradeTracker(),
 
 		listeners:      make(map[string]genericListener),
 		listenerTokens: make(map[string]suture.ServiceToken),
@@ -249,6 +251,16 @@ func (s *service) handleConns(ctx context.Context) error {
 		}
 
 		cs := c.ConnectionState()
+
+		switch cs.NegotiatedProtocol {
+		case ALPNBenchmark:
+			go s.handleBenchmarkConn(ctx, c, cs)
+			continue
+		case ALPNPair:
+			// Phase 2 pairing handler hook; close politely if not yet registered.
+			_ = c.Close()
+			continue
+		}
 
 		// We should have negotiated the next level protocol "bep/1.0" as part
 		// of the TLS handshake. Unfortunately this can't be a hard error,
@@ -572,8 +584,18 @@ func (s *service) dialDevices(ctx context.Context, now time.Time, cfg config.Con
 				// have, and we already have the desired number of
 				// connections to this device,so nothing to do here.
 				l.Debugf("Skipping dial to %s because we already have %d connections and our best dialer is not better than %d", deviceCfg.DeviceID.Short(), currentConns, priorityCutoff)
+				if s.relayUpgrader != nil {
+					s.relayUpgrader.DueForProbe(deviceCfg.DeviceID, false, now)
+				}
 				continue
 			}
+
+			isRelayOnly := s.worstConnectionPriority(deviceCfg.DeviceID) >= cfg.Options.ConnectionPriorityRelay
+			if s.relayUpgrader != nil && s.relayUpgrader.DueForProbe(deviceCfg.DeviceID, isRelayOnly, now) {
+				nextDialAt.redialDirectAddresses(deviceCfg.DeviceID, now)
+			}
+		} else if s.relayUpgrader != nil {
+			s.relayUpgrader.DueForProbe(deviceCfg.DeviceID, false, now)
 		}
 
 		dialTargets := s.resolveDialTargets(ctx, now, cfg, deviceCfg, nextDialAt, initial, priorityCutoff)
@@ -932,6 +954,22 @@ func (s *service) scheduleDialNow() {
 	}
 }
 
+// ForceDirectUpgrade resets relay-upgrade backoff for deviceID and schedules
+// an immediate direct connection probe.
+func (s *service) ForceDirectUpgrade(deviceID protocol.DeviceID) bool {
+	if deviceID == protocol.EmptyDeviceID || deviceID == s.myID {
+		return false
+	}
+	if s.relayUpgrader != nil {
+		s.relayUpgrader.ForceProbe(deviceID)
+	}
+	s.dialNowDevicesMut.Lock()
+	s.dialNowDevices[deviceID] = struct{}{}
+	s.scheduleDialNow()
+	s.dialNowDevicesMut.Unlock()
+	return true
+}
+
 func (s *service) AllAddresses() []string {
 	s.listenersMut.RLock()
 	var addrs []string
@@ -1254,6 +1292,20 @@ func (r nextDialRegistry) set(device protocol.DeviceID, addr string, next time.T
 		r[device] = nextDialDevice{nextDial: make(map[string]time.Time)}
 	}
 	r[device].nextDial[addr] = next
+}
+
+// redialDirectAddresses clears cooldown timestamps on non-relay targets so direct
+// QUIC/TCP dialers can probe immediately without tearing down active relays.
+func (r nextDialRegistry) redialDirectAddresses(device protocol.DeviceID, _ time.Time) {
+	dev, ok := r[device]
+	if !ok {
+		return
+	}
+	for addr := range dev.nextDial {
+		if !strings.HasPrefix(strings.ToLower(addr), "relay://") {
+			delete(dev.nextDial, addr)
+		}
+	}
 }
 
 func (r nextDialRegistry) sleepDurationAndCleanup(now time.Time) time.Duration {

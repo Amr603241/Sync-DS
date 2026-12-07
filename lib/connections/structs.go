@@ -146,6 +146,13 @@ func (c internalConn) ConnectionID() string {
 	return c.connectionID
 }
 
+func (c internalConn) SmoothedRTT() time.Duration {
+	if p, ok := c.tlsConn.(interface{ SmoothedRTT() time.Duration }); ok {
+		return p.SmoothedRTT()
+	}
+	return 0
+}
+
 func (c internalConn) String() string {
 	t := "WAN"
 	if c.isLocal {

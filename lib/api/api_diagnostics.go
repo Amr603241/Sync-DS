@@ -145,10 +145,16 @@ func (s *service) getSyncDSFleetSummary(w http.ResponseWriter, r *http.Request) 
 		conflictCount = len(scanRes.Conflicts)
 	}
 
+	natType := ""
+	if s.connectionsService != nil {
+		natType = s.connectionsService.NATType()
+	}
+
 	summary := diagnostics.BuildFleetSummary(diagnostics.FleetInput{
 		LocalID:        s.id,
 		Devices:        devices,
 		Options:        s.cfg.Options(),
+		NATType:        natType,
 		Connections:    conns,
 		DialStatus:     dialStatus,
 		DiscoveryCache: discoveryCache,

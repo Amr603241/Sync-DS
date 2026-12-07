@@ -65,6 +65,13 @@ func (q *quicTlsConn) ConnectionState() tls.ConnectionState {
 	return q.Conn.ConnectionState().TLS
 }
 
+func (q *quicTlsConn) SmoothedRTT() time.Duration {
+	if q == nil || q.Conn == nil {
+		return 0
+	}
+	return q.Conn.ConnectionStats().SmoothedRTT
+}
+
 func transportConnUnspecified(conn any) bool {
 	tran, ok := conn.(*quic.Transport)
 	if !ok {

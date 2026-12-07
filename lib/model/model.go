@@ -679,10 +679,11 @@ type ConnectionStats struct {
 	Paused        bool   `json:"paused"`
 	ClientVersion string `json:"clientVersion"`
 
-	Address string `json:"address"` // mirror values from Primary, for compatibility with <1.24.0
-	Type    string `json:"type"`    // mirror values from Primary, for compatibility with <1.24.0
-	IsLocal bool   `json:"isLocal"` // mirror values from Primary, for compatibility with <1.24.0
-	Crypto  string `json:"crypto"`  // mirror values from Primary, for compatibility with <1.24.0
+	Address string  `json:"address"` // mirror values from Primary, for compatibility with <1.24.0
+	Type    string  `json:"type"`    // mirror values from Primary, for compatibility with <1.24.0
+	IsLocal bool    `json:"isLocal"` // mirror values from Primary, for compatibility with <1.24.0
+	Crypto  string  `json:"crypto"`  // mirror values from Primary, for compatibility with <1.24.0
+	RTTMs   float64 `json:"rttMs,omitempty"`
 
 	Primary   ConnectionInfo   `json:"primary"`
 	Secondary []ConnectionInfo `json:"secondary,omitempty"`
@@ -734,6 +735,11 @@ func (m *model) ConnectionStats() map[string]any {
 			cs.Crypto = cs.Primary.Crypto
 			cs.Address = cs.Primary.Address
 			cs.Statistics = cs.Primary.Statistics
+			if rp, ok := conn.(interface{ SmoothedRTT() time.Duration }); ok {
+				if rtt := rp.SmoothedRTT(); rtt > 0 {
+					cs.RTTMs = float64(rtt.Microseconds()) / 1000.0
+				}
+			}
 
 			for _, connID := range connIDs[1:] {
 				conn = m.connections[connID]

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/syncthing/syncthing/lib/config"
+	"github.com/syncthing/syncthing/lib/osutil"
 	"github.com/syncthing/syncthing/lib/stats"
 )
 
@@ -32,31 +33,37 @@ var bandwidthPresets = map[string]bandwidthPreset{
 }
 
 type bandwidthProfileState struct {
-	Profile             string                `json:"profile"`
-	MaxSendKbps         int                   `json:"maxSendKbps"`
-	MaxRecvKbps         int                   `json:"maxRecvKbps"`
-	LimitBandwidthInLan bool                  `json:"limitBandwidthInLan"`
-	QuietHoursEnabled   bool                  `json:"quietHoursEnabled"`
-	QuietHoursStart     string                `json:"quietHoursStart"`
-	QuietHoursEnd       string                `json:"quietHoursEnd"`
-	InQuietHours        bool                  `json:"inQuietHours"`
-	Schedules           []stats.BandwidthRule `json:"schedules"`
-	ActiveSchedule      *stats.BandwidthRule  `json:"activeSchedule,omitempty"`
-	Snoozed             bool                  `json:"snoozed"`
-	SnoozeUntil         string                `json:"snoozeUntil,omitempty"`
-	Presets             []bandwidthPreset     `json:"presets"`
+	Profile                   string                `json:"profile"`
+	AutoNetworkProfileEnabled bool                  `json:"autoNetworkProfileEnabled"`
+	CurrentNetworkCategory    string                `json:"currentNetworkCategory,omitempty"`
+	CurrentNetworkMetered     bool                  `json:"currentNetworkMetered"`
+	NetworkProfileMap         map[string]string     `json:"networkProfileMap,omitempty"`
+	MaxSendKbps               int                   `json:"maxSendKbps"`
+	MaxRecvKbps               int                   `json:"maxRecvKbps"`
+	LimitBandwidthInLan       bool                  `json:"limitBandwidthInLan"`
+	QuietHoursEnabled         bool                  `json:"quietHoursEnabled"`
+	QuietHoursStart           string                `json:"quietHoursStart"`
+	QuietHoursEnd             string                `json:"quietHoursEnd"`
+	InQuietHours              bool                  `json:"inQuietHours"`
+	Schedules                 []stats.BandwidthRule `json:"schedules"`
+	ActiveSchedule            *stats.BandwidthRule  `json:"activeSchedule,omitempty"`
+	Snoozed                   bool                  `json:"snoozed"`
+	SnoozeUntil               string                `json:"snoozeUntil,omitempty"`
+	Presets                   []bandwidthPreset     `json:"presets"`
 }
 
 type bandwidthProfileUpdateRequest struct {
-	Profile             string                 `json:"profile"`
-	MaxSendKbps         *int                   `json:"maxSendKbps,omitempty"`
-	MaxRecvKbps         *int                   `json:"maxRecvKbps,omitempty"`
-	LimitBandwidthInLan *bool                  `json:"limitBandwidthInLan,omitempty"`
-	QuietHoursEnabled   *bool                  `json:"quietHoursEnabled,omitempty"`
-	QuietHoursStart     string                 `json:"quietHoursStart,omitempty"`
-	QuietHoursEnd       string                 `json:"quietHoursEnd,omitempty"`
-	Schedules           *[]stats.BandwidthRule `json:"schedules,omitempty"`
-	SnoozeMinutes       *int                   `json:"snoozeMinutes,omitempty"`
+	Profile                   string                 `json:"profile"`
+	AutoNetworkProfileEnabled *bool                  `json:"autoNetworkProfileEnabled,omitempty"`
+	NetworkProfileMap         map[string]string      `json:"networkProfileMap,omitempty"`
+	MaxSendKbps               *int                   `json:"maxSendKbps,omitempty"`
+	MaxRecvKbps               *int                   `json:"maxRecvKbps,omitempty"`
+	LimitBandwidthInLan       *bool                  `json:"limitBandwidthInLan,omitempty"`
+	QuietHoursEnabled         *bool                  `json:"quietHoursEnabled,omitempty"`
+	QuietHoursStart           string                 `json:"quietHoursStart,omitempty"`
+	QuietHoursEnd             string                 `json:"quietHoursEnd,omitempty"`
+	Schedules                 *[]stats.BandwidthRule `json:"schedules,omitempty"`
+	SnoozeMinutes             *int                   `json:"snoozeMinutes,omitempty"`
 }
 
 func toStatsBandwidthRules(in []config.BandwidthScheduleRule) []stats.BandwidthRule {
@@ -125,25 +132,50 @@ func (s *service) buildBandwidthProfileState() bandwidthProfileState {
 	rules := toStatsBandwidthRules(opts.BandwidthSchedules)
 	snoozeTime := parseSnoozeUntil(opts.BandwidthSnoozeUntil)
 	decision := stats.EvaluateBandwidthSchedule(time.Now(), rules, snoozeTime)
+	netSnap := osutil.DetectNetworkSnapshot(context.Background())
 
 	return bandwidthProfileState{
-		Profile:             profile,
-		MaxSendKbps:         opts.MaxSendKbps,
-		MaxRecvKbps:         opts.MaxRecvKbps,
-		LimitBandwidthInLan: opts.LimitBandwidthInLan,
-		QuietHoursEnabled:   opts.QuietHoursEnabled,
-		QuietHoursStart:     start,
-		QuietHoursEnd:       end,
-		InQuietHours:        opts.QuietHoursEnabled && isWithinQuietHours(time.Now(), start, end),
-		Schedules:           rules,
-		ActiveSchedule:      decision.ActiveRule,
-		Snoozed:             decision.Snoozed,
-		SnoozeUntil:         opts.BandwidthSnoozeUntil,
+		Profile:                   profile,
+		AutoNetworkProfileEnabled: opts.AutoNetworkProfileEnabled,
+		CurrentNetworkCategory:    string(netSnap.Category),
+		CurrentNetworkMetered:     netSnap.Metered,
+		NetworkProfileMap:         networkProfileMapFromOptions(opts),
+		MaxSendKbps:               opts.MaxSendKbps,
+		MaxRecvKbps:               opts.MaxRecvKbps,
+		LimitBandwidthInLan:       opts.LimitBandwidthInLan,
+		QuietHoursEnabled:         opts.QuietHoursEnabled,
+		QuietHoursStart:           start,
+		QuietHoursEnd:             end,
+		InQuietHours:              opts.QuietHoursEnabled && isWithinQuietHours(time.Now(), start, end),
+		Schedules:                 rules,
+		ActiveSchedule:            decision.ActiveRule,
+		Snoozed:                   decision.Snoozed,
+		SnoozeUntil:               opts.BandwidthSnoozeUntil,
 		Presets: []bandwidthPreset{
 			bandwidthPresets["unlimited"],
 			bandwidthPresets["balanced"],
 			bandwidthPresets["eco"],
 		},
+	}
+}
+
+func networkProfileMapFromOptions(opts config.OptionsConfiguration) map[string]string {
+	office := strings.TrimSpace(opts.OfficeLANProfile)
+	if office == "" {
+		office = "unlimited"
+	}
+	home := strings.TrimSpace(opts.HomeNetworkProfile)
+	if home == "" {
+		home = "balanced"
+	}
+	metered := strings.TrimSpace(opts.MeteredNetworkProfile)
+	if metered == "" {
+		metered = "eco"
+	}
+	return map[string]string{
+		string(osutil.NetOfficeLAN): office,
+		string(osutil.NetHome):      home,
+		string(osutil.NetMetered):   metered,
 	}
 }
 
@@ -238,6 +270,20 @@ func (s *service) postSystemBandwidthProfile(w http.ResponseWriter, r *http.Requ
 				cfg.Options.MaxRecvKbps = *req.MaxRecvKbps
 			}
 		}
+		if req.AutoNetworkProfileEnabled != nil {
+			cfg.Options.AutoNetworkProfileEnabled = *req.AutoNetworkProfileEnabled
+		}
+		if len(req.NetworkProfileMap) > 0 {
+			if p, ok := bandwidthPresets[strings.ToLower(strings.TrimSpace(req.NetworkProfileMap[string(osutil.NetOfficeLAN)]))]; ok {
+				cfg.Options.OfficeLANProfile = p.ID
+			}
+			if p, ok := bandwidthPresets[strings.ToLower(strings.TrimSpace(req.NetworkProfileMap[string(osutil.NetHome)]))]; ok {
+				cfg.Options.HomeNetworkProfile = p.ID
+			}
+			if p, ok := bandwidthPresets[strings.ToLower(strings.TrimSpace(req.NetworkProfileMap[string(osutil.NetMetered)]))]; ok {
+				cfg.Options.MeteredNetworkProfile = p.ID
+			}
+		}
 		if req.LimitBandwidthInLan != nil {
 			cfg.Options.LimitBandwidthInLan = *req.LimitBandwidthInLan
 		}
@@ -305,16 +351,74 @@ func (s *service) applyScheduledBandwidth(now time.Time) bool {
 	return true
 }
 
+func (s *service) applyAutoNetworkProfile(snap osutil.NetworkSnapshot, now time.Time, stabilizer *osutil.NetworkStabilizer) bool {
+	if s.cfg == nil || stabilizer == nil {
+		return false
+	}
+	opts := s.cfg.Options()
+	if !opts.AutoNetworkProfileEnabled {
+		return false
+	}
+
+	// Do not override explicit active schedules unless snoozed.
+	if len(opts.BandwidthSchedules) > 0 {
+		dec := stats.EvaluateBandwidthSchedule(now, toStatsBandwidthRules(opts.BandwidthSchedules), parseSnoozeUntil(opts.BandwidthSnoozeUntil))
+		if dec.Matched && !dec.Snoozed {
+			return false
+		}
+	}
+
+	cat, switched := stabilizer.Observe(snap, now)
+	if !switched {
+		return false
+	}
+
+	mapping := networkProfileMapFromOptions(opts)
+	targetProfile, ok := mapping[string(cat)]
+	if !ok {
+		return false
+	}
+	preset, ok := bandwidthPresets[targetProfile]
+	if !ok {
+		return false
+	}
+	if opts.BandwidthProfile == preset.ID && opts.MaxSendKbps == preset.MaxSendKbps && opts.MaxRecvKbps == preset.MaxRecvKbps {
+		return false
+	}
+
+	waiter, err := s.cfg.Modify(func(cfg *config.Configuration) {
+		cfg.Options.BandwidthProfile = preset.ID
+		cfg.Options.MaxSendKbps = preset.MaxSendKbps
+		cfg.Options.MaxRecvKbps = preset.MaxRecvKbps
+	})
+	if err != nil {
+		return false
+	}
+	waiter.Wait()
+	return true
+}
+
 func (s *service) runBandwidthScheduleLoop(ctx context.Context) {
 	_ = s.applyScheduledBandwidth(time.Now())
-	ticker := time.NewTicker(time.Minute)
-	defer ticker.Stop()
+	netStab := osutil.NewNetworkStabilizer(15 * time.Second)
+	if s.applyAutoNetworkProfile(osutil.DetectNetworkSnapshot(ctx), time.Now(), netStab) {
+		_ = s.cfg.Save()
+	}
+
+	schedTicker := time.NewTicker(time.Minute)
+	defer schedTicker.Stop()
+	netTicker := time.NewTicker(5 * time.Second)
+	defer netTicker.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case t := <-ticker.C:
+		case t := <-netTicker.C:
+			if s.applyAutoNetworkProfile(osutil.DetectNetworkSnapshot(ctx), t, netStab) {
+				_ = s.cfg.Save()
+			}
+		case t := <-schedTicker.C:
 			if s.applyScheduledBandwidth(t) {
 				_ = s.cfg.Save()
 			}

@@ -29,6 +29,7 @@ type FleetInput struct {
 	LocalID        protocol.DeviceID
 	Devices        map[protocol.DeviceID]config.DeviceConfiguration
 	Options        config.OptionsConfiguration
+	NATType        string
 	Connections    map[string]model.ConnectionStats
 	DialStatus     map[string]string
 	DiscoveryCache map[protocol.DeviceID][]string
@@ -40,22 +41,25 @@ type FleetInput struct {
 
 // FleetDevice represents a single remote node card inside the live Fleet Operations grid.
 type FleetDevice struct {
-	DeviceID      string  `json:"deviceID"`
-	Name          string  `json:"name"`
-	Connected     bool    `json:"connected"`
-	Paused        bool    `json:"paused"`
-	LinkType      string  `json:"linkType"`
-	LinkClass     string  `json:"linkClass"`
-	ActiveAddress string  `json:"activeAddress,omitempty"`
-	TransportType string  `json:"transportType,omitempty"`
-	CompletionPct float64 `json:"completionPct"`
-	GlobalBytes   int64   `json:"globalBytes"`
-	NeedBytes     int64   `json:"needBytes"`
-	NeedItems     int     `json:"needItems"`
-	InBytesTotal  int64   `json:"inBytesTotal"`
-	OutBytesTotal int64   `json:"outBytesTotal"`
-	ReasonCode    string  `json:"reasonCode"`
-	Detail        string  `json:"detail,omitempty"`
+	DeviceID          string  `json:"deviceID"`
+	Name              string  `json:"name"`
+	Connected         bool    `json:"connected"`
+	Paused            bool    `json:"paused"`
+	LinkType          string  `json:"linkType"`
+	LinkClass         string  `json:"linkClass"`
+	ActiveAddress     string  `json:"activeAddress,omitempty"`
+	TransportType     string  `json:"transportType,omitempty"`
+	RTTMs             float64 `json:"rttMs,omitempty"`
+	CompletionPct     float64 `json:"completionPct"`
+	GlobalBytes       int64   `json:"globalBytes"`
+	NeedBytes         int64   `json:"needBytes"`
+	NeedItems         int     `json:"needItems"`
+	InBytesTotal      int64   `json:"inBytesTotal"`
+	OutBytesTotal     int64   `json:"outBytesTotal"`
+	ReasonCode        string  `json:"reasonCode"`
+	Detail            string  `json:"detail,omitempty"`
+	DirectBlockReason string  `json:"directBlockReason,omitempty"`
+	FixAction         string  `json:"fixAction,omitempty"`
 }
 
 // FleetSummary summarizes fleet link types, sync completion, and conflicts.
@@ -121,28 +125,42 @@ func BuildFleetSummary(in FleetInput) FleetSummary {
 		}
 
 		var comp FleetCompletionInput
-		if devID, err := protocol.DeviceIDFromString(h.DeviceID); err == nil {
+		var devID protocol.DeviceID
+		if parsedID, err := protocol.DeviceIDFromString(h.DeviceID); err == nil {
+			devID = parsedID
 			comp = in.Completions[devID]
 		}
 		conn := in.Connections[h.DeviceID]
 
+		var blockReason, fixAction string
+		if linkClass == "relay" || linkClass == "disconnected" {
+			var discovered []string
+			if devID != protocol.EmptyDeviceID {
+				discovered = in.DiscoveryCache[devID]
+			}
+			blockReason, fixAction = ClassifyDirectFailure(in.NATType, h.DialErrors, in.Options, discovered)
+		}
+
 		summary.Devices = append(summary.Devices, FleetDevice{
-			DeviceID:      h.DeviceID,
-			Name:          h.Name,
-			Connected:     h.Connected,
-			Paused:        h.Paused,
-			LinkType:      h.LinkType,
-			LinkClass:     linkClass,
-			ActiveAddress: h.ActiveAddress,
-			TransportType: h.TransportType,
-			CompletionPct: math.Round(comp.CompletionPct*10) / 10,
-			GlobalBytes:   comp.GlobalBytes,
-			NeedBytes:     comp.NeedBytes,
-			NeedItems:     comp.NeedItems,
-			InBytesTotal:  conn.InBytesTotal,
-			OutBytesTotal: conn.OutBytesTotal,
-			ReasonCode:    h.ReasonCode,
-			Detail:        h.Detail,
+			DeviceID:          h.DeviceID,
+			Name:              h.Name,
+			Connected:         h.Connected,
+			Paused:            h.Paused,
+			LinkType:          h.LinkType,
+			LinkClass:         linkClass,
+			ActiveAddress:     h.ActiveAddress,
+			TransportType:     h.TransportType,
+			RTTMs:             math.Round(conn.RTTMs*10) / 10,
+			CompletionPct:     math.Round(comp.CompletionPct*10) / 10,
+			GlobalBytes:       comp.GlobalBytes,
+			NeedBytes:         comp.NeedBytes,
+			NeedItems:         comp.NeedItems,
+			InBytesTotal:      conn.InBytesTotal,
+			OutBytesTotal:     conn.OutBytesTotal,
+			ReasonCode:        h.ReasonCode,
+			Detail:            h.Detail,
+			DirectBlockReason: blockReason,
+			FixAction:         fixAction,
 		})
 
 		totalPct += comp.CompletionPct

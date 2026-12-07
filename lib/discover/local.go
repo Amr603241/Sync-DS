@@ -61,7 +61,7 @@ func NewLocal(id protocol.DeviceID, addr string, addrList AddressLister, evLogge
 		addrList:        addrList,
 		evLogger:        evLogger,
 		localBcastTick:  time.NewTicker(BroadcastInterval).C,
-		forcedBcastTick: make(chan time.Time),
+		forcedBcastTick: make(chan time.Time, 1),
 		localBcastStart: time.Now(),
 		cache:           newCache(),
 	}
@@ -109,6 +109,18 @@ func (c *localClient) String() string {
 
 func (c *localClient) Error() error {
 	return c.beacon.Error()
+}
+
+// TriggerAnnounce schedules an immediate local multicast/broadcast announcement
+// without blocking if one is already pending.
+func (c *localClient) TriggerAnnounce() {
+	if c == nil || c.forcedBcastTick == nil {
+		return
+	}
+	select {
+	case c.forcedBcastTick <- time.Now():
+	default:
+	}
 }
 
 // announcementPkt appends the local discovery packet to send to msg. Returns

@@ -156,7 +156,7 @@ func (t *tcpListener) serve(ctx context.Context) error {
 			}
 		}
 
-		tc := tls.Server(conn, t.tlsCfg)
+		tc := tls.Server(conn, listenerTLSConfig(t.tlsCfg, ""))
 		if err := tlsTimedHandshake(tc); err != nil {
 			slog.WarnContext(ctx, "Failed TLS handshake", slogutil.Address(tc.RemoteAddr()), slogutil.Error(err))
 			tc.Close()

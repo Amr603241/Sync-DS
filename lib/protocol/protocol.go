@@ -983,6 +983,13 @@ func (c *rawConnection) shouldCompressMessage(msg proto.Message) bool {
 // Close is called when the connection is regularly closed and thus the Close
 // BEP message is sent before terminating the actual connection. The error
 // argument specifies the reason for closing the connection.
+func (c *rawConnection) SmoothedRTT() time.Duration {
+	if p, ok := c.ConnectionInfo.(interface{ SmoothedRTT() time.Duration }); ok {
+		return p.SmoothedRTT()
+	}
+	return 0
+}
+
 func (c *rawConnection) Close(err error) {
 	c.sendCloseOnce.Do(func() {
 		done := make(chan struct{})

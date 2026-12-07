@@ -130,36 +130,55 @@ type sendReceiveFolder struct {
 	queue              *jobQueue
 	blockPullReorderer blockPullReorderer
 	writeLimiter       *semaphore.Semaphore
+	requestLimiter     *semaphore.Semaphore
+	autoTunePending    bool
+	autoTuneWrites     bool
+	storageClass       osutil.StorageClass
 
 	tempPullErrors map[string]string // pull errors that might be just transient
 }
 
 func newSendReceiveFolder(model *model, ignores *ignore.Matcher, cfg config.FolderConfiguration, ver versioner.Versioner, evLogger events.Logger, ioLimiter *semaphore.Semaphore) service {
+	storageClass := osutil.DetectStorageClass(cfg.Path)
+	autoPending := cfg.AutoTunePuller || cfg.PullerMaxPendingKiB == 0
+	autoCopiers := cfg.AutoTunePuller || cfg.Copiers == 0
+	autoWrites := cfg.MaxConcurrentWrites == 0
+
 	f := &sendReceiveFolder{
 		folder:             newFolder(model, ignores, cfg, evLogger, ioLimiter, ver),
 		queue:              newJobQueue(),
 		blockPullReorderer: newBlockPullReorderer(cfg.BlockPullOrder, model.id, cfg.DeviceIDs()),
 		writeLimiter:       semaphore.New(cfg.MaxConcurrentWrites),
+		autoTunePending:    autoPending,
+		autoTuneWrites:     autoWrites,
+		storageClass:       storageClass,
 	}
 	f.puller = f
 
+	tuning := ComputePullerTuning(storageClass, "wan", 0, 0)
+	if autoCopiers {
+		f.Copiers = tuning.Copiers
+	}
 	if f.Copiers == 0 {
-		// "Copiers" is effectively the concurrency level for a number of
-		// different processes in the folder runner, not only the specific
-		// copy step. TODO: Rename this config option at some point.
 		f.Copiers = defaultCopiers
 	}
 	// Cap the copiers at 2*NumCPU, so that we have a known upper bound.
 	f.Copiers = min(f.Copiers, 2*runtime.NumCPU())
 
-	// If the configured max amount of pending data is zero, we use the
-	// default. If it's configured to something non-zero but less than the
-	// protocol block size we adjust it upwards accordingly.
+	if autoPending {
+		f.PullerMaxPendingKiB = tuning.PendingKiB
+	}
 	if f.PullerMaxPendingKiB == 0 {
 		f.PullerMaxPendingKiB = defaultPullerPendingKiB
 	}
-	if blockSizeKiB := protocol.MaxBlockSize / 1024; f.PullerMaxPendingKiB < blockSizeKiB {
-		f.PullerMaxPendingKiB = blockSizeKiB
+	if !autoPending {
+		if blockSizeKiB := protocol.MaxBlockSize / 1024; f.PullerMaxPendingKiB < blockSizeKiB {
+			f.PullerMaxPendingKiB = blockSizeKiB
+		}
+	}
+	f.requestLimiter = semaphore.New(f.PullerMaxPendingKiB * 1024)
+	if autoWrites && (storageClass == osutil.StorageHDD || storageClass == osutil.StorageNetwork) {
+		f.writeLimiter.SetCapacity(tuning.MaxWrites)
 	}
 
 	return f
@@ -248,6 +267,18 @@ func (f *sendReceiveFolder) pullerIteration(ctx context.Context, scanChan chan<-
 	f.errorsMut.Lock()
 	f.tempPullErrors = make(map[string]string)
 	f.errorsMut.Unlock()
+
+	if f.autoTunePending || f.autoTuneWrites {
+		tuning := ComputePullerTuning(f.storageClass, detectFolderLinkClass(f.model, f.FolderConfiguration), 0, 0)
+		var reqSem, writeSem *semaphore.Semaphore
+		if f.autoTunePending {
+			reqSem = f.requestLimiter
+		}
+		if f.autoTuneWrites && (f.storageClass == osutil.StorageHDD || f.storageClass == osutil.StorageNetwork) {
+			writeSem = f.writeLimiter
+		}
+		applyPullerTuningToLimiters(tuning, reqSem, writeSem)
+	}
 
 	pullChan := make(chan pullBlockState, f.Copiers)
 	copyChan := make(chan copyBlocksState, f.Copiers)
@@ -1570,7 +1601,10 @@ func (*sendReceiveFolder) verifyBuffer(buf []byte, block protocol.BlockInfo) err
 }
 
 func (f *sendReceiveFolder) pullerRoutine(ctx context.Context, in <-chan pullBlockState, out chan<- *sharedPullerState) {
-	requestLimiter := semaphore.New(f.PullerMaxPendingKiB * 1024)
+	requestLimiter := f.requestLimiter
+	if requestLimiter == nil {
+		requestLimiter = semaphore.New(f.PullerMaxPendingKiB * 1024)
+	}
 	var wg sync.WaitGroup
 
 	for state := range in {

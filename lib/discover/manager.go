@@ -39,6 +39,18 @@ type Manager interface {
 	ChildErrors() map[string]error
 }
 
+// AnnounceTriggerer is optionally implemented by discovery clients that support
+// immediate on-demand announcement bursts.
+type AnnounceTriggerer interface {
+	TriggerAnnounce()
+}
+
+// RefreshTriggerer is optionally implemented by discovery managers to invalidate
+// cached misses and force immediate discovery bursts (<2s handoff).
+type RefreshTriggerer interface {
+	TriggerRefresh(deviceID protocol.DeviceID)
+}
+
 type manager struct {
 	*suture.Supervisor
 
@@ -138,6 +150,26 @@ func (m *manager) ChildErrors() map[string]error {
 	}
 	m.mut.RUnlock()
 	return children
+}
+
+// TriggerRefresh invalidates cached lookup misses (when deviceID is non-empty)
+// and wakes any finder supporting immediate announcement bursts.
+func (m *manager) TriggerRefresh(deviceID protocol.DeviceID) {
+	m.mut.RLock()
+	finders := make([]cachedFinder, 0, len(m.finders))
+	for _, cf := range m.finders {
+		finders = append(finders, cf)
+	}
+	m.mut.RUnlock()
+
+	for _, cf := range finders {
+		if cf.cache != nil && deviceID != protocol.EmptyDeviceID {
+			cf.cache.Delete(deviceID)
+		}
+		if trig, ok := cf.Finder.(AnnounceTriggerer); ok {
+			trig.TriggerAnnounce()
+		}
+	}
 }
 
 func (m *manager) Cache() map[protocol.DeviceID]CacheEntry {

@@ -42,6 +42,10 @@ type OptionsConfiguration struct {
 	ScheduledBackupPassphrase   string   `json:"scheduledBackupPassphrase" xml:"scheduledBackupPassphrase"`
 	ScheduledBackupRetention    int      `json:"scheduledBackupRetention" xml:"scheduledBackupRetention" default:"7"`
 	BandwidthProfile            string                  `json:"bandwidthProfile" xml:"bandwidthProfile"`
+	AutoNetworkProfileEnabled   bool                    `json:"autoNetworkProfileEnabled" xml:"autoNetworkProfileEnabled"`
+	OfficeLANProfile            string                  `json:"officeLANProfile,omitempty" xml:"officeLANProfile,omitempty"`
+	HomeNetworkProfile          string                  `json:"homeNetworkProfile,omitempty" xml:"homeNetworkProfile,omitempty"`
+	MeteredNetworkProfile       string                  `json:"meteredNetworkProfile,omitempty" xml:"meteredNetworkProfile,omitempty"`
 	BandwidthSchedules          []BandwidthScheduleRule `json:"bandwidthSchedules,omitempty" xml:"bandwidthSchedule"`
 	BandwidthSnoozeUntil        string                  `json:"bandwidthSnoozeUntil,omitempty" xml:"bandwidthSnoozeUntil"`
 	QuietHoursEnabled           bool                    `json:"quietHoursEnabled" xml:"quietHoursEnabled"`
