@@ -15,14 +15,20 @@
     <div ng-switch-when="email">
       <hr>
       <h5 translate>Subject:</h5>
-      <pre style="word-break: normal; white-space: pre-wrap;">{{shareDeviceIdParams.subject}}<button type="button" class="btn btn-default pull-right" ng-click="copyToClipboard($event, shareDeviceIdParams.subject)" tooltip data-original-title="{{ 'Copy' | translate }}" aria-label="{{ 'Copy' | translate }}">
-        <span class="fa fa-clone" aria-hidden="true"></span>
-      </button></pre>
+      <div class="st-pre-copy-wrap">
+        <pre class="st-ltr-value">{{shareDeviceIdParams.subject}}</pre>
+        <button type="button" class="btn btn-xs btn-default st-pre-copy-btn" ng-click="copyToClipboard($event, shareDeviceIdParams.subject)" tooltip data-original-title="{{ 'Copy' | translate }}" aria-label="{{ 'Copy' | translate }}">
+          <span class="fa fa-clone" aria-hidden="true"></span>
+        </button>
+      </div>
       <h5 translate>Body:</h5>
     </div>
-    <pre style="word-break: normal; white-space: pre-wrap;">{{shareDeviceIdParams.body}}<button type="button" class="btn btn-default pull-right" ng-click="copyToClipboard($event, shareDeviceIdParams.body)" tooltip data-original-title="{{ 'Copy' | translate }}" aria-label="{{ 'Copy' | translate }}">
-      <span class="fa fa-clone" aria-hidden="true"></span>
-    </button></pre>
+    <div class="st-pre-copy-wrap">
+      <pre class="st-ltr-value">{{shareDeviceIdParams.body}}</pre>
+      <button type="button" class="btn btn-xs btn-default st-pre-copy-btn" ng-click="copyToClipboard($event, shareDeviceIdParams.body)" tooltip data-original-title="{{ 'Copy' | translate }}" aria-label="{{ 'Copy' | translate }}">
+        <span class="fa fa-clone" aria-hidden="true"></span>
+      </button>
+    </div>
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-primary btn-sm" ng-click="shareDeviceId()">

@@ -734,7 +734,7 @@
           </div>
           <div ng-if="folderList().length > 0">
             <div class="st-overview-mini-row" ng-repeat="f in folderList() | limitTo:5 track by f.id">
-              <div style="min-width: 0; flex: 1;">
+              <div style="min-width: 0; flex: 1 1 150px;">
                 <strong style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{f.label || f.id}}</strong>
                 <small class="text-muted st-ltr-value" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{f.path}}</small>
               </div>
@@ -763,14 +763,14 @@
           </div>
           <div ng-if="otherDevices().length > 0">
             <div class="st-overview-mini-row" ng-repeat="dev in otherDevices() | limitTo:5 track by dev.deviceID">
-              <div class="st-entity-ident" style="min-width: 0; flex: 1;">
+              <div class="st-entity-ident" style="min-width: 0; flex: 1 1 140px;">
                 <identicon class="panel-icon" data-value="dev.deviceID"></identicon>
-                <div style="min-width: 0;">
+                <div style="min-width: 0; flex: 1;">
                   <strong style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{deviceName(dev)}}</strong>
-                  <small class="text-muted st-ltr-value st-tabular" ng-if="connections[dev.deviceID].connected">
+                  <small class="text-muted st-ltr-value st-tabular" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" ng-if="connections[dev.deviceID].connected">
                     &darr; {{connections[dev.deviceID].inbps | binary}}B/s &middot; &uarr; {{connections[dev.deviceID].outbps | binary}}B/s
                   </small>
-                  <small class="text-muted" ng-if="!connections[dev.deviceID].connected">{{deviceStatusText(dev)}}</small>
+                  <small class="text-muted" style="display: block; overflow-wrap: anywhere;" ng-if="!connections[dev.deviceID].connected">{{deviceStatusText(dev)}}</small>
                 </div>
               </div>
               <span ng-if="connections[dev.deviceID].connected" class="st-link-badge" ng-class="'is-' + deviceLinkKind(dev)">

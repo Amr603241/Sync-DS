@@ -497,7 +497,8 @@
                 </button>
               </div>
             </div>
-            <table class="table table-condensed" ng-if="tmpBandwidthSchedules && tmpBandwidthSchedules.length > 0">
+            <div class="table-responsive" ng-if="tmpBandwidthSchedules && tmpBandwidthSchedules.length > 0">
+            <table class="table table-condensed">
               <thead>
                 <tr>
                   <th translate>Enabled</th>
@@ -517,7 +518,8 @@
                 </tr>
               </tbody>
             </table>
-            <div class="form-group">
+            </div>
+            <div class="form-group st-backup-toolbar">
               <button type="button" class="btn btn-sm btn-primary" ng-disabled="bwScheduleState.busy" ng-click="saveBandwidthSchedules()">
                 <span class="fas fa-save"></span>&nbsp;<span translate>Save QoS Schedules</span>
               </button>

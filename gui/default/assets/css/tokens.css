@@ -51,6 +51,7 @@
     --st-accent-hover: #1e40af;
     --st-accent-soft: rgba(29, 78, 216, 0.10);
     --st-accent-2: #0891b2;
+    --st-accent-2-soft: rgba(8, 145, 178, 0.10);
 
     /* Semantic Status Colors (WCAG AA contrast) */
     --st-success: #15803d;

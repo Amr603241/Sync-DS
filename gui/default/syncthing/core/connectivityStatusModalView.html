@@ -8,16 +8,16 @@
         <p translate>
           Sync DS is listening on the following network addresses for connection attempts from other devices:
         </p>
-        <ul>
-          <li ng-repeat="listener in listenersRunning">{{listener}}</li>
+        <ul class="st-status-list">
+          <li class="st-ltr-value" ng-repeat="listener in listenersRunning">{{listener}}</li>
         </ul>
       </div>
       <div ng-if="listenersFailed.length > 0">
         <p translate>
           Some listening addresses could not be enabled to accept connections:
         </p>
-        <ul>
-          <li ng-repeat="listener in listenersFailed">{{listener}}</li>
+        <ul class="st-status-list">
+          <li class="st-ltr-value text-danger" ng-repeat="listener in listenersFailed">{{listener}}</li>
         </ul>
       </div>
     </div>
@@ -29,16 +29,16 @@
         <p translate>
           The following methods are used to discover other devices on the network and announce this device to be found by others:
         </p>
-        <ul>
-          <li ng-repeat="discovery in discoveryRunning">{{discovery}}</li>
+        <ul class="st-status-list">
+          <li class="st-ltr-value" ng-repeat="discovery in discoveryRunning">{{discovery}}</li>
         </ul>
       </div>
       <div ng-if="discoveryFailed.length > 0">
         <p translate>
           Some discovery methods could not be established for finding other devices or announcing this device:
         </p>
-        <ul>
-          <li ng-repeat="discovery in discoveryFailed">{{discovery}}</li>
+        <ul class="st-status-list">
+          <li class="st-ltr-value text-danger" ng-repeat="discovery in discoveryFailed">{{discovery}}</li>
         </ul>
       </div>
       <div class="row">

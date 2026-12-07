@@ -38,14 +38,16 @@
     </div>
     <div ng-if="restoreVersions.errors">
       <label><span translate>Some items could not be restored:</span></label>
+      <div class="table-responsive">
       <table class="table table-condensed table-striped">
         <tbody>
           <tr ng-repeat="(file, error) in restoreVersions.errors">
-            <td>{{ file }}</td>
-            <td>{{ error }}</td>
+            <td class="st-ltr-value st-path-break">{{ file }}</td>
+            <td class="st-path-break">{{ error }}</td>
           </tr>
         </tbody>
       </table>
+      </div>
     </div>
   </div>
   <div class="modal-footer">
