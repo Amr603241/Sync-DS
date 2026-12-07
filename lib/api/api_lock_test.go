@@ -333,12 +333,97 @@ func TestNoAuthUnlockAndLogoutRequireAuthAndCSRF(t *testing.T) {
 		}
 	}
 
-	// Auth middleware must NOT exempt /rest/noauth/unlock or /rest/noauth/auth/logout
-	if isNoAuthPath("/rest/noauth/unlock", false) {
-		t.Fatal("expected /rest/noauth/unlock not to be treated as unauthenticated path")
+	// Auth middleware must NOT exempt /rest/noauth/unlock, /rest/noauth/unlock/reset-pin, or /rest/noauth/auth/logout
+	for _, p := range []string{"/rest/noauth/unlock", "/rest/noauth/unlock/reset-pin", "/rest/noauth/auth/logout"} {
+		if isNoAuthPath(p, false) {
+			t.Fatalf("expected %s not to be treated as unauthenticated path", p)
+		}
 	}
-	if isNoAuthPath("/rest/noauth/auth/logout", false) {
-		t.Fatal("expected /rest/noauth/auth/logout not to be treated as unauthenticated path")
+}
+
+func TestUnlockResetPINWithMasterPassword(t *testing.T) {
+	t.Parallel()
+	srv, w, _, _ := newTestBackupService(t)
+
+	// Configure PIN without GUI password -> reset-pin must fail with 400
+	setupBody, _ := json.Marshal(quickLockPinUpdateRequest{NewPIN: "2580", ViewerPIN: "1357"})
+	rec := httptest.NewRecorder()
+	srv.postSystemLockPIN(rec, httptest.NewRequest(http.MethodPost, "/rest/system/lock/pin", bytes.NewReader(setupBody)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("setup PIN failed: %d", rec.Code)
+	}
+
+	// Lock session
+	lockRec := httptest.NewRecorder()
+	srv.postSystemLock(lockRec, httptest.NewRequest(http.MethodPost, "/rest/system/lock", nil))
+	if lockRec.Code != http.StatusOK {
+		t.Fatalf("lock failed: %d", lockRec.Code)
+	}
+
+	// Attempt reset-pin when GUI password is not configured -> 400
+	resetReqBody, _ := json.Marshal(quickLockResetPINRequest{Username: "admin", Password: "secret"})
+	rec = httptest.NewRecorder()
+	srv.postNoAuthUnlockResetPIN(rec, httptest.NewRequest(http.MethodPost, "/rest/noauth/unlock/reset-pin", bytes.NewReader(resetReqBody)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 without GUI password auth, got %d", rec.Code)
+	}
+
+	// Configure GUI username & password
+	waiter, err := w.Modify(func(cfg *config.Configuration) {
+		cfg.GUI.User = "admin"
+		if err := cfg.GUI.SetPassword("MasterPass!2026"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiter.Wait()
+
+	// Check status includes passwordAuthEnabled=true
+	statusRec := httptest.NewRecorder()
+	srv.getNoAuthLockStatus(statusRec, httptest.NewRequest(http.MethodGet, "/rest/noauth/lock", nil))
+	var stResp quickLockStatusResponse
+	if err := json.Unmarshal(statusRec.Body.Bytes(), &stResp); err != nil {
+		t.Fatal(err)
+	}
+	if !stResp.PasswordAuthEnabled {
+		t.Fatal("expected passwordAuthEnabled=true")
+	}
+
+	// Wrong password -> 401
+	badBody, _ := json.Marshal(quickLockResetPINRequest{Username: "admin", Password: "wrong"})
+	rec = httptest.NewRecorder()
+	srv.postNoAuthUnlockResetPIN(rec, httptest.NewRequest(http.MethodPost, "/rest/noauth/unlock/reset-pin", bytes.NewReader(badBody)))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on wrong password, got %d", rec.Code)
+	}
+
+	// Valid password with short newPin -> 400
+	shortBody, _ := json.Marshal(quickLockResetPINRequest{Username: "admin", Password: "MasterPass!2026", NewPIN: "12"})
+	rec = httptest.NewRecorder()
+	srv.postNoAuthUnlockResetPIN(rec, httptest.NewRequest(http.MethodPost, "/rest/noauth/unlock/reset-pin", bytes.NewReader(shortBody)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on short newPin, got %d", rec.Code)
+	}
+
+	// Valid password clearing PINs -> 200 unlocked as admin
+	goodBody, _ := json.Marshal(quickLockResetPINRequest{Username: "admin", Password: "MasterPass!2026", NewPIN: ""})
+	rec = httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/rest/noauth/unlock/reset-pin", bytes.NewReader(goodBody))
+	for _, c := range lockRec.Result().Cookies() {
+		req.AddCookie(c)
+	}
+	srv.postNoAuthUnlockResetPIN(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on valid reset-pin, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var after quickLockStatusResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &after); err != nil {
+		t.Fatal(err)
+	}
+	if after.Locked || after.PINConfigured || after.ViewerPINConfigured || after.Role != roleAdmin {
+		t.Fatalf("expected unlocked admin with cleared PINs, got %+v", after)
 	}
 }
 

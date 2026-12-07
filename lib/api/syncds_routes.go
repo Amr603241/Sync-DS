@@ -67,6 +67,7 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/devices/upgrade-link", s.postSyncDSDeviceUpgradeLink)      // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/devices/benchmark", s.postSyncDSDeviceBenchmark)           // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock", s.postNoAuthUnlock)                               // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock/reset-pin", s.postNoAuthUnlockResetPIN)             // -
 
 	// DELETE handlers
 	restMux.HandlerFunc(http.MethodDelete, "/rest/system/backup/snapshots", s.deleteSystemBackupSnapshot) // name

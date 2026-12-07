@@ -78,12 +78,19 @@ type quickLockStatusResponse struct {
 	Role                string `json:"role"`
 	PINConfigured       bool   `json:"pinConfigured"`
 	ViewerPINConfigured bool   `json:"viewerPinConfigured"`
+	PasswordAuthEnabled bool   `json:"passwordAuthEnabled"`
 	AutoLockMinutes     int    `json:"autoLockMinutes"`
 	RetryAfterSeconds   int    `json:"retryAfterSeconds,omitempty"`
 }
 
 type quickUnlockRequest struct {
 	PIN string `json:"pin"`
+}
+
+type quickLockResetPINRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+	NewPIN   string `json:"newPin,omitempty"`
 }
 
 type quickLockPinUpdateRequest struct {
@@ -280,6 +287,7 @@ func (m *quickLockManager) statusForKey(sessKey string, guiCfg config.GUIConfigu
 		Role:                activeRole,
 		PINConfigured:       guiCfg.HasQuickLockPIN(),
 		ViewerPINConfigured: guiCfg.HasViewerLockPIN(),
+		PasswordAuthEnabled: guiCfg.IsAuthEnabled(),
 		AutoLockMinutes:     guiCfg.AutoLockMinutes,
 		RetryAfterSeconds:   retryAfter,
 	}
@@ -307,7 +315,8 @@ func quickLockMiddleware(s *service, next http.Handler) http.Handler {
 		guiCfg := s.cfg.GUI()
 		mgr := s.lockManager()
 		sessKey, _ := s.lockSessionKey(r, guiCfg)
-		if r.URL.Path != "/rest/noauth/unlock" && mgr.isLockedForKey(sessKey, guiCfg) {
+		isUnlockEndpoint := r.URL.Path == "/rest/noauth/unlock" || r.URL.Path == "/rest/noauth/unlock/reset-pin"
+		if !isUnlockEndpoint && mgr.isLockedForKey(sessKey, guiCfg) {
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			w.WriteHeader(http.StatusLocked)
 			_ = json.NewEncoder(w).Encode(map[string]any{
@@ -317,7 +326,7 @@ func quickLockMiddleware(s *service, next http.Handler) http.Handler {
 			return
 		}
 		role := mgr.roleForKey(sessKey, guiCfg)
-		if role == roleViewer && (isMutatingMethod(r.Method) || strings.HasPrefix(r.URL.Path, "/rest/debug")) && r.URL.Path != "/rest/noauth/unlock" {
+		if role == roleViewer && (isMutatingMethod(r.Method) || strings.HasPrefix(r.URL.Path, "/rest/debug")) && !isUnlockEndpoint {
 			s.recordAudit("viewer", roleViewer, "rbac_denied", r.URL.Path, r.Method, "denied", "read-only viewer role attempted privileged request")
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			w.WriteHeader(http.StatusForbidden)
@@ -328,7 +337,7 @@ func quickLockMiddleware(s *service, next http.Handler) http.Handler {
 			})
 			return
 		}
-		if isMutatingMethod(r.Method) && r.URL.Path != "/rest/system/ping" && r.URL.Path != "/rest/noauth/unlock" {
+		if isMutatingMethod(r.Method) && r.URL.Path != "/rest/system/ping" && !isUnlockEndpoint {
 			s.recordAudit("local-gui", role, "api_mutation", r.URL.Path, r.Method, "ok", r.URL.RawQuery)
 		}
 		r = r.WithContext(contextWithQuickLockRole(r.Context(), role))
@@ -354,6 +363,32 @@ func (s *service) postSystemLock(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, s.lockManager().statusForKey(sessKey, guiCfg))
 }
 
+func (m *quickLockManager) checkCooldown(w http.ResponseWriter) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.cooldownTill.IsZero() && time.Now().Before(m.cooldownTill) {
+		remaining := int(time.Until(m.cooldownTill).Seconds()) + 1
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error":             "too many failed unlock attempts; please wait",
+			"retryAfterSeconds": remaining,
+		})
+		return true
+	}
+	return false
+}
+
+func (m *quickLockManager) recordFailedAttempt() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.failedCount++
+	if m.failedCount >= maxLockFailedAttempts {
+		m.cooldownTill = time.Now().Add(lockCooldownDuration)
+		m.failedCount = 0
+	}
+}
+
 func (s *service) postNoAuthUnlock(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 	var req quickUnlockRequest
@@ -363,19 +398,9 @@ func (s *service) postNoAuthUnlock(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mgr := s.lockManager()
-	mgr.mu.Lock()
-	if !mgr.cooldownTill.IsZero() && time.Now().Before(mgr.cooldownTill) {
-		remaining := int(time.Until(mgr.cooldownTill).Seconds()) + 1
-		mgr.mu.Unlock()
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.WriteHeader(http.StatusTooManyRequests)
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"error":             "too many failed PIN attempts; please wait",
-			"retryAfterSeconds": remaining,
-		})
+	if mgr.checkCooldown(w) {
 		return
 	}
-	mgr.mu.Unlock()
 
 	antiBruteForceSleep()
 
@@ -405,15 +430,74 @@ func (s *service) postNoAuthUnlock(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	mgr.mu.Lock()
-	mgr.failedCount++
-	if mgr.failedCount >= maxLockFailedAttempts {
-		mgr.cooldownTill = time.Now().Add(lockCooldownDuration)
-		mgr.failedCount = 0
-	}
-	mgr.mu.Unlock()
+	mgr.recordFailedAttempt()
 	s.recordAudit("anonymous", "unknown", "unlock", "/rest/noauth/unlock", http.MethodPost, "denied", "incorrect PIN attempt")
 	writeJSONError(w, http.StatusUnauthorized, errors.New("incorrect Quick Lock PIN"))
+}
+
+// postNoAuthUnlockResetPIN recovers a forgotten Quick Lock PIN by verifying the master GUI credentials.
+func (s *service) postNoAuthUnlockResetPIN(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+	var req quickLockResetPINRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	mgr := s.lockManager()
+	if mgr.checkCooldown(w) {
+		return
+	}
+
+	guiCfg := s.cfg.GUI()
+	if !guiCfg.IsAuthEnabled() {
+		writeJSONError(w, http.StatusBadRequest, errors.New("GUI password authentication is not configured; reset Quick Lock PIN on host via 'sync-ds reset-auth --clear-pin'"))
+		return
+	}
+
+	newPIN := strings.TrimSpace(req.NewPIN)
+	if newPIN != "" && len(newPIN) < 4 {
+		writeJSONError(w, http.StatusBadRequest, errors.New("Quick Lock PIN must be at least 4 characters"))
+		return
+	}
+
+	antiBruteForceSleep()
+
+	if !auth(req.Username, req.Password, guiCfg, s.cfg.LDAP()) {
+		mgr.recordFailedAttempt()
+		s.recordAudit("anonymous", "unknown", "unlock_pin_reset", "/rest/noauth/unlock/reset-pin", http.MethodPost, "denied", "invalid GUI credentials during PIN recovery")
+		writeJSONError(w, http.StatusUnauthorized, errors.New("incorrect GUI user name or password"))
+		return
+	}
+
+	var hashErr error
+	waiter, err := s.cfg.Modify(func(cfg *config.Configuration) {
+		if err := cfg.GUI.SetQuickLockPIN(newPIN); err != nil {
+			hashErr = err
+			return
+		}
+		if newPIN == "" {
+			_ = cfg.GUI.SetViewerLockPIN("")
+		}
+	})
+	if hashErr != nil {
+		writeJSONError(w, http.StatusBadRequest, hashErr)
+		return
+	}
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err)
+		return
+	}
+	waiter.Wait()
+	if err := s.cfg.Save(); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	sessKey, minted := s.ensureLockSessionCookie(w, r, s.cfg.GUI())
+	mgr.setSessionState(sessKey, minted, false, roleAdmin)
+	s.recordAudit("admin", roleAdmin, "unlock_pin_reset", "/rest/noauth/unlock/reset-pin", http.MethodPost, "ok", "reset Quick Lock PIN using master GUI password")
+	sendJSON(w, mgr.statusForKey(sessKey, s.cfg.GUI()))
 }
 
 func (s *service) postSystemLockPIN(w http.ResponseWriter, r *http.Request) {

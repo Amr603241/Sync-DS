@@ -21,6 +21,12 @@ angular.module('syncthing.syncds')
                 });
             },
 
+            resetPinWithPassword: function (payload) {
+                return $http.post(urlbase + '/noauth/unlock/reset-pin', payload).then(function (resp) {
+                    return resp.data;
+                });
+            },
+
             savePin: function (payload) {
                 return $http.post(urlbase + '/system/lock/pin', payload).then(function (resp) {
                     return resp.data;

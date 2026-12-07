@@ -560,7 +560,7 @@
     "When adding a new device, keep in mind that this device must be added on the other side too.": "يجب إضافة الأجهزة الجديدة في الطرفين.",
     "When adding a new folder, keep in mind that the Folder ID is used to tie folders together between devices. They are case sensitive and must match exactly between all devices.": "عند إضافة مجلد جديد ، ضع في الاعتبار أن معرف المجلد يُستخدم لربط المجلدات معًا بين الأجهزة المختلفة. وهي حساسة لحالة الأحرف لذا يجب أن تتطابق تمامًا بين جميع الأجهزة.",
     "Windows Background Service (Survives Logoff)": "خدمة ويندوز في الخلفية (تستمر بعد تسجيل الخروج)",
-    "Windows Service": "خدمة ويندوز",
+    "Windows Service": "خدمة Windows",
     "Windows service state updated.": "تم تحديث حالة خدمة ويندوز.",
     "Yes": "نعم",
     "Yesterday": "أمس",
@@ -1099,5 +1099,18 @@
     "Visualize active P2P links, direct upgrade diagnostics, bandwidth profiles, and live in-flight transfers.": "اعرض روابط الند للند الحية وتشخيص الترقية المباشرة وملفات النطاق الترددي وبث النقل الجاري.",
     "active": "نشط",
     "e.g. Accounting Bundle": "مثال: حزمة المحاسبة",
-    "queued": "في الانتظار"
+    "queued": "في الانتظار",
+    "Forgot password?": "نسيت كلمة المرور؟",
+    "Password Recovery": "استعادة كلمة المرور",
+    "For security, local account passwords cannot be reset over the browser. Run this command on the host machine to clear or replace your password:": "لأسباب أمنية، لا يمكن إعادة تعيين كلمة مرور الحساب المحلي عبر المتصفح. نفّذ هذا الأمر على الجهاز المضيف لمسح كلمة المرور أو استبدالها:",
+    "Standard Install": "التثبيت العادي",
+    "You can also pass --password to set a new password directly without clearing protection.": "يمكنك أيضاً تمرير --password لتعيين كلمة مرور جديدة مباشرةً دون إزالة الحماية.",
+    "Forgot PIN?": "نسيت رمز القفل؟",
+    "Recover Quick Lock PIN": "استعادة رمز القفل السريع",
+    "Verify your main GUI Admin credentials to unlock and reset or remove the Quick Lock PIN.": "تحقق من بيانات مسؤول الواجهة الرئيسية لفتح القفل وإعادة تعيين أو إزالة رمز PIN.",
+    "New Admin PIN (leave blank to remove PIN)": "رمز PIN جديد للمسؤول (اتركه فارغاً لإزالة القفل)",
+    "Optional (4-12 digits)…": "اختياري (4-12 رقماً)…",
+    "Reset PIN & Unlock": "إعادة تعيين الرمز وفتح القفل",
+    "Or clear the Quick Lock PIN from a terminal on the host machine:": "أو امسح رمز القفل السريع من الطرفية على الجهاز المضيف:",
+    "Forgot Current PIN or Password? Reset locally on the host with": "هل نسيت رمز PIN الحالي أو كلمة المرور؟ يمكنك إعادة التعيين محلياً عبر:"
 }

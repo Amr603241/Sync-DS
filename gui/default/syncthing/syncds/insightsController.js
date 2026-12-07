@@ -15,7 +15,24 @@ angular.module('syncthing.syncds')
         $scope.selectedFolderTemplate = '';
         $scope.upgradeCheckBusy = false;
         $scope.upgradeCheckError = '';
-        $scope.quickLock = { locked: false, role: 'admin', pinConfigured: false, viewerPinConfigured: false, autoLockMinutes: 0, retryAfterSeconds: 0, unlockPin: '', busy: false, error: '' };
+        $scope.quickLock = {
+            locked: false,
+            role: 'admin',
+            pinConfigured: false,
+            viewerPinConfigured: false,
+            passwordAuthEnabled: false,
+            autoLockMinutes: 0,
+            retryAfterSeconds: 0,
+            unlockPin: '',
+            busy: false,
+            error: '',
+            showForgotPin: false,
+            forgotUsername: '',
+            forgotPassword: '',
+            forgotNewPin: '',
+            forgotBusy: false,
+            forgotError: ''
+        };
         $scope.quickLockForm = { currentPin: '', newPin: '', viewerPin: '', busy: false, message: '', error: '' };
         $scope.auditState = { loading: false, loaded: false, entries: [], chainValid: true, verifiedCount: 0, brokenAtLine: 0, brokenReason: '', filter: '', error: '' };
         $scope.e2eeWizard = { generatedKey: '', strength: 'none', appliedCount: 0 };
@@ -149,6 +166,7 @@ angular.module('syncthing.syncds')
             $scope.quickLock.role = data.role || 'admin';
             $scope.quickLock.pinConfigured = !!data.pinConfigured;
             $scope.quickLock.viewerPinConfigured = !!data.viewerPinConfigured;
+            $scope.quickLock.passwordAuthEnabled = !!data.passwordAuthEnabled;
             $scope.quickLock.autoLockMinutes = data.autoLockMinutes || 0;
             $scope.quickLock.retryAfterSeconds = data.retryAfterSeconds || 0;
         }
@@ -219,6 +237,7 @@ angular.module('syncthing.syncds')
                 $scope.quickLock.locked = false;
                 $scope.quickLock.unlockPin = '';
                 $scope.quickLock.retryAfterSeconds = 0;
+                $scope.quickLock.showForgotPin = false;
                 $scope.refresh();
             }, function (err) {
                 $scope.quickLock.error = extractHttpErrorMessage(err);
@@ -226,6 +245,42 @@ angular.module('syncthing.syncds')
                 $scope.refreshLockStatus();
             }).finally(function () {
                 $scope.quickLock.busy = false;
+            });
+        };
+
+        $scope.toggleForgotPin = function () {
+            $scope.quickLock.showForgotPin = !$scope.quickLock.showForgotPin;
+            $scope.quickLock.forgotError = '';
+            $scope.quickLock.forgotPassword = '';
+            if (!$scope.quickLock.forgotUsername && $scope.config && $scope.config.gui && $scope.config.gui.user) {
+                $scope.quickLock.forgotUsername = $scope.config.gui.user;
+            }
+        };
+
+        $scope.resetPinWithMasterPassword = function () {
+            if ($scope.quickLock.forgotBusy || !$scope.quickLock.forgotUsername || !$scope.quickLock.forgotPassword) {
+                return;
+            }
+            $scope.quickLock.forgotBusy = true;
+            $scope.quickLock.forgotError = '';
+            return SyncDSSecurityService.resetPinWithPassword({
+                username: $scope.quickLock.forgotUsername,
+                password: $scope.quickLock.forgotPassword,
+                newPin: ($scope.quickLock.forgotNewPin || '').trim()
+            }).then(function (data) {
+                applyLockStatus(data);
+                $scope.quickLock.locked = false;
+                $scope.quickLock.showForgotPin = false;
+                $scope.quickLock.forgotPassword = '';
+                $scope.quickLock.forgotNewPin = '';
+                $scope.quickLock.unlockPin = '';
+                $scope.refresh();
+            }, function (err) {
+                $scope.quickLock.forgotError = extractHttpErrorMessage(err);
+                $scope.quickLock.forgotPassword = '';
+                $scope.refreshLockStatus();
+            }).finally(function () {
+                $scope.quickLock.forgotBusy = false;
             });
         };
 

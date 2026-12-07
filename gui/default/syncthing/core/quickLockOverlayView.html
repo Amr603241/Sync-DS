@@ -21,5 +21,48 @@
         <span class="fas" ng-class="quickLock.busy ? 'fa-spinner fa-spin' : 'fa-unlock-alt'" aria-hidden="true"></span>&nbsp;<span translate>Unlock Dashboard</span>
       </button>
     </form>
+
+    <div class="st-recovery-toggle">
+      <button type="button" class="btn btn-link btn-xs" ng-click="toggleForgotPin()" aria-expanded="{{quickLock.showForgotPin}}">
+        <span class="fas fa-question-circle" aria-hidden="true"></span>&nbsp;<span translate>Forgot PIN?</span>
+      </button>
+    </div>
+
+    <div class="st-recovery-box" ng-if="quickLock.showForgotPin" role="region" aria-label="{{'Recover Quick Lock PIN' | translate}}">
+      <div ng-if="quickLock.passwordAuthEnabled">
+        <p class="small text-muted" translate>Verify your main GUI Admin credentials to unlock and reset or remove the Quick Lock PIN.</p>
+        <form ng-submit="resetPinWithMasterPassword()" novalidate>
+          <div class="form-group">
+            <label for="quickLockForgotUser" class="small" translate>User</label>
+            <input id="quickLockForgotUser" class="form-control input-sm" type="text" autocomplete="username" spellcheck="false" ng-model="quickLock.forgotUsername" ng-disabled="quickLock.forgotBusy" required />
+          </div>
+          <div class="form-group">
+            <label for="quickLockForgotPass" class="small" translate>Password</label>
+            <input id="quickLockForgotPass" class="form-control input-sm" type="password" autocomplete="current-password" ng-model="quickLock.forgotPassword" ng-disabled="quickLock.forgotBusy" required />
+          </div>
+          <div class="form-group">
+            <label for="quickLockForgotNewPin" class="small" translate>New Admin PIN (leave blank to remove PIN)</label>
+            <input id="quickLockForgotNewPin" class="form-control input-sm st-ltr-value" type="password" inputmode="numeric" autocomplete="off" ng-model="quickLock.forgotNewPin" ng-disabled="quickLock.forgotBusy" placeholder="{{'Optional (4-12 digits)…' | translate}}" />
+          </div>
+          <div class="alert alert-danger small" ng-if="quickLock.forgotError" role="alert">
+            {{ quickLock.forgotError }}
+          </div>
+          <button type="submit" class="btn btn-warning btn-sm btn-block" ng-disabled="quickLock.forgotBusy || !quickLock.forgotUsername || !quickLock.forgotPassword">
+            <span class="fas" ng-class="quickLock.forgotBusy ? 'fa-spinner fa-spin' : 'fa-key'" aria-hidden="true"></span>&nbsp;<span translate>Reset PIN &amp; Unlock</span>
+          </button>
+        </form>
+        <hr style="margin: 10px 0;" />
+      </div>
+
+      <p class="small text-muted" style="margin-bottom: 6px;" translate>
+        Or clear the Quick Lock PIN from a terminal on the host machine:
+      </p>
+      <div class="st-recovery-cmd-row">
+        <code class="st-ltr-value">sync-ds reset-auth --clear-pin</code>
+        <button type="button" class="btn btn-xs btn-default" ng-click="copyToClipboard($event, 'sync-ds reset-auth --clear-pin')" aria-label="{{'Copy' | translate}}">
+          <span class="fa fa-clone" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
   </div>
 </div>

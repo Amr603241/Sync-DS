@@ -553,10 +553,35 @@
               </p>
             </div>
             <div class="col-md-3 text-right">
-              <button type="submit" id="submit" class="btn btn-default" ng-disabled="login.inProgress" translate>Log In</button>
+              <button type="submit" id="submit" class="btn btn-primary" ng-disabled="login.inProgress" translate>Log In</button>
             </div>
           </div>
         </form>
+
+        <div class="st-recovery-toggle">
+          <button type="button" class="btn btn-link btn-xs" ng-click="login.showForgot = !login.showForgot" aria-expanded="{{login.showForgot}}">
+            <span class="fas fa-key" aria-hidden="true"></span>&nbsp;<span translate>Forgot password?</span>
+          </button>
+        </div>
+
+        <div class="st-recovery-box" ng-if="login.showForgot" role="region" aria-label="{{'Password Recovery' | translate}}">
+          <p class="small text-muted" translate>
+            For security, local account passwords cannot be reset over the browser. Run this command on the host machine to clear or replace your password:
+          </p>
+          <div class="btn-group btn-group-xs" role="group" style="margin-bottom: 8px;">
+            <button type="button" class="btn" ng-class="login.forgotMode !== 'service' ? 'btn-primary' : 'btn-default'" ng-click="login.forgotMode = 'standard'" translate>Standard Install</button>
+            <button type="button" class="btn" ng-class="login.forgotMode === 'service' ? 'btn-primary' : 'btn-default'" ng-click="login.forgotMode = 'service'" translate>Windows Service</button>
+          </div>
+          <div class="st-recovery-cmd-row">
+            <code class="st-ltr-value">{{loginRecoveryCommand()}}</code>
+            <button type="button" class="btn btn-xs btn-default" ng-click="copyToClipboard($event, loginRecoveryCommand())" aria-label="{{'Copy' | translate}}">
+              <span class="fa fa-clone" aria-hidden="true"></span>
+            </button>
+          </div>
+          <p class="small text-muted" style="margin: 6px 0 0;" translate>
+            You can also pass --password to set a new password directly without clearing protection.
+          </p>
+        </div>
       </div>
 
       </div> <!-- /aria-live alert stack -->

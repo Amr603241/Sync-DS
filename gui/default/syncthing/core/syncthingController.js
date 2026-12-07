@@ -106,6 +106,15 @@ angular.module('syncthing.core')
             username: '',
             password: '',
             errors: {},
+            showForgot: false,
+            forgotMode: 'standard',
+        };
+
+        $scope.loginRecoveryCommand = function () {
+            if ($scope.login.forgotMode === 'service') {
+                return 'sync-ds service stop && sync-ds reset-auth --home="C:\\SyncDS\\Data" --clear-password && sync-ds service start';
+            }
+            return 'sync-ds reset-auth --clear-password';
         };
         $scope.completion = {};
         $scope.config = {};

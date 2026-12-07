@@ -1099,5 +1099,18 @@
     "Visualize active P2P links, direct upgrade diagnostics, bandwidth profiles, and live in-flight transfers.": "Visualize active P2P links, direct upgrade diagnostics, bandwidth profiles, and live in-flight transfers.",
     "active": "active",
     "e.g. Accounting Bundle": "e.g. Accounting Bundle",
-    "queued": "queued"
+    "queued": "queued",
+    "Forgot password?": "Forgot password?",
+    "Password Recovery": "Password Recovery",
+    "For security, local account passwords cannot be reset over the browser. Run this command on the host machine to clear or replace your password:": "For security, local account passwords cannot be reset over the browser. Run this command on the host machine to clear or replace your password:",
+    "Standard Install": "Standard Install",
+    "You can also pass --password to set a new password directly without clearing protection.": "You can also pass --password to set a new password directly without clearing protection.",
+    "Forgot PIN?": "Forgot PIN?",
+    "Recover Quick Lock PIN": "Recover Quick Lock PIN",
+    "Verify your main GUI Admin credentials to unlock and reset or remove the Quick Lock PIN.": "Verify your main GUI Admin credentials to unlock and reset or remove the Quick Lock PIN.",
+    "New Admin PIN (leave blank to remove PIN)": "New Admin PIN (leave blank to remove PIN)",
+    "Optional (4-12 digits)…": "Optional (4-12 digits)…",
+    "Reset PIN & Unlock": "Reset PIN & Unlock",
+    "Or clear the Quick Lock PIN from a terminal on the host machine:": "Or clear the Quick Lock PIN from a terminal on the host machine:",
+    "Forgot Current PIN or Password? Reset locally on the host with": "Forgot Current PIN or Password? Reset locally on the host with"
 }

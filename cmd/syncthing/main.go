@@ -137,9 +137,10 @@ type CLI struct {
 	DeployKit deployKitCmd `cmd:"deploy-kit" help:"Generate Multi-PC Windows deployment kits"`
 	DeviceID  deviceIDCmd  `cmd:"" help:"Show device ID, then exit"`
 	Doctor   doctorCmd    `cmd:"" help:"Run read-only local health and environment diagnostics"`
-	Generate generate.CLI `cmd:"" help:"Generate key and config, then exit"`
-	Paths    pathsCmd     `cmd:"" help:"Show configuration paths, then exit"`
-	Service  serviceCmd   `cmd:"" help:"Manage Sync DS Windows background service"`
+	Generate  generate.CLI `cmd:"" help:"Generate key and config, then exit"`
+	Paths     pathsCmd     `cmd:"" help:"Show configuration paths, then exit"`
+	ResetAuth resetAuthCmd `cmd:"reset-auth" help:"Reset forgotten GUI password or Quick Lock PIN"`
+	Service   serviceCmd   `cmd:"" help:"Manage Sync DS Windows background service"`
 	Tray     trayCmd      `cmd:"" help:"Show Sync DS status and quick controls in the Windows system tray"`
 	Upgrade  upgradeCmd   `cmd:"" help:"Perform or check for upgrade, then exit"`
 	Version  versionCmd   `cmd:"" help:"Show current version, then exit"`

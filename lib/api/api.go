@@ -543,8 +543,13 @@ func (*service) VerifyConfiguration(_, to config.Configuration) error {
 }
 
 func (s *service) CommitConfiguration(from, to config.Configuration) bool {
-	if to.GUI == from.GUI {
-		// No GUI changes, we're done here.
+	fromCmp := from.GUI
+	toCmp := to.GUI
+	fromCmp.QuickLockPINHash, toCmp.QuickLockPINHash = "", ""
+	fromCmp.ViewerLockPINHash, toCmp.ViewerLockPINHash = "", ""
+	fromCmp.AutoLockMinutes, toCmp.AutoLockMinutes = 0, 0
+	if toCmp == fromCmp {
+		// No HTTP listener or auth changes; dynamic Quick Lock PIN changes take effect immediately.
 		return true
 	}
 
