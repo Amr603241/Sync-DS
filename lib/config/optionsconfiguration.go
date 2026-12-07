@@ -47,6 +47,7 @@ type OptionsConfiguration struct {
 	HomeNetworkProfile          string                  `json:"homeNetworkProfile,omitempty" xml:"homeNetworkProfile,omitempty"`
 	MeteredNetworkProfile       string                  `json:"meteredNetworkProfile,omitempty" xml:"meteredNetworkProfile,omitempty"`
 	BandwidthSchedules          []BandwidthScheduleRule `json:"bandwidthSchedules,omitempty" xml:"bandwidthSchedule"`
+	FolderBundles               []FolderBundleConfig    `json:"folderBundles,omitempty" xml:"folderBundle"`
 	BandwidthSnoozeUntil        string                  `json:"bandwidthSnoozeUntil,omitempty" xml:"bandwidthSnoozeUntil"`
 	QuietHoursEnabled           bool                    `json:"quietHoursEnabled" xml:"quietHoursEnabled"`
 	QuietHoursStart             string                  `json:"quietHoursStart" xml:"quietHoursStart" default:"23:00"`
@@ -122,6 +123,15 @@ type BandwidthScheduleRule struct {
 	Profile     string `json:"profile,omitempty" xml:"profile"`
 }
 
+// FolderBundleConfig defines a named smart group of folders shared together in 1 click.
+type FolderBundleConfig struct {
+	ID             string   `json:"id" xml:"id,attr"`
+	Name           string   `json:"name" xml:"name"`
+	FolderIDs      []string `json:"folderIds" xml:"folderId"`
+	Compression    string   `json:"compression,omitempty" xml:"compression,omitempty"`
+	AutoTunePuller bool     `json:"autoTunePuller,omitempty" xml:"autoTunePuller,omitempty"`
+}
+
 func (opts OptionsConfiguration) Copy() OptionsConfiguration {
 	optsCopy := opts
 	optsCopy.RawListenAddresses = make([]string, len(opts.RawListenAddresses))
@@ -138,6 +148,15 @@ func (opts OptionsConfiguration) Copy() OptionsConfiguration {
 			optsCopy.BandwidthSchedules[i] = r
 			if len(r.Days) > 0 {
 				optsCopy.BandwidthSchedules[i].Days = slices.Clone(r.Days)
+			}
+		}
+	}
+	if len(opts.FolderBundles) > 0 {
+		optsCopy.FolderBundles = make([]FolderBundleConfig, len(opts.FolderBundles))
+		for i, b := range opts.FolderBundles {
+			optsCopy.FolderBundles[i] = b
+			if len(b.FolderIDs) > 0 {
+				optsCopy.FolderBundles[i].FolderIDs = slices.Clone(b.FolderIDs)
 			}
 		}
 	}

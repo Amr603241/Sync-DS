@@ -8,6 +8,11 @@ package discover
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"net"
 	"testing"
 	"time"
 
@@ -70,5 +75,52 @@ func TestManagerTriggerRefreshClearsCacheAndCallsFinders(t *testing.T) {
 	}
 	if _, ok := cache.Get(devID); ok {
 		t.Fatal("expected cached negative lookup for deviceID to be invalidated on TriggerRefresh")
+	}
+}
+
+func TestLocalClientPairBeaconRoundTripAndLookup(t *testing.T) {
+	myID := protocol.DeviceID{1, 1, 1}
+	peerID := protocol.DeviceID{2, 2, 2}
+
+	c := &localClient{
+		myID:      myID,
+		pairPeers: make(map[string]DiscoveredPairPeer),
+	}
+
+	nonce := "0123456789abcdef"
+	pin := "482915"
+	sum := sha256.Sum256([]byte("syncds-pair:" + pin + ":" + nonce))
+	pkt := SyncDSPairBeacon{
+		Version:     1,
+		DeviceID:    peerID.String(),
+		DeviceName:  "Branch-NAS",
+		Addresses:   []string{"tcp://0.0.0.0:22000"},
+		PINHash:     hex.EncodeToString(sum[:]),
+		Nonce:       nonce,
+		BundleIDs:   []string{"team"},
+		ExpiresUnix: time.Now().UTC().Add(3 * time.Minute).Unix(),
+	}
+
+	raw, err := json.Marshal(pkt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire := make([]byte, 4+len(raw))
+	binary.BigEndian.PutUint32(wire, PairBeaconMagic)
+	copy(wire[4:], raw)
+
+	srcAddr := &net.UDPAddr{IP: net.ParseIP("192.168.10.44"), Port: 21027}
+	c.handlePairBeacon(srcAddr, wire[4:])
+
+	foundPeer, ok := c.LookupPairPeerByPIN(pin, time.Now().UTC())
+	if !ok {
+		t.Fatal("expected LookupPairPeerByPIN to resolve peer from salted beacon")
+	}
+	if foundPeer.DeviceID != peerID.String() || len(foundPeer.Addresses) == 0 || foundPeer.Addresses[0] != "tcp://192.168.10.44:22000" {
+		t.Fatalf("unexpected resolved pair peer: %+v", foundPeer)
+	}
+
+	if _, wrongOK := c.LookupPairPeerByPIN("000000", time.Now().UTC()); wrongOK {
+		t.Fatal("expected wrong PIN not to match")
 	}
 }

@@ -51,6 +51,13 @@ type RefreshTriggerer interface {
 	TriggerRefresh(deviceID protocol.DeviceID)
 }
 
+// PairDiscoverer is optionally implemented by discovery managers to advertise
+// and resolve ephemeral SyncDSPairBeacon LAN discovery packets.
+type PairDiscoverer interface {
+	SetPairBeaconProvider(fn PairBeaconProvider)
+	LookupPairPeerByPIN(pin string, now time.Time) (DiscoveredPairPeer, bool)
+}
+
 type manager struct {
 	*suture.Supervisor
 
@@ -170,6 +177,36 @@ func (m *manager) TriggerRefresh(deviceID protocol.DeviceID) {
 			trig.TriggerAnnounce()
 		}
 	}
+}
+
+func (m *manager) SetPairBeaconProvider(fn PairBeaconProvider) {
+	m.mut.RLock()
+	defer m.mut.RUnlock()
+	for _, cf := range m.finders {
+		if setter, ok := cf.Finder.(interface{ SetPairBeaconProvider(PairBeaconProvider) }); ok {
+			setter.SetPairBeaconProvider(fn)
+		}
+	}
+}
+
+func (m *manager) LookupPairPeerByPIN(pin string, now time.Time) (DiscoveredPairPeer, bool) {
+	m.mut.RLock()
+	finders := make([]cachedFinder, 0, len(m.finders))
+	for _, cf := range m.finders {
+		finders = append(finders, cf)
+	}
+	m.mut.RUnlock()
+
+	for _, cf := range finders {
+		if lookup, ok := cf.Finder.(interface {
+			LookupPairPeerByPIN(string, time.Time) (DiscoveredPairPeer, bool)
+		}); ok {
+			if peer, found := lookup.LookupPairPeerByPIN(pin, now); found {
+				return peer, true
+			}
+		}
+	}
+	return DiscoveredPairPeer{}, false
 }
 
 func (m *manager) Cache() map[protocol.DeviceID]CacheEntry {

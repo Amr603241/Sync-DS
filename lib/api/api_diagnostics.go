@@ -150,6 +150,16 @@ func (s *service) getSyncDSFleetSummary(w http.ResponseWriter, r *http.Request) 
 		natType = s.connectionsService.NATType()
 	}
 
+	s.benchMetricsMu.RLock()
+	var benchmarks map[protocol.DeviceID]diagnostics.DeviceBenchmarkMetric
+	if len(s.benchMetrics) > 0 {
+		benchmarks = make(map[protocol.DeviceID]diagnostics.DeviceBenchmarkMetric, len(s.benchMetrics))
+		for k, v := range s.benchMetrics {
+			benchmarks[k] = v
+		}
+	}
+	s.benchMetricsMu.RUnlock()
+
 	summary := diagnostics.BuildFleetSummary(diagnostics.FleetInput{
 		LocalID:        s.id,
 		Devices:        devices,
@@ -159,6 +169,7 @@ func (s *service) getSyncDSFleetSummary(w http.ResponseWriter, r *http.Request) 
 		DialStatus:     dialStatus,
 		DiscoveryCache: discoveryCache,
 		Completions:    completions,
+		Benchmarks:     benchmarks,
 		ConflictCount:  conflictCount,
 		FolderCount:    len(folders),
 		Now:            time.Now().UTC(),

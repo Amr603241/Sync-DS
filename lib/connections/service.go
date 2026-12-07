@@ -180,6 +180,9 @@ type service struct {
 	dialNowDevicesMut sync.Mutex
 	relayUpgrader     *relayUpgradeTracker
 
+	pairingHandler    PairingConnHandler
+	pairingHandlerMut sync.RWMutex
+
 	listenersMut   sync.RWMutex
 	listeners      map[string]genericListener
 	listenerTokens map[string]suture.ServiceToken
@@ -257,8 +260,14 @@ func (s *service) handleConns(ctx context.Context) error {
 			go s.handleBenchmarkConn(ctx, c, cs)
 			continue
 		case ALPNPair:
-			// Phase 2 pairing handler hook; close politely if not yet registered.
-			_ = c.Close()
+			s.pairingHandlerMut.RLock()
+			handler := s.pairingHandler
+			s.pairingHandlerMut.RUnlock()
+			if handler != nil {
+				go handler(ctx, c, cs)
+			} else {
+				_ = c.Close()
+			}
 			continue
 		}
 

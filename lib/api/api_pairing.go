@@ -1,0 +1,391 @@
+// Copyright (C) 2026 The Syncthing Authors.
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this file,
+// You can obtain one at https://mozilla.org/MPL/2.0/.
+
+package api
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/syncthing/syncthing/lib/backup"
+	"github.com/syncthing/syncthing/lib/config"
+	"github.com/syncthing/syncthing/lib/connections"
+	"github.com/syncthing/syncthing/lib/discover"
+	"github.com/syncthing/syncthing/lib/protocol"
+)
+
+type pairPINCreateRequest struct {
+	BundleIDs []string `json:"bundleIds,omitempty"`
+}
+
+type pairJoinRequest struct {
+	PIN       string   `json:"pin"`
+	HostHint  string   `json:"hostHint,omitempty"`
+	BundleIDs []string `json:"bundleIds,omitempty"`
+}
+
+func (s *service) pairingManager() *backup.PairingManager {
+	s.snapshotMgrMu.Lock()
+	defer s.snapshotMgrMu.Unlock()
+	if s.pairingMgr == nil {
+		s.pairingMgr = backup.NewPairingManager()
+	}
+	return s.pairingMgr
+}
+
+func (s *service) getSyncDSPairPIN(w http.ResponseWriter, r *http.Request) {
+	if isViewerContext(r.Context()) {
+		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required for pairing"))
+		return
+	}
+	st := s.pairingManager().Status(time.Now().UTC())
+	sendJSON(w, s.enrichPairStatus(st))
+}
+
+func (s *service) postSyncDSPairPIN(w http.ResponseWriter, r *http.Request) {
+	if isViewerContext(r.Context()) {
+		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required for pairing"))
+		return
+	}
+	defer r.Body.Close()
+
+	var req pairPINCreateRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	myName := s.localDeviceName()
+	st, err := s.pairingManager().GeneratePIN(s.id, myName, req.BundleIDs, time.Now().UTC())
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	if trig, ok := s.discoverer.(discover.RefreshTriggerer); ok {
+		trig.TriggerRefresh(protocol.EmptyDeviceID)
+	}
+
+	sendJSON(w, s.enrichPairStatus(st))
+}
+
+func (s *service) deleteSyncDSPairPIN(w http.ResponseWriter, r *http.Request) {
+	if isViewerContext(r.Context()) {
+		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required for pairing"))
+		return
+	}
+	s.pairingManager().Revoke()
+	sendJSON(w, map[string]any{"active": false})
+}
+
+func (s *service) postSyncDSPairJoin(w http.ResponseWriter, r *http.Request) {
+	if isViewerContext(r.Context()) {
+		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required for pairing"))
+		return
+	}
+	defer r.Body.Close()
+
+	var req pairJoinRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	pin := strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, req.PIN)
+	if len(pin) != 6 {
+		writeJSONError(w, http.StatusBadRequest, errors.New("pairing PIN must be exactly 6 digits"))
+		return
+	}
+
+	var addrs []string
+	var source string
+	if hint := strings.TrimSpace(req.HostHint); hint != "" {
+		addrs = append(addrs, hint)
+		source = "direct_hint"
+	} else if pd, ok := s.discoverer.(discover.PairDiscoverer); ok {
+		if peer, found := pd.LookupPairPeerByPIN(pin, time.Now().UTC()); found && len(peer.Addresses) > 0 {
+			addrs = append(addrs, peer.Addresses...)
+			source = "lan_beacon"
+		}
+	}
+
+	if len(addrs) == 0 {
+		writeJSONError(w, http.StatusNotFound, errors.New("no matching peer found for 6-digit PIN on LAN; enter host:port hint for WAN pairing"))
+		return
+	}
+
+	myName := s.localDeviceName()
+	var resp connections.PairResponse
+	var err error
+	if pairer, ok := s.connectionsService.(connections.Pairer); ok {
+		resp, err = pairer.DialAndPair(r.Context(), addrs, pin, myName, req.BundleIDs)
+	} else if len(s.deviceCerts) > 0 {
+		tlsCfg := &tls.Config{
+			Certificates: s.deviceCerts,
+			MinVersion:   tls.VersionTLS13,
+		}
+		resp, err = connections.DialAndPairWithTLS(r.Context(), tlsCfg, addrs, pin, s.id, myName, nil, req.BundleIDs)
+	} else {
+		err = errors.New("pairing transport service is unavailable")
+	}
+	if err != nil {
+		writeJSONError(w, http.StatusBadGateway, err)
+		return
+	}
+
+	peerID, err := protocol.DeviceIDFromString(resp.DeviceID)
+	if err != nil {
+		writeJSONError(w, http.StatusBadGateway, fmt.Errorf("invalid peer device ID returned: %w", err))
+		return
+	}
+
+	mergedAddrs := mergePairAddresses(addrs, resp.ListenAddrs)
+	if err := s.upsertPairedDevice(peerID, resp.DeviceName, mergedAddrs, req.BundleIDs); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	if trig, ok := s.discoverer.(discover.RefreshTriggerer); ok {
+		trig.TriggerRefresh(peerID)
+	}
+	if upg, ok := s.connectionsService.(connections.DirectUpgrader); ok {
+		upg.ForceDirectUpgrade(peerID)
+	}
+
+	sendJSON(w, map[string]any{
+		"paired":     true,
+		"source":     source,
+		"deviceID":   peerID.String(),
+		"name":       resp.DeviceName,
+		"addresses":  mergedAddrs,
+		"bundleIds":  resp.BundleIDs,
+	})
+}
+
+func (s *service) handlePairConnection(_ context.Context, stream connections.PairStream, cs tls.ConnectionState) {
+	defer stream.Close()
+	_ = stream.SetDeadline(time.Now().Add(15 * time.Second))
+
+	if len(cs.PeerCertificates) != 1 {
+		_ = connections.WritePairJSONLine(stream, connections.PairChallenge{Error: "client certificate required"})
+		return
+	}
+	peerID := protocol.NewDeviceID(cs.PeerCertificates[0].Raw)
+	if peerID == s.id {
+		_ = connections.WritePairJSONLine(stream, connections.PairChallenge{Error: "cannot pair device with itself"})
+		return
+	}
+
+	now := time.Now().UTC()
+	beacon, active := s.pairingManager().ActiveBeacon(now)
+	if !active {
+		_ = connections.WritePairJSONLine(stream, connections.PairChallenge{Error: "no active 6-digit pairing session"})
+		return
+	}
+
+	if err := connections.WritePairJSONLine(stream, connections.PairChallenge{
+		Nonce:       beacon.Nonce,
+		DeviceID:    s.id.String(),
+		DeviceName:  s.localDeviceName(),
+		ExpiresUnix: beacon.ExpiresUnix,
+	}); err != nil {
+		return
+	}
+
+	var req connections.PairRequest
+	if err := connections.ReadPairJSONLine(stream, &req); err != nil {
+		return
+	}
+
+	outcome, err := s.pairingManager().VerifyProof(req.Nonce, req.ProofHex, peerID.String(), time.Now().UTC())
+	if err != nil {
+		_ = connections.WritePairJSONLine(stream, connections.PairResponse{
+			Accepted: false,
+			Error:    err.Error(),
+		})
+		return
+	}
+
+	addAddrs := mergePairAddresses(nil, req.ListenAddrs)
+	if err := s.upsertPairedDevice(peerID, req.DeviceName, addAddrs, outcome.BundleIDs); err != nil {
+		_ = connections.WritePairJSONLine(stream, connections.PairResponse{
+			Accepted: false,
+			Error:    "failed to save paired device configuration",
+		})
+		return
+	}
+
+	if trig, ok := s.discoverer.(discover.RefreshTriggerer); ok {
+		trig.TriggerRefresh(peerID)
+	}
+	if upg, ok := s.connectionsService.(connections.DirectUpgrader); ok {
+		upg.ForceDirectUpgrade(peerID)
+	}
+
+	var myAddrs []string
+	if s.connectionsService != nil {
+		myAddrs = append(myAddrs, s.connectionsService.ExternalAddresses()...)
+		myAddrs = append(myAddrs, s.connectionsService.AllAddresses()...)
+	}
+
+	_ = connections.WritePairJSONLine(stream, connections.PairResponse{
+		Accepted:    true,
+		DeviceID:    s.id.String(),
+		DeviceName:  s.localDeviceName(),
+		ListenAddrs: mergePairAddresses(nil, myAddrs),
+		BundleIDs:   outcome.BundleIDs,
+	})
+}
+
+func (s *service) upsertPairedDevice(peerID protocol.DeviceID, peerName string, discoveredAddrs []string, bundleIDs []string) error {
+	if s.cfg == nil || peerID == protocol.EmptyDeviceID || peerID == s.id {
+		return errors.New("invalid configuration or peer device")
+	}
+	peerName = strings.TrimSpace(peerName)
+	addrs := []string{"dynamic"}
+	for _, a := range discoveredAddrs {
+		a = strings.TrimSpace(a)
+		if a == "" || a == "dynamic" || slices.Contains(addrs, a) {
+			continue
+		}
+		addrs = append(addrs, a)
+		if len(addrs) >= 6 {
+			break
+		}
+	}
+
+	waiter, err := s.cfg.Modify(func(cfg *config.Configuration) {
+		found := false
+		for i := range cfg.Devices {
+			if cfg.Devices[i].DeviceID == peerID {
+				found = true
+				if cfg.Devices[i].Name == "" && peerName != "" {
+					cfg.Devices[i].Name = peerName
+				}
+				cfg.Devices[i].Paused = false
+				for _, a := range addrs {
+					if !slices.Contains(cfg.Devices[i].Addresses, a) {
+						cfg.Devices[i].Addresses = append(cfg.Devices[i].Addresses, a)
+					}
+				}
+				break
+			}
+		}
+		if !found {
+			dev := cfg.Defaults.Device.Copy()
+			dev.DeviceID = peerID
+			if peerName != "" {
+				dev.Name = peerName
+			}
+			dev.Addresses = addrs
+			cfg.Devices = append(cfg.Devices, dev)
+		}
+
+		if len(bundleIDs) > 0 {
+			folderTargets := backup.ResolveBundleFolderIDs(cfg.Options.FolderBundles, bundleIDs)
+			for _, fid := range bundleIDs {
+				folderTargets[fid] = true
+			}
+			for i := range cfg.Folders {
+				if _, match := folderTargets[cfg.Folders[i].ID]; !match {
+					continue
+				}
+				alreadyShared := false
+				for _, fd := range cfg.Folders[i].Devices {
+					if fd.DeviceID == peerID {
+						alreadyShared = true
+						break
+					}
+				}
+				if !alreadyShared {
+					cfg.Folders[i].Devices = append(cfg.Folders[i].Devices, config.FolderDeviceConfiguration{
+						DeviceID: peerID,
+					})
+				}
+			}
+		}
+	})
+	if err != nil {
+		return err
+	}
+	waiter.Wait()
+	_ = s.cfg.Save()
+	return nil
+}
+
+func (s *service) localDeviceName() string {
+	if s.cfg == nil {
+		return ""
+	}
+	if dev, ok := s.cfg.Device(s.id); ok && strings.TrimSpace(dev.Name) != "" {
+		return dev.Name
+	}
+	return s.id.Short().String()
+}
+
+func (s *service) enrichPairStatus(st backup.PairingStatus) map[string]any {
+	var wanHint string
+	if st.Active && s.connectionsService != nil {
+		for _, a := range s.connectionsService.ExternalAddresses() {
+			if strings.HasPrefix(a, "quic://") || strings.HasPrefix(a, "tcp://") {
+				wanHint = a
+				break
+			}
+		}
+		if wanHint == "" {
+			for _, a := range s.connectionsService.AllAddresses() {
+				if strings.HasPrefix(a, "quic://") || strings.HasPrefix(a, "tcp://") {
+					wanHint = a
+					break
+				}
+			}
+		}
+	}
+	return map[string]any{
+		"active":            st.Active,
+		"pin":               st.PIN,
+		"deviceID":          st.DeviceID,
+		"deviceName":        st.DeviceName,
+		"bundleIds":         st.BundleIDs,
+		"expiresAt":         st.ExpiresAt,
+		"ttlSeconds":        st.TTLSeconds,
+		"failedAttempts":    st.FailedAttempts,
+		"remainingAttempts": st.RemainingAttempts,
+		"wanHint":           wanHint,
+	}
+}
+
+func mergePairAddresses(primary, secondary []string) []string {
+	var out []string
+	seen := make(map[string]bool)
+	for _, list := range [][]string{primary, secondary} {
+		for _, a := range list {
+			a = strings.TrimSpace(a)
+			if a == "" || a == "dynamic" || seen[a] || strings.HasPrefix(strings.ToLower(a), "relay://") {
+				continue
+			}
+			seen[a] = true
+			out = append(out, a)
+			if len(out) >= 6 {
+				return out
+			}
+		}
+	}
+	return out
+}

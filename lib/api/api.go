@@ -49,6 +49,7 @@ import (
 	"github.com/syncthing/syncthing/lib/build"
 	"github.com/syncthing/syncthing/lib/config"
 	"github.com/syncthing/syncthing/lib/connections"
+	"github.com/syncthing/syncthing/lib/diagnostics"
 	"github.com/syncthing/syncthing/lib/discover"
 	"github.com/syncthing/syncthing/lib/events"
 	"github.com/syncthing/syncthing/lib/fs"
@@ -111,9 +112,13 @@ type service struct {
 	snapshotMgr     *backup.SnapshotManager
 	backupScheduler *backup.Scheduler
 	lockMgr         *quickLockManager
+	pairingMgr      *backup.PairingManager
+	deviceCerts     []tls.Certificate
 	auditLog        *security.AuditLog
 	alertsDisp      *alerts.Dispatcher
 	transferHistory *stats.TransferHistory
+	benchMetrics    map[protocol.DeviceID]diagnostics.DeviceBenchmarkMetric
+	benchMetricsMu  sync.RWMutex
 	snapshotMgrMu   sync.Mutex
 }
 
@@ -458,6 +463,27 @@ func (s *service) Serve(ctx context.Context) error {
 	bwCtx, bwCancel := context.WithCancel(ctx)
 	defer bwCancel()
 	go s.runBandwidthScheduleLoop(bwCtx)
+
+	if pd, ok := s.discoverer.(discover.PairDiscoverer); ok {
+		pd.SetPairBeaconProvider(func() (discover.SyncDSPairBeacon, bool) {
+			b, active := s.pairingManager().ActiveBeacon(time.Now().UTC())
+			if !active {
+				return discover.SyncDSPairBeacon{}, false
+			}
+			return discover.SyncDSPairBeacon{
+				Version:     b.Version,
+				DeviceID:    b.DeviceID,
+				DeviceName:  b.DeviceName,
+				PINHash:     b.PINHash,
+				Nonce:       b.Nonce,
+				BundleIDs:   b.BundleIDs,
+				ExpiresUnix: b.ExpiresUnix,
+			}, true
+		})
+	}
+	if pairer, ok := s.connectionsService.(connections.Pairer); ok {
+		pairer.RegisterPairingHandler(s.handlePairConnection)
+	}
 
 	serveError := make(chan error, 1)
 	go func() {

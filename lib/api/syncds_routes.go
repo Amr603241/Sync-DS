@@ -31,7 +31,11 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/audit", s.getSyncDSAudit)                         // [limit, action]
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/audit/export", s.getSyncDSAuditExport)            // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/alerts", s.getSyncDSAlerts)                       // -
-	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/lock", s.getNoAuthLockStatus)                       // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/pair/pin", s.getSyncDSPairPIN)                  // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/fs/browse", s.getSyncDSFSBrowse)                 // [path]
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/transfers/live", s.getSyncDSTransfersLive)       // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/bundles", s.getSyncDSBundles)                    // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/lock", s.getNoAuthLockStatus)                    // -
 
 	// POST handlers
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/autostart", s.postSystemAutoStart)                         // -
@@ -54,8 +58,18 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/folder/open", s.postSyncDSFolderOpen)                    // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/alerts", s.postSyncDSAlerts)                               // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/alerts/test", s.postSyncDSAlertsTest)                      // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/pair/pin", s.postSyncDSPairPIN)                            // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/pair/join", s.postSyncDSPairJoin)                          // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/fs/inspect", s.postSyncDSFSInspect)                        // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/transfers/boost", s.postSyncDSTransfersBoost)              // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/bundles", s.postSyncDSBundles)                             // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/bundles/share", s.postSyncDSBundlesShare)                  // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/devices/upgrade-link", s.postSyncDSDeviceUpgradeLink)      // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/devices/benchmark", s.postSyncDSDeviceBenchmark)           // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock", s.postNoAuthUnlock)                               // -
 
 	// DELETE handlers
 	restMux.HandlerFunc(http.MethodDelete, "/rest/system/backup/snapshots", s.deleteSystemBackupSnapshot) // name
+	restMux.HandlerFunc(http.MethodDelete, "/rest/syncds/pair/pin", s.deleteSyncDSPairPIN)                // -
+	restMux.HandlerFunc(http.MethodDelete, "/rest/syncds/bundles", s.deleteSyncDSBundles)                 // id
 }

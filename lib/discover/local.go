@@ -9,8 +9,11 @@ package discover
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,6 +21,8 @@ import (
 	"net"
 	"net/url"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/thejerf/suture/v4"
@@ -45,6 +50,10 @@ type localClient struct {
 	localBcastStart time.Time
 	localBcastTick  <-chan time.Time
 	forcedBcastTick chan time.Time
+
+	pairMut      sync.RWMutex
+	pairProvider PairBeaconProvider
+	pairPeers    map[string]DiscoveredPairPeer
 }
 
 const (
@@ -52,7 +61,36 @@ const (
 	CacheLifeTime     = 3 * BroadcastInterval
 	Magic             = uint32(0x2EA7D90B) // same as in BEP
 	v13Magic          = uint32(0x7D79BC40) // previous version
+	// PairBeaconMagic identifies Sync DS v5 ephemeral salted 6-digit PIN LAN beacons.
+	PairBeaconMagic = uint32(0x53445031) // "SDP1"
 )
+
+// SyncDSPairBeacon is broadcast over LAN while a 6-digit quick pairing PIN is active.
+// It carries only a salted SHA256 hash + nonce, never the plaintext 6 digits.
+type SyncDSPairBeacon struct {
+	Version     int      `json:"v"`
+	DeviceID    string   `json:"id"`
+	DeviceName  string   `json:"n,omitempty"`
+	Addresses   []string `json:"a,omitempty"`
+	PINHash     string   `json:"h"`
+	Nonce       string   `json:"no"`
+	BundleIDs   []string `json:"b,omitempty"`
+	ExpiresUnix int64    `json:"exp"`
+}
+
+// DiscoveredPairPeer represents an active LAN peer advertising a pairing beacon.
+type DiscoveredPairPeer struct {
+	DeviceID   string
+	DeviceName string
+	Addresses  []string
+	PINHash    string
+	Nonce      string
+	BundleIDs  []string
+	ExpiresAt  time.Time
+}
+
+// PairBeaconProvider returns an active SyncDSPairBeacon when the local node has an active 6-digit PIN.
+type PairBeaconProvider func() (SyncDSPairBeacon, bool)
 
 func NewLocal(id protocol.DeviceID, addr string, addrList AddressLister, evLogger events.Logger) (FinderService, error) {
 	c := &localClient{
@@ -64,6 +102,7 @@ func NewLocal(id protocol.DeviceID, addr string, addrList AddressLister, evLogge
 		forcedBcastTick: make(chan time.Time, 1),
 		localBcastStart: time.Now(),
 		cache:           newCache(),
+		pairPeers:       make(map[string]DiscoveredPairPeer),
 	}
 
 	host, port, err := net.SplitHostPort(addr)
@@ -157,6 +196,123 @@ func (c *localClient) announcementPkt(instanceID int64, msg []byte) ([]byte, boo
 	return msg, true
 }
 
+// SetPairBeaconProvider registers an optional provider supplying salted quick-pair beacons.
+func (c *localClient) SetPairBeaconProvider(fn PairBeaconProvider) {
+	c.pairMut.Lock()
+	c.pairProvider = fn
+	c.pairMut.Unlock()
+}
+
+// LookupPairPeerByPIN checks discovered active LAN beacons against the 6-digit PIN hash.
+func (c *localClient) LookupPairPeerByPIN(pin string, now time.Time) (DiscoveredPairPeer, bool) {
+	pin = strings.TrimSpace(pin)
+	if len(pin) != 6 {
+		return DiscoveredPairPeer{}, false
+	}
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+
+	c.pairMut.Lock()
+	defer c.pairMut.Unlock()
+	for id, peer := range c.pairPeers {
+		if !now.Before(peer.ExpiresAt) {
+			delete(c.pairPeers, id)
+			continue
+		}
+		if matchesSaltedPairHash(pin, peer.Nonce, peer.PINHash) {
+			return peer, true
+		}
+	}
+	return DiscoveredPairPeer{}, false
+}
+
+func (c *localClient) pairBeaconPacket() ([]byte, bool) {
+	c.pairMut.RLock()
+	fn := c.pairProvider
+	c.pairMut.RUnlock()
+	if fn == nil {
+		return nil, false
+	}
+	pkt, ok := fn()
+	if !ok || pkt.PINHash == "" || pkt.Nonce == "" {
+		return nil, false
+	}
+	if len(pkt.Addresses) == 0 && c.addrList != nil {
+		addrs := filterUndialableLocal(c.addrList.AllAddresses())
+		pkt.Addresses = sanitizeRelayAddresses(addrs)
+	}
+	raw, err := json.Marshal(pkt)
+	if err != nil || len(raw) > 1024 {
+		return nil, false
+	}
+	out := make([]byte, 4+len(raw))
+	binary.BigEndian.PutUint32(out, PairBeaconMagic)
+	copy(out[4:], raw)
+	return out, true
+}
+
+func (c *localClient) handlePairBeacon(src net.Addr, payload []byte) {
+	var pkt SyncDSPairBeacon
+	if err := json.Unmarshal(payload, &pkt); err != nil {
+		return
+	}
+	if pkt.DeviceID == "" || pkt.DeviceID == c.myID.String() || pkt.PINHash == "" || pkt.Nonce == "" {
+		return
+	}
+	exp := time.Unix(pkt.ExpiresUnix, 0).UTC()
+	now := time.Now().UTC()
+	if !now.Before(exp) {
+		return
+	}
+	if maxExp := now.Add(6 * time.Minute); exp.After(maxExp) {
+		exp = maxExp
+	}
+
+	var validAddresses []string
+	for _, addr := range pkt.Addresses {
+		uri, err := url.Parse(addr)
+		if err != nil {
+			continue
+		}
+		if len(uri.Host) > 0 {
+			host, port, err := net.SplitHostPort(uri.Host)
+			if err != nil {
+				continue
+			}
+			ip := net.ParseIP(host)
+			if ip == nil || ip.IsUnspecified() || ip.IsLoopback() {
+				if srcIP, _, sErr := net.SplitHostPort(src.String()); sErr == nil {
+					uri.Host = net.JoinHostPort(srcIP, port)
+				}
+			}
+			validAddresses = append(validAddresses, uri.String())
+		}
+	}
+	validAddresses = sanitizeRelayAddresses(validAddresses)
+
+	c.pairMut.Lock()
+	if c.pairPeers == nil {
+		c.pairPeers = make(map[string]DiscoveredPairPeer)
+	}
+	c.pairPeers[pkt.DeviceID] = DiscoveredPairPeer{
+		DeviceID:   pkt.DeviceID,
+		DeviceName: pkt.DeviceName,
+		Addresses:  validAddresses,
+		PINHash:    pkt.PINHash,
+		Nonce:      pkt.Nonce,
+		BundleIDs:  pkt.BundleIDs,
+		ExpiresAt:  exp,
+	}
+	c.pairMut.Unlock()
+}
+
+func matchesSaltedPairHash(pin, nonce, expectedHex string) bool {
+	sum := sha256.Sum256([]byte("syncds-pair:" + pin + ":" + strings.TrimSpace(nonce)))
+	want, err := hex.DecodeString(strings.TrimSpace(expectedHex))
+	return err == nil && hmac.Equal(sum[:], want)
+}
+
 func (c *localClient) sendLocalAnnouncements(ctx context.Context) error {
 	var msg []byte
 	var ok bool
@@ -164,6 +320,9 @@ func (c *localClient) sendLocalAnnouncements(ctx context.Context) error {
 	for {
 		if msg, ok = c.announcementPkt(instanceID, msg[:0]); ok {
 			c.beacon.Send(msg)
+		}
+		if pMsg, pOK := c.pairBeaconPacket(); pOK {
+			c.beacon.Send(pMsg)
 		}
 
 		select {
@@ -205,6 +364,10 @@ func (c *localClient) recvAnnouncements(ctx context.Context) error {
 				slog.ErrorContext(ctx, "Incompatible (v0.13) local discovery packet - upgrade that device to connect", slogutil.Address(addr))
 				warnedAbout[addr.String()] = true
 			}
+			continue
+
+		case PairBeaconMagic:
+			c.handlePairBeacon(addr, buf[4:])
 			continue
 
 		default:

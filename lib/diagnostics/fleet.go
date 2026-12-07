@@ -24,6 +24,12 @@ type FleetCompletionInput struct {
 	NeedItems     int     `json:"needItems"`
 }
 
+// DeviceBenchmarkMetric carries cached P2P throughput and latency measurements.
+type DeviceBenchmarkMetric struct {
+	RTTMs        float64 `json:"rttMs"`
+	MeasuredMbps float64 `json:"measuredMbps"`
+}
+
 // FleetInput supplies configuration and live runtime state to BuildFleetSummary.
 type FleetInput struct {
 	LocalID        protocol.DeviceID
@@ -34,6 +40,7 @@ type FleetInput struct {
 	DialStatus     map[string]string
 	DiscoveryCache map[protocol.DeviceID][]string
 	Completions    map[protocol.DeviceID]FleetCompletionInput
+	Benchmarks     map[protocol.DeviceID]DeviceBenchmarkMetric
 	ConflictCount  int
 	FolderCount    int
 	Now            time.Time
@@ -50,6 +57,7 @@ type FleetDevice struct {
 	ActiveAddress     string  `json:"activeAddress,omitempty"`
 	TransportType     string  `json:"transportType,omitempty"`
 	RTTMs             float64 `json:"rttMs,omitempty"`
+	MeasuredMbps      float64 `json:"measuredMbps,omitempty"`
 	CompletionPct     float64 `json:"completionPct"`
 	GlobalBytes       int64   `json:"globalBytes"`
 	NeedBytes         int64   `json:"needBytes"`
@@ -141,6 +149,15 @@ func BuildFleetSummary(in FleetInput) FleetSummary {
 			blockReason, fixAction = ClassifyDirectFailure(in.NATType, h.DialErrors, in.Options, discovered)
 		}
 
+		var bench DeviceBenchmarkMetric
+		if devID != protocol.EmptyDeviceID && len(in.Benchmarks) > 0 {
+			bench = in.Benchmarks[devID]
+		}
+		rttMs := conn.RTTMs
+		if rttMs <= 0 && bench.RTTMs > 0 {
+			rttMs = bench.RTTMs
+		}
+
 		summary.Devices = append(summary.Devices, FleetDevice{
 			DeviceID:          h.DeviceID,
 			Name:              h.Name,
@@ -150,7 +167,8 @@ func BuildFleetSummary(in FleetInput) FleetSummary {
 			LinkClass:         linkClass,
 			ActiveAddress:     h.ActiveAddress,
 			TransportType:     h.TransportType,
-			RTTMs:             math.Round(conn.RTTMs*10) / 10,
+			RTTMs:             math.Round(rttMs*10) / 10,
+			MeasuredMbps:      math.Round(bench.MeasuredMbps*100) / 100,
 			CompletionPct:     math.Round(comp.CompletionPct*10) / 10,
 			GlobalBytes:       comp.GlobalBytes,
 			NeedBytes:         comp.NeedBytes,
