@@ -1,0 +1,68 @@
+<modal id="versionTimelineModal" status="info" icon="fas fa-history" heading="{{'Version History Timeline' | translate}}" large="yes" closeable="yes">
+  <div class="modal-body">
+    <div class="st-toolbar-row" style="margin-bottom: 10px;">
+      <div>
+        <strong>{{ timelineState.folderLabel }}</strong>
+        <span class="label label-default st-ltr-value" style="margin-inline-start: 6px;" ng-if="timelineState.versioningType">{{ timelineState.versioningType }}</span>
+      </div>
+      <div class="st-entity-actions-group">
+        <input type="text" class="form-control input-sm" style="width: 180px;" ng-model="timelineState.query" ng-model-options="{ debounce: 250 }" ng-change="refreshVersionTimeline()" placeholder="{{'Filter by filename…' | translate}}" />
+        <input type="text" class="form-control input-sm st-ltr-value" style="width: 90px;" ng-model="timelineState.ext" ng-model-options="{ debounce: 250 }" ng-change="refreshVersionTimeline()" placeholder=".txt" />
+        <button type="button" class="btn btn-sm btn-default" ng-disabled="timelineState.loading" ng-click="refreshVersionTimeline()">
+          <span class="fas fa-sync-alt" ng-class="{'fa-spin': timelineState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Refresh</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="alert alert-success small" ng-if="timelineState.message" role="status">{{ timelineState.message }}</div>
+    <div class="alert alert-danger small" ng-if="timelineState.error" role="alert">{{ timelineState.error }}</div>
+
+    <div ng-if="!timelineState.loading && timelineState.entries.length === 0" class="text-muted text-center" style="padding: 18px 8px;">
+      <span translate>No archived file versions found in .stversions for this folder.</span>
+    </div>
+
+    <div class="st-timeline-list" ng-if="timelineState.entries.length > 0" style="max-height: 300px; overflow-y: auto;">
+      <div class="st-persistence-card" ng-repeat="e in timelineState.entries track by (e.filePath + '|' + e.versionTime)" style="margin-bottom: 8px;">
+        <div class="st-toolbar-row">
+          <div style="min-width: 0; flex: 1 1 auto;">
+            <strong class="st-ltr-value" style="word-break: break-all;">{{ e.filePath }}</strong>
+            <div class="small text-muted st-ltr-value st-tabular">
+              {{ e.versionTime | date:'yyyy-MM-dd HH:mm:ss' }} &middot; {{ e.size | binary }}B
+            </div>
+          </div>
+          <div class="st-entity-actions-group" style="flex-shrink: 0;">
+            <button type="button" class="btn btn-xs btn-default" ng-disabled="timelineState.comparingKey === (e.filePath + '|' + e.versionTime)" ng-click="compareTimelineEntry(e)">
+              <span class="fas fa-code-branch" aria-hidden="true"></span>&nbsp;<span translate>Compare</span>
+            </button>
+            <button type="button" class="btn btn-xs btn-primary" ng-if="quickLock.role !== 'viewer'" ng-disabled="timelineState.restoringKey === (e.filePath + '|' + e.versionTime)" ng-click="restoreTimelineEntry(e)">
+              <span class="fas fa-undo" aria-hidden="true"></span>&nbsp;<span translate>Restore This Version</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-persistence-card" ng-if="timelineState.compareResult" style="margin-top: 12px;">
+      <div class="st-toolbar-row" style="margin-bottom: 6px;">
+        <strong><span class="fas fa-exchange-alt" aria-hidden="true"></span>&nbsp;<span translate>Version Comparison</span>: <code class="st-ltr-value">{{ timelineState.compareResult.filePath }}</code></strong>
+        <span class="label st-ltr-value st-tabular" ng-class="timelineState.compareResult.sizeDelta >= 0 ? 'label-info' : 'label-warning'">
+          {{ timelineState.compareResult.versionSize | binary }}B &rarr; {{ timelineState.compareResult.currentSize | binary }}B
+        </span>
+      </div>
+      <p class="small text-muted" ng-if="!timelineState.compareResult.isText" translate>
+        Binary or large file: showing size and modification metadata delta instead of text diff.
+      </p>
+      <div ng-if="timelineState.compareResult.isText && timelineState.compareResult.diffLines.length > 0" class="st-ltr-value" style="max-height: 200px; overflow: auto; font-family: monospace; font-size: 12px; background: var(--st-bg-surface-alt); padding: 8px; border-radius: var(--st-radius-sm);">
+        <div ng-repeat="dl in timelineState.compareResult.diffLines track by $index"
+             ng-style="dl.kind === 'add' ? {'color':'#10b981'} : (dl.kind === 'del' ? {'color':'#ef4444'} : {})">
+          <span>{{ dl.kind === 'add' ? '+' : (dl.kind === 'del' ? '-' : ' ') }}</span> {{ dl.text }}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+      <span class="fas fa-times" aria-hidden="true"></span>&nbsp;<span translate>Close</span>
+    </button>
+  </div>
+</modal>

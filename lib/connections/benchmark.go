@@ -102,6 +102,7 @@ func listenerTLSConfig(base *tls.Config, bepProto string) *tls.Config {
 	add(primary)
 	add(ALPNPair)
 	add(ALPNBenchmark)
+	add(ALPNNote)
 	for _, existing := range cloned.NextProtos {
 		add(existing)
 	}

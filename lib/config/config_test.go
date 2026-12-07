@@ -127,6 +127,9 @@ func TestDefaultValues(t *testing.T) {
 				MaxConflicts:        10,
 				MarkerName:          ".stfolder",
 				MaxConcurrentWrites: maxConcurrentWritesDefault,
+				SyncSchedule: SyncScheduleConfig{
+					Days: []string{},
+				},
 				XattrFilter: XattrFilter{
 					Entries:            []XattrFilterEntry{},
 					MaxSingleEntrySize: 1024,
@@ -206,6 +209,9 @@ func TestDeviceConfig(t *testing.T) {
 				MarkerName:          DefaultMarkerName,
 				JunctionsAsDirs:     true,
 				MaxConcurrentWrites: maxConcurrentWritesDefault,
+				SyncSchedule: SyncScheduleConfig{
+					Days: []string{},
+				},
 				XattrFilter: XattrFilter{
 					MaxSingleEntrySize: 1024,
 					MaxTotalSize:       4096,

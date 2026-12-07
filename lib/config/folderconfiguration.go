@@ -89,12 +89,22 @@ type FolderConfiguration struct {
 	BlockIndexing           bool                        `json:"blockIndexing" xml:"blockIndexing" default:"true"`
 	AutoTunePuller          bool                        `json:"autoTunePuller" xml:"autoTunePuller"`
 	BlockSizePreset         string                      `json:"blockSizePreset,omitempty" xml:"blockSizePreset,omitempty"`
+	SyncSchedule            SyncScheduleConfig          `json:"syncSchedule" xml:"syncSchedule,omitempty"`
 	XattrFilter             XattrFilter                 `json:"xattrFilter" xml:"xattrFilter"`
 	// Legacy deprecated
 	DeprecatedReadOnly       bool    `json:"-" xml:"ro,attr,omitempty"`        // Deprecated: Do not use.
 	DeprecatedMinDiskFreePct float64 `json:"-" xml:"minDiskFreePct,omitempty"` // Deprecated: Do not use.
 	DeprecatedPullers        int     `json:"-" xml:"pullers,omitempty"`        // Deprecated: Do not use.
 	DeprecatedScanOwnership  bool    `json:"-" xml:"scanOwnership,omitempty"`  // Deprecated: Do not use.
+}
+
+type SyncScheduleConfig struct {
+	Enabled        bool     `json:"enabled" xml:"enabled,attr,omitempty"`
+	IdleOnly       bool     `json:"idleOnly" xml:"idleOnly,attr,omitempty"`
+	IdleThresholdS int      `json:"idleThresholdS" xml:"idleThresholdS,attr,omitempty"`
+	Days           []string `json:"days,omitempty" xml:"day,omitempty"`
+	StartHHMM      string   `json:"startHHMM,omitempty" xml:"startHHMM,attr,omitempty"`
+	EndHHMM        string   `json:"endHHMM,omitempty" xml:"endHHMM,attr,omitempty"`
 }
 
 // Extended attribute filter. This is a list of patterns to match (glob
@@ -119,6 +129,9 @@ func (f FolderConfiguration) Copy() FolderConfiguration {
 	c.Devices = make([]FolderDeviceConfiguration, len(f.Devices))
 	copy(c.Devices, f.Devices)
 	c.Versioning = f.Versioning.Copy()
+	if len(f.SyncSchedule.Days) > 0 {
+		c.SyncSchedule.Days = slices.Clone(f.SyncSchedule.Days)
+	}
 	return c
 }
 

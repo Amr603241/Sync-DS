@@ -566,6 +566,34 @@
             </div>
           </div>
 
+          <div class="st-persistence-card" style="margin-bottom: 12px;" ng-init="currentFolder.syncSchedule = currentFolder.syncSchedule || {}">
+            <div class="st-toolbar-row" style="margin-bottom: 6px;">
+              <strong><span class="fas fa-clock text-primary" aria-hidden="true"></span>&nbsp;<span translate>Smart Sync Schedule &amp; Idle-Only Mode</span></strong>
+              <label style="margin: 0;">
+                <input type="checkbox" ng-model="currentFolder.syncSchedule.enabled" /> <span translate>Enable Schedule</span>
+              </label>
+            </div>
+            <div class="row" ng-if="currentFolder.syncSchedule.enabled">
+              <div class="col-sm-4 form-group">
+                <label for="schedStart" translate>Window Start (HH:MM)</label>
+                <input id="schedStart" type="text" class="form-control input-sm st-ltr-value" ng-model="currentFolder.syncSchedule.startHHMM" placeholder="22:00" />
+              </div>
+              <div class="col-sm-4 form-group">
+                <label for="schedEnd" translate>Window End (HH:MM)</label>
+                <input id="schedEnd" type="text" class="form-control input-sm st-ltr-value" ng-model="currentFolder.syncSchedule.endHHMM" placeholder="06:00" />
+              </div>
+              <div class="col-sm-4 form-group">
+                <label for="schedIdleS" translate>Idle Threshold (sec)</label>
+                <input id="schedIdleS" type="number" min="15" class="form-control input-sm st-ltr-value" ng-model="currentFolder.syncSchedule.idleThresholdS" placeholder="120" />
+              </div>
+              <div class="col-xs-12">
+                <label>
+                  <input type="checkbox" ng-model="currentFolder.syncSchedule.idleOnly" /> <span translate>Sync only while computer is idle</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
           <div class="row" ng-if="currentFolder.syncXattrs || currentFolder.sendXattrs">
             <div class="col-md-12">
               <p>

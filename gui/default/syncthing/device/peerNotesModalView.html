@@ -1,0 +1,68 @@
+<modal id="peerNotesModal" status="info" icon="fas fa-paper-plane" heading="{{'Peer Notes &amp; Urgent Sync Ping' | translate}}" large="yes" closeable="yes">
+  <div class="modal-body">
+    <div ng-if="quickLock.role !== 'viewer'" class="st-persistence-card" style="margin-bottom: 12px;">
+      <div class="row">
+        <div class="col-sm-5 form-group">
+          <label for="peerNoteDevice" translate>Target Peer Device</label>
+          <select id="peerNoteDevice" class="form-control input-sm" ng-model="peerNotesState.draft.deviceID">
+            <option ng-repeat="d in otherDevices() track by d.deviceID" value="{{ d.deviceID }}">{{ deviceName(d) }}</option>
+          </select>
+        </div>
+        <div class="col-sm-3 form-group">
+          <label for="peerNoteType" translate>Message Type</label>
+          <select id="peerNoteType" class="form-control input-sm" ng-model="peerNotesState.draft.type">
+            <option value="note" translate>Quick Note</option>
+            <option value="urgent_sync" translate>Urgent Sync Ping</option>
+          </select>
+        </div>
+        <div class="col-sm-4 form-group" ng-if="peerNotesState.draft.type === 'urgent_sync'">
+          <label for="peerNoteFolder" translate>Folder</label>
+          <select id="peerNoteFolder" class="form-control input-sm" ng-model="peerNotesState.draft.folderId">
+            <option ng-repeat="f in folderList() track by f.id" value="{{ f.id }}">{{ f.label || f.id }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="input-group input-group-sm">
+        <input type="text" class="form-control" maxlength="500" ng-model="peerNotesState.draft.message" placeholder="{{'Type a short note or urgent sync reason…' | translate}}" />
+        <span class="input-group-btn">
+          <button type="button" class="btn btn-primary" ng-disabled="peerNotesState.sending" ng-click="sendPeerNote()">
+            <span class="fas fa-paper-plane" aria-hidden="true"></span>&nbsp;<span translate>Send</span>
+          </button>
+        </span>
+      </div>
+      <p class="text-success small" style="margin: 6px 0 0;" ng-if="peerNotesState.message" role="status">{{ peerNotesState.message }}</p>
+      <p class="text-danger small" style="margin: 6px 0 0;" ng-if="peerNotesState.error" role="alert">{{ peerNotesState.error }}</p>
+    </div>
+
+    <div class="st-toolbar-row" style="margin-bottom: 8px;">
+      <strong><span class="fas fa-inbox" aria-hidden="true"></span>&nbsp;<span translate>Recent Peer Notes &amp; Pings</span></strong>
+      <button type="button" class="btn btn-xs btn-default" ng-disabled="peerNotesState.loading" ng-click="refreshPeerNotes()">
+        <span class="fas fa-sync-alt" ng-class="{'fa-spin': peerNotesState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Refresh</span>
+      </button>
+    </div>
+
+    <div ng-if="!peerNotesState.loading && peerNotesState.notes.length === 0" class="text-muted text-center" style="padding: 16px 8px;">
+      <span translate>No peer notes or urgent sync pings yet.</span>
+    </div>
+
+    <div style="max-height: 280px; overflow-y: auto;" ng-if="peerNotesState.notes.length > 0">
+      <div class="st-persistence-card" ng-repeat="n in peerNotesState.notes track by n.id" style="margin-bottom: 8px;">
+        <div class="st-toolbar-row">
+          <div style="min-width: 0; flex: 1 1 auto;">
+            <span class="label" ng-class="n.direction === 'in' ? 'label-info' : 'label-default'">{{ n.direction === 'in' ? ('Received' | translate) : ('Sent' | translate) }}</span>
+            <span class="label" ng-class="n.type === 'urgent_sync' ? 'label-warning' : 'label-primary'" style="margin-inline-start: 4px;">{{ n.type === 'urgent_sync' ? ('Urgent Sync' | translate) : ('Note' | translate) }}</span>
+            <strong style="margin-inline-start: 6px;">{{ n.deviceName || deviceShortID(n.deviceID) }}</strong>
+            <code class="st-ltr-value small" ng-if="n.folderId" style="margin-inline-start: 6px;">{{ n.folderId }}</code>
+          </div>
+          <span class="small text-muted st-ltr-value st-tabular">{{ n.sentAt | date:'yyyy-MM-dd HH:mm' }}</span>
+        </div>
+        <div class="small" style="margin-top: 4px; word-break: break-word;" ng-if="n.message">{{ n.message }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+      <span class="fas fa-times" aria-hidden="true"></span>&nbsp;<span translate>Close</span>
+    </button>
+  </div>
+</modal>

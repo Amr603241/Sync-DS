@@ -120,6 +120,10 @@ type service struct {
 	benchMetrics    map[protocol.DeviceID]diagnostics.DeviceBenchmarkMetric
 	benchMetricsMu  sync.RWMutex
 	snapshotMgrMu   sync.Mutex
+	notesMu         sync.Mutex
+	noteLimiter     *connections.NoteRateLimiter
+	peerNotes       []peerNoteEntry
+	syncScheduler   *model.SyncScheduler
 }
 
 var _ config.Verifier = &service{}
@@ -483,6 +487,9 @@ func (s *service) Serve(ctx context.Context) error {
 	}
 	if pairer, ok := s.connectionsService.(connections.Pairer); ok {
 		pairer.RegisterPairingHandler(s.handlePairConnection)
+	}
+	if messenger, ok := s.connectionsService.(connections.NoteMessenger); ok {
+		messenger.RegisterNoteHandler(s.handleNoteConnection)
 	}
 
 	serveError := make(chan error, 1)

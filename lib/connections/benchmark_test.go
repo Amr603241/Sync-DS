@@ -59,7 +59,7 @@ func TestListenerTLSConfigIncludesSyncDSALPNs(t *testing.T) {
 	if len(base.NextProtos) != 1 {
 		t.Fatal("base tls.Config NextProtos must not be mutated in place")
 	}
-	want := []string{"bep/1.0", ALPNPair, ALPNBenchmark}
+	want := []string{"bep/1.0", ALPNPair, ALPNBenchmark, ALPNNote}
 	if len(derived.NextProtos) != len(want) {
 		t.Fatalf("NextProtos = %v, want %v", derived.NextProtos, want)
 	}

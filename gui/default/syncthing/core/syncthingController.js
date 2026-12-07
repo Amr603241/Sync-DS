@@ -4343,6 +4343,8 @@ angular.module('syncthing.core')
         $controller('SyncDSTransfersCtrl', { $scope: $scope });
         $controller('SyncDSTopologyCtrl', { $scope: $scope });
         $controller('SyncDSPairingCtrl', { $scope: $scope });
+        $controller('VersionTimelineCtrl', { $scope: $scope });
+        $controller('SyncDSHealthNotesCtrl', { $scope: $scope });
     })
     .directive('shareTemplate', function (SyncDSSecurityService) {
         return {

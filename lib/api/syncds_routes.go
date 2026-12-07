@@ -37,6 +37,10 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/bundles", s.getSyncDSBundles)                    // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/devices/routes", s.getSyncDSDeviceRoutes)        // [device, probe]
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/fs/suggest-path", s.getSyncDSFSSuggestPath)      // [name]
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/versions/timeline", s.getSyncDSVersionsTimeline) // [folder, q, ext]
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/versions/compare", s.getSyncDSVersionsCompare)   // [folder, file, versionTime]
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/health/score", s.getSyncDSHealthScore)           // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/notes", s.getSyncDSNotes)                        // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/lock", s.getNoAuthLockStatus)                    // -
 
 	// POST handlers
@@ -70,6 +74,9 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/devices/benchmark", s.postSyncDSDeviceBenchmark)           // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/devices/pin-route", s.postSyncDSDevicePinRoute)            // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/diagnostics/auto-fix", s.postSyncDSDiagnosticsAutoFix)     // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/health/fix-all", s.postSyncDSHealthFixAll)                 // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/notes/send", s.postSyncDSNotesSend)                      // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/folders/override-schedule", s.postSyncDSFolderOverrideSchedule) // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock", s.postNoAuthUnlock)                               // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock/reset-pin", s.postNoAuthUnlockResetPIN)             // -
 

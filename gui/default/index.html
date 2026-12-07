@@ -611,10 +611,11 @@
       </div>
 
       <section class="st-telemetry-strip" aria-label="{{'Cluster Summary' | translate}}">
-        <div class="st-telemetry-card" ng-class="{'is-warn': attentionFoldersCount() > 0, 'is-active': attentionFoldersCount() === 0 && syncingFoldersCount() > 0, 'is-ok': attentionFoldersCount() === 0 && syncingFoldersCount() === 0}">
+        <div class="st-telemetry-card" ng-click="toggleHealthDigest()" style="cursor: pointer;" ng-class="{'is-warn': attentionFoldersCount() > 0, 'is-active': attentionFoldersCount() === 0 && syncingFoldersCount() > 0, 'is-ok': attentionFoldersCount() === 0 && syncingFoldersCount() === 0}">
           <div class="st-telemetry-label">
             <span class="fas fa-heartbeat" aria-hidden="true"></span>
             <span translate>Sync Health</span>
+            <span class="label st-ltr-value st-tabular" ng-if="healthState.report" ng-class="healthState.report.score >= 85 ? 'label-success' : (healthState.report.score >= 65 ? 'label-warning' : 'label-danger')" style="margin-inline-start: auto;">{{ healthState.report.score }}%</span>
           </div>
           <div class="st-telemetry-value">
             <span ng-if="attentionFoldersCount() > 0" class="text-warning">
@@ -629,6 +630,9 @@
           </div>
           <div class="st-telemetry-meta">
             <span>{{folderList().length}}</span>&nbsp;<span translate>Folders</span>
+            <span ng-if="healthState.report && healthState.report.autoFixableCount > 0 && quickLock.role !== 'viewer'">
+              &middot; <button type="button" class="st-telemetry-inline-btn" ng-click="fixAllHealthIssues(); $event.stopPropagation()" ng-disabled="healthState.fixing" translate>Fix All Automatically</button>
+            </span>
           </div>
         </div>
 
@@ -686,6 +690,29 @@
         </button>
       </section>
 
+      <div class="st-surface-card" ng-if="healthState.expanded && healthState.report" style="margin-bottom: 14px;">
+        <div class="st-surface-card-head">
+          <strong><span class="fas fa-shield-alt text-primary" aria-hidden="true"></span>&nbsp;<span translate>Sync Health Digest</span> ({{ healthState.report.score }}%)</strong>
+          <div class="st-entity-actions-group">
+            <button type="button" class="btn btn-xs btn-primary" ng-if="quickLock.role !== 'viewer'" ng-disabled="healthState.fixing" ng-click="fixAllHealthIssues()">
+              <span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Fix All Automatically</span>
+            </button>
+            <button type="button" class="btn btn-xs btn-default" ng-click="refreshHealthScore()" translate>Refresh</button>
+          </div>
+        </div>
+        <div class="st-entity-metrics st-tabular" style="margin-bottom: 6px;">
+          <span><span translate>Connectivity</span>: {{ healthState.report.breakdown.connectivity.score }}/{{ healthState.report.breakdown.connectivity.max }}</span>
+          <span><span translate>Storage</span>: {{ healthState.report.breakdown.storage.score }}/{{ healthState.report.breakdown.storage.max }}</span>
+          <span><span translate>Integrity</span>: {{ healthState.report.breakdown.integrity.score }}/{{ healthState.report.breakdown.integrity.max }}</span>
+          <span><span translate>Security</span>: {{ healthState.report.breakdown.security.score }}/{{ healthState.report.breakdown.security.max }}</span>
+        </div>
+        <div class="alert alert-success small" ng-if="healthState.message" style="margin-bottom: 6px;">{{ healthState.message }}</div>
+        <div ng-repeat="w in healthState.report.warnings track by w.id" class="small" style="margin-top: 4px;">
+          <span class="label" ng-class="w.severity === 'critical' ? 'label-danger' : 'label-warning'">{{ w.category }}</span>
+          <strong>{{ w.title }}</strong> &mdash; <span class="text-muted">{{ w.detail }}</span>
+        </div>
+      </div>
+
       <!-- Live Fleet Operations Panel (Operations Mode) -->
       <section id="fleetOperationsPanel" ng-if="authenticated && config && layoutDensity === 'operations'" class="st-fleet-panel" aria-label="{{'Live Fleet Operations' | translate}}">
         <div class="st-fleet-kpis" ng-if="fleetSummaryState.data">
@@ -724,6 +751,29 @@
           No remote devices paired yet. Use Quick Invite or Add Remote Device to grow your fleet.
         </p>
       </section>
+
+      <div class="st-surface-card" ng-if="healthState.expanded && healthState.report" style="margin-bottom: 14px;">
+        <div class="st-surface-card-head">
+          <strong><span class="fas fa-shield-alt text-primary" aria-hidden="true"></span>&nbsp;<span translate>Sync Health Digest</span> ({{ healthState.report.score }}%)</strong>
+          <div class="st-entity-actions-group">
+            <button type="button" class="btn btn-xs btn-primary" ng-if="quickLock.role !== 'viewer'" ng-disabled="healthState.fixing" ng-click="fixAllHealthIssues()">
+              <span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Fix All Automatically</span>
+            </button>
+            <button type="button" class="btn btn-xs btn-default" ng-click="refreshHealthScore()" translate>Refresh</button>
+          </div>
+        </div>
+        <div class="st-entity-metrics st-tabular" style="margin-bottom: 6px;">
+          <span><span translate>Connectivity</span>: {{ healthState.report.breakdown.connectivity.score }}/{{ healthState.report.breakdown.connectivity.max }}</span>
+          <span><span translate>Storage</span>: {{ healthState.report.breakdown.storage.score }}/{{ healthState.report.breakdown.storage.max }}</span>
+          <span><span translate>Integrity</span>: {{ healthState.report.breakdown.integrity.score }}/{{ healthState.report.breakdown.integrity.max }}</span>
+          <span><span translate>Security</span>: {{ healthState.report.breakdown.security.score }}/{{ healthState.report.breakdown.security.max }}</span>
+        </div>
+        <div class="alert alert-success small" ng-if="healthState.message" style="margin-bottom: 6px;">{{ healthState.message }}</div>
+        <div ng-repeat="w in healthState.report.warnings track by w.id" class="small" style="margin-top: 4px;">
+          <span class="label" ng-class="w.severity === 'critical' ? 'label-danger' : 'label-warning'">{{ w.category }}</span>
+          <strong>{{ w.title }}</strong> &mdash; <span class="text-muted">{{ w.detail }}</span>
+        </div>
+      </div>
 
       <!-- Live In-Flight Stream Mini-Bar inside Overview -->
       <div class="st-surface-card" style="margin-bottom: 14px;" ng-if="liveTransfers.inFlight.length > 0 || liveTransfers.queued.length > 0">
@@ -813,6 +863,29 @@
       </div>
       </section>
 
+      <div class="st-surface-card" ng-if="healthState.expanded && healthState.report" style="margin-bottom: 14px;">
+        <div class="st-surface-card-head">
+          <strong><span class="fas fa-shield-alt text-primary" aria-hidden="true"></span>&nbsp;<span translate>Sync Health Digest</span> ({{ healthState.report.score }}%)</strong>
+          <div class="st-entity-actions-group">
+            <button type="button" class="btn btn-xs btn-primary" ng-if="quickLock.role !== 'viewer'" ng-disabled="healthState.fixing" ng-click="fixAllHealthIssues()">
+              <span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Fix All Automatically</span>
+            </button>
+            <button type="button" class="btn btn-xs btn-default" ng-click="refreshHealthScore()" translate>Refresh</button>
+          </div>
+        </div>
+        <div class="st-entity-metrics st-tabular" style="margin-bottom: 6px;">
+          <span><span translate>Connectivity</span>: {{ healthState.report.breakdown.connectivity.score }}/{{ healthState.report.breakdown.connectivity.max }}</span>
+          <span><span translate>Storage</span>: {{ healthState.report.breakdown.storage.score }}/{{ healthState.report.breakdown.storage.max }}</span>
+          <span><span translate>Integrity</span>: {{ healthState.report.breakdown.integrity.score }}/{{ healthState.report.breakdown.integrity.max }}</span>
+          <span><span translate>Security</span>: {{ healthState.report.breakdown.security.score }}/{{ healthState.report.breakdown.security.max }}</span>
+        </div>
+        <div class="alert alert-success small" ng-if="healthState.message" style="margin-bottom: 6px;">{{ healthState.message }}</div>
+        <div ng-repeat="w in healthState.report.warnings track by w.id" class="small" style="margin-top: 4px;">
+          <span class="label" ng-class="w.severity === 'critical' ? 'label-danger' : 'label-warning'">{{ w.category }}</span>
+          <strong>{{ w.title }}</strong> &mdash; <span class="text-muted">{{ w.detail }}</span>
+        </div>
+      </div>
+
       <!-- Live Network Topology View -->
       <ng-include src="'syncthing/syncds/topologyView.html'"></ng-include>
 
@@ -893,6 +966,7 @@
                   <span ng-if="!folder.paused" class="st-ltr-value"><span class="far fa-hdd" aria-hidden="true"></span>&nbsp;~{{model[folder.id].localBytes | binary}}B</span>
                   <span><span class="fas fa-share-alt" aria-hidden="true"></span>&nbsp;{{otherDevices(folder.devices).length}} <span translate>Devices</span></span>
                   <span class="st-metric-chip" ng-if="folder.autoTunePuller"><span class="fas fa-bolt text-primary" aria-hidden="true"></span>&nbsp;<span translate>Auto-Tune</span></span>
+                  <span class="st-metric-chip" ng-if="folder.syncSchedule && folder.syncSchedule.enabled"><span class="fas fa-clock text-info" aria-hidden="true"></span>&nbsp;<span translate>{{ folder.syncSchedule.idleOnly ? 'Idle-Only' : 'Scheduled' }}</span></span>
                   <span class="label label-success" ng-if="folderActionToast[folder.id]">{{folderActionToast[folder.id]}}</span>
                 </div>
 
@@ -906,6 +980,9 @@
                     </button>
                     <button type="button" class="btn btn-xs btn-default" ng-click="openConflictManager(folder.id)">
                       <span class="fas fa-clone" aria-hidden="true"></span>&nbsp;<span translate>Conflicts</span>
+                    </button>
+                    <button type="button" class="btn btn-xs btn-default" ng-click="openVersionTimeline(folder)">
+                      <span class="fas fa-history" aria-hidden="true"></span>&nbsp;<span translate>Versions Timeline</span>
                     </button>
                     <button ng-if="!folder.paused" type="button" class="btn btn-xs btn-default" ng-click="setFolderPause(folder.id, true)">
                       <span class="fas fa-pause" aria-hidden="true"></span>&nbsp;<span translate>Pause</span>
@@ -1165,6 +1242,29 @@
         </p>
       </section>
 
+      <div class="st-surface-card" ng-if="healthState.expanded && healthState.report" style="margin-bottom: 14px;">
+        <div class="st-surface-card-head">
+          <strong><span class="fas fa-shield-alt text-primary" aria-hidden="true"></span>&nbsp;<span translate>Sync Health Digest</span> ({{ healthState.report.score }}%)</strong>
+          <div class="st-entity-actions-group">
+            <button type="button" class="btn btn-xs btn-primary" ng-if="quickLock.role !== 'viewer'" ng-disabled="healthState.fixing" ng-click="fixAllHealthIssues()">
+              <span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Fix All Automatically</span>
+            </button>
+            <button type="button" class="btn btn-xs btn-default" ng-click="refreshHealthScore()" translate>Refresh</button>
+          </div>
+        </div>
+        <div class="st-entity-metrics st-tabular" style="margin-bottom: 6px;">
+          <span><span translate>Connectivity</span>: {{ healthState.report.breakdown.connectivity.score }}/{{ healthState.report.breakdown.connectivity.max }}</span>
+          <span><span translate>Storage</span>: {{ healthState.report.breakdown.storage.score }}/{{ healthState.report.breakdown.storage.max }}</span>
+          <span><span translate>Integrity</span>: {{ healthState.report.breakdown.integrity.score }}/{{ healthState.report.breakdown.integrity.max }}</span>
+          <span><span translate>Security</span>: {{ healthState.report.breakdown.security.score }}/{{ healthState.report.breakdown.security.max }}</span>
+        </div>
+        <div class="alert alert-success small" ng-if="healthState.message" style="margin-bottom: 6px;">{{ healthState.message }}</div>
+        <div ng-repeat="w in healthState.report.warnings track by w.id" class="small" style="margin-top: 4px;">
+          <span class="label" ng-class="w.severity === 'critical' ? 'label-danger' : 'label-warning'">{{ w.category }}</span>
+          <strong>{{ w.title }}</strong> &mdash; <span class="text-muted">{{ w.detail }}</span>
+        </div>
+      </div>
+
       <!-- Devices Workspace View -->
       <section ng-if="authenticated && config && workspaceView === 'devices'" aria-label="{{'Devices' | translate}}" role="region">
         <div class="st-view-header">
@@ -1368,6 +1468,9 @@
                       <button type="button" class="btn btn-xs btn-default" ng-click="openDeviceDiagnostics(deviceCfg.deviceID)">
                         <span class="fas fa-stethoscope" aria-hidden="true"></span>&nbsp;<span translate>Diagnose</span>
                       </button>
+                      <button type="button" class="btn btn-xs btn-default" ng-click="openPeerNotesModal(deviceCfg.deviceID)">
+                        <span class="fas fa-paper-plane" aria-hidden="true"></span>&nbsp;<span translate>Notes</span>
+                      </button>
                       <button ng-if="!deviceCfg.paused" type="button" class="btn btn-xs btn-default" ng-click="setDevicePause(deviceCfg.deviceID, true)">
                         <span class="fas fa-pause" aria-hidden="true"></span>&nbsp;<span translate>Pause</span>
                       </button>
@@ -1567,6 +1670,29 @@
         </p>
       </section>
 
+      <div class="st-surface-card" ng-if="healthState.expanded && healthState.report" style="margin-bottom: 14px;">
+        <div class="st-surface-card-head">
+          <strong><span class="fas fa-shield-alt text-primary" aria-hidden="true"></span>&nbsp;<span translate>Sync Health Digest</span> ({{ healthState.report.score }}%)</strong>
+          <div class="st-entity-actions-group">
+            <button type="button" class="btn btn-xs btn-primary" ng-if="quickLock.role !== 'viewer'" ng-disabled="healthState.fixing" ng-click="fixAllHealthIssues()">
+              <span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Fix All Automatically</span>
+            </button>
+            <button type="button" class="btn btn-xs btn-default" ng-click="refreshHealthScore()" translate>Refresh</button>
+          </div>
+        </div>
+        <div class="st-entity-metrics st-tabular" style="margin-bottom: 6px;">
+          <span><span translate>Connectivity</span>: {{ healthState.report.breakdown.connectivity.score }}/{{ healthState.report.breakdown.connectivity.max }}</span>
+          <span><span translate>Storage</span>: {{ healthState.report.breakdown.storage.score }}/{{ healthState.report.breakdown.storage.max }}</span>
+          <span><span translate>Integrity</span>: {{ healthState.report.breakdown.integrity.score }}/{{ healthState.report.breakdown.integrity.max }}</span>
+          <span><span translate>Security</span>: {{ healthState.report.breakdown.security.score }}/{{ healthState.report.breakdown.security.max }}</span>
+        </div>
+        <div class="alert alert-success small" ng-if="healthState.message" style="margin-bottom: 6px;">{{ healthState.message }}</div>
+        <div ng-repeat="w in healthState.report.warnings track by w.id" class="small" style="margin-top: 4px;">
+          <span class="label" ng-class="w.severity === 'critical' ? 'label-danger' : 'label-warning'">{{ w.category }}</span>
+          <strong>{{ w.title }}</strong> &mdash; <span class="text-muted">{{ w.detail }}</span>
+        </div>
+      </div>
+
       <!-- Security & Tools Hub View -->
       <section ng-if="authenticated && config && workspaceView === 'security'" aria-label="{{'Security & Tools' | translate}}">
         <div class="st-view-header">
@@ -1675,6 +1801,29 @@
           </button>
         </div>
       </section>
+
+      <div class="st-surface-card" ng-if="healthState.expanded && healthState.report" style="margin-bottom: 14px;">
+        <div class="st-surface-card-head">
+          <strong><span class="fas fa-shield-alt text-primary" aria-hidden="true"></span>&nbsp;<span translate>Sync Health Digest</span> ({{ healthState.report.score }}%)</strong>
+          <div class="st-entity-actions-group">
+            <button type="button" class="btn btn-xs btn-primary" ng-if="quickLock.role !== 'viewer'" ng-disabled="healthState.fixing" ng-click="fixAllHealthIssues()">
+              <span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Fix All Automatically</span>
+            </button>
+            <button type="button" class="btn btn-xs btn-default" ng-click="refreshHealthScore()" translate>Refresh</button>
+          </div>
+        </div>
+        <div class="st-entity-metrics st-tabular" style="margin-bottom: 6px;">
+          <span><span translate>Connectivity</span>: {{ healthState.report.breakdown.connectivity.score }}/{{ healthState.report.breakdown.connectivity.max }}</span>
+          <span><span translate>Storage</span>: {{ healthState.report.breakdown.storage.score }}/{{ healthState.report.breakdown.storage.max }}</span>
+          <span><span translate>Integrity</span>: {{ healthState.report.breakdown.integrity.score }}/{{ healthState.report.breakdown.integrity.max }}</span>
+          <span><span translate>Security</span>: {{ healthState.report.breakdown.security.score }}/{{ healthState.report.breakdown.security.max }}</span>
+        </div>
+        <div class="alert alert-success small" ng-if="healthState.message" style="margin-bottom: 6px;">{{ healthState.message }}</div>
+        <div ng-repeat="w in healthState.report.warnings track by w.id" class="small" style="margin-top: 4px;">
+          <span class="label" ng-class="w.severity === 'critical' ? 'label-danger' : 'label-warning'">{{ w.category }}</span>
+          <strong>{{ w.title }}</strong> &mdash; <span class="text-muted">{{ w.detail }}</span>
+        </div>
+      </div>
 
         </div>
       </main>
@@ -1787,6 +1936,7 @@
   <ng-include src="'syncthing/device/idqrModalView.html'"></ng-include>
   <ng-include src="'syncthing/device/editDeviceModalView.html'"></ng-include>
   <ng-include src="'syncthing/device/deviceDiagnosticsModalView.html'"></ng-include>
+  <ng-include src="'syncthing/device/peerNotesModalView.html'"></ng-include>
   <ng-include src="'syncthing/device/globalChangesModalView.html'"></ng-include>
   <ng-include src="'syncthing/core/activityModalView.html'"></ng-include>
   <ng-include src="'syncthing/core/notificationCenterModalView.html'"></ng-include>
@@ -1798,6 +1948,7 @@
   <ng-include src="'syncthing/syncds/bundlesModalView.html'"></ng-include>
   <ng-include src="'syncthing/core/quickLockOverlayView.html'"></ng-include>
   <ng-include src="'syncthing/folder/conflictManagerModalView.html'"></ng-include>
+  <ng-include src="'syncthing/folder/versionTimelineModalView.html'"></ng-include>
   <ng-include src="'syncthing/folder/editFolderModalView.html'"></ng-include>
   <ng-include src="'syncthing/folder/restoreVersionsModalView.html'"></ng-include>
   <ng-include src="'syncthing/folder/restoreVersionsConfirmation.html'"></ng-include>
@@ -1865,6 +2016,8 @@
   <script type="text/javascript" src="syncthing/syncds/transfersController.js"></script>
   <script type="text/javascript" src="syncthing/syncds/topologyController.js"></script>
   <script type="text/javascript" src="syncthing/syncds/pairingService.js"></script>
+  <script type="text/javascript" src="syncthing/folder/versionTimelineController.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/healthAndNotesController.js"></script>
   <script type="text/javascript" src="syncthing/core/syncthingController.js"></script>
   <script type="text/javascript" src="syncthing/core/tooltipDirective.js"></script>
   <script type="text/javascript" src="syncthing/core/lazyCollapseDirective.js"></script>

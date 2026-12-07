@@ -186,6 +186,9 @@ type service struct {
 	pairingHandler    PairingConnHandler
 	pairingHandlerMut sync.RWMutex
 
+	noteHandler    NoteConnHandler
+	noteHandlerMut sync.RWMutex
+
 	listenersMut   sync.RWMutex
 	listeners      map[string]genericListener
 	listenerTokens map[string]suture.ServiceToken
@@ -266,6 +269,16 @@ func (s *service) handleConns(ctx context.Context) error {
 			s.pairingHandlerMut.RLock()
 			handler := s.pairingHandler
 			s.pairingHandlerMut.RUnlock()
+			if handler != nil {
+				go handler(ctx, c, cs)
+			} else {
+				_ = c.Close()
+			}
+			continue
+		case ALPNNote:
+			s.noteHandlerMut.RLock()
+			handler := s.noteHandler
+			s.noteHandlerMut.RUnlock()
 			if handler != nil {
 				go handler(ctx, c, cs)
 			} else {
