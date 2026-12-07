@@ -210,8 +210,8 @@
 
         <div id="folder-versioning" class="tab-pane">
           <div class="form-group">
-            <label translate>File Versioning</label>&emsp;<a href="{{docsURL('users/versioning')}}" target="_blank"><span class="fas fa-question-circle"></span>&nbsp;<span translate>Help</span></a>
-            <select class="form-control" ng-model="currentFolder._guiVersioning.selector">
+            <label translate for="folderVersioningSelector">File Versioning</label>&emsp;<a href="{{docsURL('users/versioning')}}" target="_blank" rel="noopener noreferrer"><span class="fas fa-question-circle" aria-hidden="true"></span>&nbsp;<span translate>Help</span></a>
+            <select id="folderVersioningSelector" class="form-control" ng-model="currentFolder._guiVersioning.selector">
               <option value="none" translate>No File Versioning</option>
               <option value="trashcan" translate>Trash Can File Versioning</option>
               <option value="simple" translate>Simple File Versioning</option>
@@ -329,13 +329,13 @@
             </div>
             <p translate>Enter ignore patterns, one per line.</p>
             <div ng-class="{'has-error': ignores.error != null}">
-              <textarea class="form-control" name="ignoresText" rows="5" ng-model="ignores.text" ng-disabled="ignores.disabled"></textarea>
+              <textarea class="form-control" name="ignoresText" rows="5" ng-model="ignores.text" ng-disabled="ignores.disabled" aria-label="{{'Ignore Patterns' | translate}}"></textarea>
               <p class="help-block" ng-if="ignores.error">
                 {{ignores.error}}
               </p>
             </div>
             <hr />
-            <p class="small"><span translate>Quick guide to supported patterns</span> (<a href="{{docsURL('users/ignoring')}}" target="_blank" translate>full documentation</a>):</p>
+            <p class="small"><span translate>Quick guide to supported patterns</span> (<a href="{{docsURL('users/ignoring')}}" target="_blank" rel="noopener noreferrer" translate>full documentation</a>):</p>
             <dl class="dl-horizontal dl-narrow small">
               <dt><code>(?d)</code></dt>
               <dd><b><span translate>Prefix indicating that the file can be deleted if preventing directory removal</span></b></dd>
@@ -361,7 +361,7 @@
           <div class="row form-group" ng-class="{'has-error': folderEditor.rescanIntervalS.$invalid && folderEditor.rescanIntervalS.$dirty}">
             <div class="col-md-12">
               <label translate>Scanning</label>
-              &nbsp;<a href="{{docsURL('users/syncing#scanning')}}" target="_blank"><span class="fas fa-question-circle"></span>&nbsp;<span translate>Help</span></a></br>
+              &nbsp;<a href="{{docsURL('users/syncing#scanning')}}" target="_blank" rel="noopener noreferrer"><span class="fas fa-question-circle" aria-hidden="true"></span>&nbsp;<span translate>Help</span></a></br>
 
               <div class="row">
                 <div class="col-md-6">
@@ -386,9 +386,9 @@
 
           <div class="row">
             <div class="col-md-6 form-group">
-              <label translate>Folder Type</label>
-              &nbsp;<a href="{{docsURL('users/foldertypes')}}" target="_blank"><span class="fas fa-question-circle"></span>&nbsp;<span translate>Help</span></a>
-              <select class="form-control" ng-change="setDefaultsForFolderType()" ng-model="currentFolder.type" ng-disabled="editingFolderExisting() && currentFolder.type == 'receiveencrypted'">
+              <label translate for="folderTypeSelector">Folder Type</label>
+              &nbsp;<a href="{{docsURL('users/foldertypes')}}" target="_blank" rel="noopener noreferrer"><span class="fas fa-question-circle" aria-hidden="true"></span>&nbsp;<span translate>Help</span></a>
+              <select id="folderTypeSelector" class="form-control" ng-change="setDefaultsForFolderType()" ng-model="currentFolder.type" ng-disabled="editingFolderExisting() && currentFolder.type == 'receiveencrypted'">
                 <option value="sendreceive" translate>Send &amp; Receive</option>
                 <option value="sendonly" translate>Send Only</option>
                 <option value="receiveonly" translate>Receive Only</option>
@@ -401,8 +401,8 @@
               <p ng-if="editingFolderExisting() && currentFolder.type != 'receiveencrypted'" translate class="help-block" translate-value-receive-encrypted="{{'Receive Encrypted' | translate}}">Folder type "{%receiveEncrypted%}" can only be set when adding a new folder.</p>
             </div>
             <div class="col-md-6 form-group">
-              <label translate>File Pull Order</label>
-              <select class="form-control" ng-model="currentFolder.order" ng-if="currentFolder.type != 'sendonly'">
+              <label translate for="folderPullOrder">File Pull Order</label>
+              <select id="folderPullOrder" class="form-control" ng-model="currentFolder.order" ng-if="currentFolder.type != 'sendonly'">
                 <option value="random" translate>Random</option>
                 <option value="alphabetic" translate>Alphabetic</option>
                 <option value="smallestFirst" translate>Smallest First</option>
@@ -410,7 +410,7 @@
                 <option value="oldestFirst" translate>Oldest First</option>
                 <option value="newestFirst" translate>Newest First</option>
               </select>
-              <select class="form-control" ng-if="currentFolder.type == 'sendonly'" disabled>
+              <select class="form-control" ng-if="currentFolder.type == 'sendonly'" disabled aria-label="{{'File Pull Order' | translate}}">
                 <option value="disabled" translate>Disabled</option>
               </select>
               <p class="help-block" ng-if="currentFolder.type === 'sendonly'" translate translate-value-foldertype="{{'Send Only' | translate}}">
@@ -427,7 +427,7 @@
                   <input name="minDiskFree" id="minDiskFree" class="form-control" type="number" ng-model="currentFolder.minDiskFree.value" required="" aria-required="true" min="0" step="0.01" />
                 </div>
                 <div class="col-xs-3">
-                  <select class="form-control" ng-model="currentFolder.minDiskFree.unit">
+                  <select class="form-control" ng-model="currentFolder.minDiskFree.unit" aria-label="{{'Minimum Free Disk Space' | translate}}">
                     <option value="%">%</option>
                     <option value="kB">kB</option>
                     <option value="MB">MB</option>
@@ -457,7 +457,7 @@
             <div class="col-md-6 form-group">
               <p>
                 <label translate>Ownership</label>
-                &nbsp;<a href="{{docsURL('advanced/folder-sync-ownership')}}" target="_blank"><span class="fas fa-question-circle"></span>&nbsp;<span translate>Help</span></a>
+                &nbsp;<a href="{{docsURL('advanced/folder-sync-ownership')}}" target="_blank" rel="noopener noreferrer"><span class="fas fa-question-circle" aria-hidden="true"></span>&nbsp;<span translate>Help</span></a>
               </p>
               <label>
                 <input type="checkbox" ng-disabled="currentFolder.type == 'sendonly' || currentFolder.type == 'receiveencrypted'" ng-model="currentFolder.syncOwnership" /> <span translate>Sync Ownership</span>
@@ -481,7 +481,7 @@
             <div class="col-md-6 form-group">
               <p>
                 <label translate>Extended Attributes</label>
-                &nbsp;<a href="{{docsURL('advanced/folder-sync-xattrs')}}" target="_blank"><span class="fas fa-question-circle"></span>&nbsp;<span translate>Help</span></a>
+                &nbsp;<a href="{{docsURL('advanced/folder-sync-xattrs')}}" target="_blank" rel="noopener noreferrer"><span class="fas fa-question-circle" aria-hidden="true"></span>&nbsp;<span translate>Help</span></a>
               </p>
               <label>
                 <input type="checkbox" ng-disabled="currentFolder.type == 'sendonly' || currentFolder.type == 'receiveencrypted'" ng-model="currentFolder.syncXattrs" /> <span translate>Sync Extended Attributes</span>
@@ -519,7 +519,7 @@
             <div class="col-md-12">
               <p>
                 <label translate>Extended Attributes Filter</label>
-                &nbsp;<a href="{{docsURL('advanced/folder-xattr-filter')}}" target="_blank"><span class="fas fa-question-circle"></span>&nbsp;<span translate>Help</span></a>
+                &nbsp;<a href="{{docsURL('advanced/folder-xattr-filter')}}" target="_blank" rel="noopener noreferrer"><span class="fas fa-question-circle" aria-hidden="true"></span>&nbsp;<span translate>Help</span></a>
               </p>
             </div>
             <div class="col-md-6">
@@ -535,12 +535,12 @@
                 </colgroup>
                 <tr ng-repeat="entry in currentFolder.xattrFilter.entries">
                   <td>
-                    <input type="checkbox" ng-model="entry.permit" class="extended-attributes-filter-rule-checkbox"/>
+                    <input type="checkbox" ng-model="entry.permit" class="extended-attributes-filter-rule-checkbox" aria-label="{{'Active filter rules' | translate}}"/>
                   </td>
-                  <td><input class="form-control text-left" aria-required="true" ng-model="entry.match"/></td>
+                  <td><input class="form-control text-left" aria-required="true" ng-model="entry.match" aria-label="{{'Extended Attributes Filter' | translate}}"/></td>
                   <td>
-                    <button type="button" class="btn btn-default form-control" ng-click="removeXattrEntry(entry)">
-                      <span class="fas fa-trash-alt"></span>
+                    <button type="button" class="btn btn-default form-control" ng-click="removeXattrEntry(entry)" aria-label="{{'Remove' | translate}}">
+                      <span class="fas fa-trash-alt" aria-hidden="true"></span>
                     </button>
                   </td>
                 </tr>

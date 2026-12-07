@@ -7,11 +7,23 @@
 package backup
 
 import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"strings"
 )
 
 const defaultDeployReleaseZip = "https://github.com/Amr603241/Sync-DS/releases/latest/download/sync-ds-windows-amd64.zip"
+
+var allowedDeployDownloadHosts = map[string]struct{}{
+	"github.com":                          {},
+	"objects.githubusercontent.com":       {},
+	"release-assets.githubusercontent.com": {},
+	"api.github.com":                      {},
+}
 
 // DeployKitOptions configures the One-Click Multi-PC Deployment Kit script.
 type DeployKitOptions struct {
@@ -36,10 +48,56 @@ type DeployKitBundle struct {
 	InstallDir       string   `json:"installDir"`
 }
 
+func hasUnsafeScriptChars(v string) bool {
+	for _, r := range v {
+		if r < 0x20 || r == 0x7f {
+			return true
+		}
+		switch r {
+		case '"', '\'', '`', '$', ';', '&', '|', '<', '>', '\u2018', '\u2019', '\u201A', '\u201B', '\u201C', '\u201D', '\uFF07', '\uFF02':
+			return true
+		}
+	}
+	return false
+}
+
+func validateDeployWindowsPath(p string) error {
+	if p == "" || hasUnsafeScriptChars(p) {
+		return errors.New("path contains invalid or unsafe characters")
+	}
+	if strings.HasPrefix(p, `\\`) || strings.HasPrefix(p, `//`) || strings.Contains(p, "..") {
+		return errors.New("UNC or traversal paths are not allowed")
+	}
+	// Require Windows drive root (e.g. C:\SyncDS)
+	if len(p) < 3 || !((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z')) || p[1] != ':' || (p[2] != '\\' && p[2] != '/') {
+		return errors.New("path must be an absolute Windows drive path")
+	}
+	return nil
+}
+
+func validateDeployDownloadURL(raw string) error {
+	if raw == "" || hasUnsafeScriptChars(raw) {
+		return errors.New("downloadUrl contains invalid characters")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(u.Scheme, "https") || u.User != nil {
+		return errors.New("downloadUrl must be an HTTPS URL without embedded credentials")
+	}
+	host := strings.ToLower(strings.TrimSpace(u.Hostname()))
+	if host == "" || host == "localhost" || net.ParseIP(host) != nil {
+		return errors.New("downloadUrl must target an allowed public release host")
+	}
+	if _, ok := allowedDeployDownloadHosts[host]; !ok {
+		return fmt.Errorf("downloadUrl host %q is not in the trusted release allowlist", host)
+	}
+	return nil
+}
+
 // GenerateDeployScript builds a standalone Windows PowerShell onboarding script
 // paired with a verified STINV1 invite token (containing zero private keys).
 func GenerateDeployScript(opts DeployKitOptions) (DeployKitBundle, error) {
-	parsed, err := ParseInviteToken(strings.TrimSpace(opts.InviteToken))
+	cleanToken := strings.TrimSpace(opts.InviteToken)
+	parsed, err := ParseInviteToken(cleanToken)
 	if err != nil {
 		return DeployKitBundle{}, err
 	}
@@ -48,20 +106,28 @@ func GenerateDeployScript(opts DeployKitOptions) (DeployKitBundle, error) {
 	if installDir == "" {
 		installDir = `C:\SyncDS`
 	}
+	if err := validateDeployWindowsPath(installDir); err != nil {
+		return DeployKitBundle{}, fmt.Errorf("invalid installDir: %w", err)
+	}
 
-	homeMode := strings.ToLower(strings.TrimSpace(opts.ServiceHomeMode))
-	switch homeMode {
+	homeMode := strings.TrimSpace(opts.ServiceHomeMode)
+	switch strings.ToLower(homeMode) {
 	case "", "shared":
 		homeMode = "shared"
 	case "portable":
 		homeMode = "portable"
 	default:
-		// Keep custom path
+		if err := validateDeployWindowsPath(homeMode); err != nil {
+			return DeployKitBundle{}, fmt.Errorf("invalid serviceHomeMode: %w", err)
+		}
 	}
 
 	downloadURL := strings.TrimSpace(opts.DownloadURL)
 	if downloadURL == "" {
 		downloadURL = defaultDeployReleaseZip
+	}
+	if err := validateDeployDownloadURL(downloadURL); err != nil {
+		return DeployKitBundle{}, err
 	}
 
 	var folderIDs []string
@@ -71,32 +137,45 @@ func GenerateDeployScript(opts DeployKitOptions) (DeployKitBundle, error) {
 		}
 	}
 
-	psSafe := func(v string) string {
-		return strings.ReplaceAll(v, `'`, `''`)
+	payloadJSON, err := json.Marshal(struct {
+		InstallDir        string `json:"installDir"`
+		ServiceHomeMode   string `json:"serviceHomeMode"`
+		InviteToken       string `json:"inviteToken"`
+		DownloadURL       string `json:"downloadUrl"`
+		EnableTray        bool   `json:"enableTray"`
+		InstallService    bool   `json:"installService"`
+		ConfigureFirewall bool   `json:"configureFirewall"`
+	}{
+		InstallDir:        installDir,
+		ServiceHomeMode:   homeMode,
+		InviteToken:       cleanToken,
+		DownloadURL:       downloadURL,
+		EnableTray:        opts.EnableTray,
+		InstallService:    opts.InstallService,
+		ConfigureFirewall: opts.ConfigureFirewall,
+	})
+	if err != nil {
+		return DeployKitBundle{}, err
 	}
-
-	boolPS := func(v bool) string {
-		if v {
-			return "$true"
-		}
-		return "$false"
-	}
+	payloadB64 := base64.StdEncoding.EncodeToString(payloadJSON)
 
 	script := fmt.Sprintf(`#Requires -RunAsAdministrator
 <#
 .SYNOPSIS
 Sync DS One-Click Multi-PC Deployment Script
-Pairs this workstation with hub device %s (%s).
 #>
 $ErrorActionPreference = 'Stop'
 
-$InstallDir = '%s'
-$ServiceHomeMode = '%s'
-$InviteToken = '%s'
-$DownloadUrl = '%s'
-$EnableTray = %s
-$InstallService = %s
-$ConfigureFirewall = %s
+$DeployPayloadBase64 = '%s'
+$DeployCfg = ([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($DeployPayloadBase64)) | ConvertFrom-Json)
+
+$InstallDir = [string]$DeployCfg.installDir
+$ServiceHomeMode = [string]$DeployCfg.serviceHomeMode
+$InviteToken = [string]$DeployCfg.inviteToken
+$DownloadUrl = [string]$DeployCfg.downloadUrl
+$EnableTray = [bool]$DeployCfg.enableTray
+$InstallService = [bool]$DeployCfg.installService
+$ConfigureFirewall = [bool]$DeployCfg.configureFirewall
 
 Write-Host '==> Preparing Sync DS installation directory...' -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
@@ -141,12 +220,20 @@ if (-not (Test-Path $CfgFile)) {
 
 if ($ConfigureFirewall) {
     Write-Host '==> Configuring Windows Firewall rules for Sync DS...' -ForegroundColor Cyan
-    foreach ($ruleName in @('Sync DS TCP 22000', 'Sync DS UDP 21027', 'Sync DS GUI 8384')) {
+    foreach ($ruleName in @('Sync DS TCP 22000', 'Sync DS UDP 22000', 'Sync DS UDP 21027', 'Sync DS GUI 8384', 'SyncDS Sync TCP (22000)', 'SyncDS QUIC UDP (22000)', 'SyncDS Local Discovery (21027)', 'SyncDS Web GUI (8384)')) {
         & netsh advfirewall firewall delete rule name="$ruleName" 2>$null | Out-Null
     }
-    & netsh advfirewall firewall add rule name="Sync DS TCP 22000" dir=in action=allow program="$TargetExe" protocol=TCP localport=22000 profile=any | Out-Null
-    & netsh advfirewall firewall add rule name="Sync DS UDP 21027" dir=in action=allow program="$TargetExe" protocol=UDP localport=21027 profile=any | Out-Null
-    & netsh advfirewall firewall add rule name="Sync DS GUI 8384" dir=in action=allow program="$TargetExe" protocol=TCP localport=8384 profile=domain,private | Out-Null
+    Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue | ForEach-Object {
+        $prog = [string]$_.Program
+        if ($prog -and $prog.ToLowerInvariant() -eq $TargetExe.ToLowerInvariant()) {
+            $r = $_ | Get-NetFirewallRule -ErrorAction SilentlyContinue
+            if ($r -and $r.Action -eq 'Block') { $r | Remove-NetFirewallRule -ErrorAction SilentlyContinue }
+        }
+    }
+    & netsh advfirewall firewall add rule name="SyncDS Sync TCP (22000)" dir=in action=allow program="$TargetExe" protocol=TCP localport=22000 profile=any | Out-Null
+    & netsh advfirewall firewall add rule name="SyncDS QUIC UDP (22000)" dir=in action=allow program="$TargetExe" protocol=UDP localport=22000 profile=any | Out-Null
+    & netsh advfirewall firewall add rule name="SyncDS Local Discovery (21027)" dir=in action=allow program="$TargetExe" protocol=UDP localport=21027 profile=any | Out-Null
+    & netsh advfirewall firewall add rule name="SyncDS Web GUI (8384)" dir=in action=allow program="$TargetExe" protocol=TCP localport=8384 profile=domain,private | Out-Null
 }
 
 if ($InstallService) {
@@ -204,17 +291,7 @@ if (-not $alreadyPaired) {
 }
 
 Write-Host "Sync DS deployment completed! Open: $BaseUrl" -ForegroundColor Green
-`,
-		psSafe(parsed.Name),
-		psSafe(parsed.DeviceID),
-		psSafe(installDir),
-		psSafe(homeMode),
-		psSafe(strings.TrimSpace(opts.InviteToken)),
-		psSafe(downloadURL),
-		boolPS(opts.EnableTray),
-		boolPS(opts.InstallService),
-		boolPS(opts.ConfigureFirewall),
-	)
+`, payloadB64)
 
 	return DeployKitBundle{
 		ScriptName:       "SyncDS-Deploy.ps1",

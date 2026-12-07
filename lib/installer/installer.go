@@ -26,9 +26,31 @@ var ErrUnsupportedPlatform = errors.New("sync-ds installer is supported on Windo
 type DataMode string
 
 const (
-	DataModeShared   DataMode = "shared"
-	DataModePortable DataMode = "portable"
+	DataModeShared       DataMode = "shared"
+	DataModePortable     DataMode = "portable"
+	maxPayloadBinarySize int64    = 64 << 20
 )
+
+// ValidateInstallDir checks that dir is safe to pass to Windows filesystem, registry, and shortcut commands.
+func ValidateInstallDir(dir string) error {
+	clean := strings.TrimSpace(dir)
+	if clean == "" {
+		return errors.New("installDir is required")
+	}
+	if strings.HasPrefix(clean, `\\`) || strings.HasPrefix(clean, `//`) {
+		return errors.New("UNC install paths are not allowed")
+	}
+	for _, r := range clean {
+		if r < 0x20 || r == 0x7f || (r >= 0x2018 && r <= 0x201F) || r == 0xFF07 || r == 0xFF02 {
+			return errors.New("installDir contains invalid control or quote characters")
+		}
+		switch r {
+		case '"', '\'', '`', '%', ';', '&', '|', '<', '>':
+			return fmt.Errorf("installDir contains unsafe character %q", r)
+		}
+	}
+	return nil
+}
 
 // InstallOptions configures a Sync DS installation, repair/upgrade, or uninstall.
 type InstallOptions struct {
@@ -41,7 +63,6 @@ type InstallOptions struct {
 	LaunchTray                 bool
 	CreateDesktopShortcut      bool
 	CreateStartMenuShortcuts   bool
-	Silent                     bool
 	LogFn                      func(string)
 }
 
@@ -163,10 +184,16 @@ func ExtractPayloadBinary(payloadZip []byte, externalZipPath, targetExePath stri
 	if err != nil {
 		return "", fmt.Errorf("create temporary binary %q: %w", tmpPath, err)
 	}
-	if _, err := io.Copy(out, rc); err != nil {
+	n, err := io.Copy(out, io.LimitReader(rc, maxPayloadBinarySize+1))
+	if err != nil {
 		_ = out.Close()
 		_ = os.Remove(tmpPath)
 		return "", fmt.Errorf("extract payload binary: %w", err)
+	}
+	if n > maxPayloadBinarySize {
+		_ = out.Close()
+		_ = os.Remove(tmpPath)
+		return "", fmt.Errorf("extract payload binary: exceeds maximum size %d bytes", maxPayloadBinarySize)
 	}
 	if err := out.Close(); err != nil {
 		_ = os.Remove(tmpPath)

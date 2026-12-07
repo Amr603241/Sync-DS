@@ -569,6 +569,30 @@ func httpPost(url string, body map[string]string, cookies []*http.Cookie, t *tes
 	return httpRequest(http.MethodPost, url, body, "", "", "", "", "", "", cookies, t)
 }
 
+func httpPostLogoutWithCSRF(baseURL string, cookies []*http.Cookie, t *testing.T) *http.Response {
+	t.Helper()
+	csrfName, csrfVal := "", ""
+	allCookies := append([]*http.Cookie(nil), cookies...)
+	for _, c := range allCookies {
+		if strings.HasPrefix(c.Name, "CSRF-Token-") {
+			csrfName = c.Name
+			csrfVal = c.Value
+		}
+	}
+	if csrfVal == "" {
+		rootResp := httpGet(baseURL+"/", "", "", "", "", allCookies, t)
+		for _, c := range rootResp.Cookies() {
+			allCookies = append(allCookies, c)
+			if strings.HasPrefix(c.Name, "CSRF-Token-") {
+				csrfName = c.Name
+				csrfVal = c.Value
+			}
+		}
+		rootResp.Body.Close()
+	}
+	return httpRequest(http.MethodPost, baseURL+"/rest/noauth/auth/logout", nil, "", "", "", "", csrfName, csrfVal, allCookies, t)
+}
+
 func TestHTTPLogin(t *testing.T) {
 	// This test intentionally does not use t.Parallel()
 
@@ -648,7 +672,7 @@ func TestHTTPLogin(t *testing.T) {
 				if !hasSessionCookie(resp.Cookies()) {
 					t.Errorf("Expected session cookie for authed request (UTF-8)")
 				}
-				logoutResp := httpPost(baseURL+"/rest/noauth/auth/logout", nil, resp.Cookies(), t)
+				logoutResp := httpPostLogoutWithCSRF(baseURL, resp.Cookies(), t)
 				if !hasDeleteSessionCookie(logoutResp.Cookies()) {
 					t.Errorf("Expected session cookie to be deleted for logout request")
 				}
@@ -668,7 +692,7 @@ func TestHTTPLogin(t *testing.T) {
 					t.Errorf("Unexpected non-%d return code %d for cookie-authed request (UTF-8)", expectedOkStatus, resp.StatusCode)
 				}
 
-				httpPost(baseURL+"/rest/noauth/auth/logout", nil, loginResp.Cookies(), t)
+				httpPostLogoutWithCSRF(baseURL, loginResp.Cookies(), t)
 				resp = httpGet(url, "", "", "", "", loginResp.Cookies(), t)
 				if resp.StatusCode != expectedFailStatus {
 					t.Errorf("Expected session to be invalid (status %d) after logout, got status: %d", expectedFailStatus, resp.StatusCode)
@@ -927,7 +951,7 @@ func TestHtmlFormLogin(t *testing.T) {
 		if resp.StatusCode != http.StatusNoContent {
 			t.Errorf("Unexpected non-204 return code %d for authed request (UTF-8)", resp.StatusCode)
 		}
-		logoutResp := httpPost(baseURL+"/rest/noauth/auth/logout", nil, resp.Cookies(), t)
+		logoutResp := httpPostLogoutWithCSRF(baseURL, resp.Cookies(), t)
 		if !hasDeleteSessionCookie(logoutResp.Cookies()) {
 			t.Errorf("Expected session cookie to be deleted for logout request")
 		}
@@ -944,7 +968,7 @@ func TestHtmlFormLogin(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			t.Errorf("Unexpected non-200 return code %d for authed request (UTF-8)", resp.StatusCode)
 		}
-		httpPost(baseURL+"/rest/noauth/auth/logout", nil, loginResp.Cookies(), t)
+		httpPostLogoutWithCSRF(baseURL, loginResp.Cookies(), t)
 		resp = performResourceRequest(resourceUrl, loginResp.Cookies())
 		if resp.StatusCode != http.StatusForbidden {
 			t.Errorf("Expected session to be invalid (status 403) after logout, got status: %d", resp.StatusCode)
@@ -1051,7 +1075,7 @@ func TestTokenLogin(t *testing.T) {
 			t.Errorf("Expected session cookie for valid token")
 		}
 
-		logoutResp := httpPost(baseURL+"/rest/noauth/auth/logout", nil, resp.Cookies(), t)
+		logoutResp := httpPostLogoutWithCSRF(baseURL, resp.Cookies(), t)
 		if !hasDeleteSessionCookie(logoutResp.Cookies()) {
 			t.Errorf("Expected session cookie to be deleted for logout request")
 		}
@@ -1064,7 +1088,7 @@ func TestTokenLogin(t *testing.T) {
 			t.Errorf("Expected session cookie for valid token")
 		}
 
-		logoutResp := httpPost(baseURL+"/rest/noauth/auth/logout", nil, resp.Cookies(), t)
+		logoutResp := httpPostLogoutWithCSRF(baseURL, resp.Cookies(), t)
 		if !hasDeleteSessionCookie(logoutResp.Cookies()) {
 			t.Errorf("Expected session cookie to be deleted for logout request")
 		}

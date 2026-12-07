@@ -15,33 +15,49 @@ import (
 
 // getRedactedConfig redacting some parts of config
 func getRedactedConfig(s *service) config.Configuration {
-	rawConf := s.cfg.RawCopy()
-	rawConf.GUI.APIKey = "REDACTED"
-	if rawConf.GUI.Password != "" {
-		rawConf.GUI.Password = "REDACTED"
-	}
-	if rawConf.GUI.User != "" {
-		rawConf.GUI.User = "REDACTED"
-	}
-	if rawConf.GUI.QuickLockPINHash != "" {
-		rawConf.GUI.QuickLockPINHash = "REDACTED"
-	}
-	if rawConf.GUI.ViewerLockPINHash != "" {
-		rawConf.GUI.ViewerLockPINHash = "REDACTED"
-	}
-	if rawConf.Options.ScheduledBackupPassphrase != "" {
-		rawConf.Options.ScheduledBackupPassphrase = "REDACTED"
-	}
+	return redactConfiguration(s.cfg.RawCopy())
+}
 
-	for folderIdx, folderCfg := range rawConf.Folders {
-		for deviceIdx, deviceCfg := range folderCfg.Devices {
-			if deviceCfg.EncryptionPassword != "" {
-				rawConf.Folders[folderIdx].Devices[deviceIdx].EncryptionPassword = "REDACTED"
-			}
+func redactConfiguration(rawConf config.Configuration) config.Configuration {
+	rawConf.GUI = redactGUIConfig(rawConf.GUI)
+	rawConf.Options = redactOptionsConfig(rawConf.Options)
+	for i := range rawConf.Folders {
+		rawConf.Folders[i] = redactFolderConfig(rawConf.Folders[i])
+	}
+	return rawConf
+}
+
+func redactGUIConfig(guiCfg config.GUIConfiguration) config.GUIConfiguration {
+	guiCfg.APIKey = "REDACTED"
+	if guiCfg.Password != "" {
+		guiCfg.Password = "REDACTED"
+	}
+	if guiCfg.User != "" {
+		guiCfg.User = "REDACTED"
+	}
+	if guiCfg.QuickLockPINHash != "" {
+		guiCfg.QuickLockPINHash = "REDACTED"
+	}
+	if guiCfg.ViewerLockPINHash != "" {
+		guiCfg.ViewerLockPINHash = "REDACTED"
+	}
+	return guiCfg
+}
+
+func redactOptionsConfig(opts config.OptionsConfiguration) config.OptionsConfiguration {
+	if opts.ScheduledBackupPassphrase != "" {
+		opts.ScheduledBackupPassphrase = "REDACTED"
+	}
+	return opts
+}
+
+func redactFolderConfig(folderCfg config.FolderConfiguration) config.FolderConfiguration {
+	for deviceIdx, deviceCfg := range folderCfg.Devices {
+		if deviceCfg.EncryptionPassword != "" {
+			folderCfg.Devices[deviceIdx].EncryptionPassword = "REDACTED"
 		}
 	}
-
-	return rawConf
+	return folderCfg
 }
 
 // writeZip writes a zip file containing the given entries

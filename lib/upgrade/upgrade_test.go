@@ -179,6 +179,7 @@ func TestReleaseNamesSyncDS(t *testing.T) {
 }
 
 func TestUpgradeVerificationModes(t *testing.T) {
+	defer SetAllowInsecureUpgradeURLsForTest(true)()
 	privKey, pubKey, err := signature.GenerateKeys()
 	if err != nil {
 		t.Fatal(err)
@@ -235,7 +236,7 @@ func TestUpgradeVerificationModes(t *testing.T) {
 		wantErr  bool
 	}{
 		{name: "signed_and_checksummed", withSig: true, withSums: true, wantErr: false},
-		{name: "checksum_only_when_unsigned", withSig: false, withSums: true, wantErr: false},
+		{name: "checksum_only_when_unsigned", withSig: false, withSums: true, wantErr: true},
 		{name: "unsigned_without_checksums_rejected", withSig: false, withSums: false, wantErr: true},
 		{name: "tampered_signature_rejected", withSig: true, tamper: true, withSums: true, wantErr: true},
 		{name: "mismatched_checksum_rejected", withSig: true, withSums: true, badSums: true, wantErr: true},
@@ -334,6 +335,7 @@ func TestGitHubWebRepoBase(t *testing.T) {
 }
 
 func TestGitHubWebFallbackOnRateLimit(t *testing.T) {
+	defer SetAllowInsecureUpgradeURLsForTest(true)()
 	tag := "v3.0.1-ds.1"
 	assetName := releaseNames(tag)[0]
 	if runtime.GOOS == "windows" {
@@ -400,6 +402,7 @@ func TestGitHubWebFallbackOnRateLimit(t *testing.T) {
 }
 
 func TestUpgradeWithLockedOldBackup(t *testing.T) {
+	defer SetAllowInsecureUpgradeURLsForTest(true)()
 	privKey, pubKey, err := signature.GenerateKeys()
 	if err != nil {
 		t.Fatal(err)
@@ -503,5 +506,28 @@ func TestUpgradeWithLockedOldBackup(t *testing.T) {
 	backups, err := filepath.Glob(binPath + ".old.*")
 	if err != nil || len(backups) == 0 {
 		t.Fatalf("expected fallback timestamped backup file %s.old.*, got %v (err=%v)", binPath, backups, err)
+	}
+}
+
+func TestValidateUpgradeURLPolicy(t *testing.T) {
+	t.Parallel()
+	for _, bad := range []string{
+		"http://api.github.com/repos/Amr603241/Sync-DS/releases",
+		"https://127.0.0.1/releases",
+		"https://169.254.169.254/latest/meta-data",
+		"https://evil.example.com/releases",
+	} {
+		if err := validateUpgradeURL(bad, false); err == nil {
+			t.Fatalf("expected validateUpgradeURL(%q) to fail", bad)
+		}
+	}
+	for _, good := range []string{
+		"https://api.github.com/repos/Amr603241/Sync-DS/releases",
+		"https://github.com/Amr603241/Sync-DS/releases/download/v4.1.1-ds.1/sync-ds-windows-amd64-v4.1.1-ds.1.zip",
+		"https://objects.githubusercontent.com/github-production-release-asset/123",
+	} {
+		if err := validateUpgradeURL(good, false); err != nil {
+			t.Fatalf("expected validateUpgradeURL(%q) to succeed, got %v", good, err)
+		}
 	}
 }

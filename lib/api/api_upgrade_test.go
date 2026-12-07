@@ -73,7 +73,7 @@ func TestScheduledBackupAndRedaction(t *testing.T) {
 }
 
 func TestGetSystemUpgradeMetadata(t *testing.T) {
-	t.Parallel()
+	defer upgrade.SetAllowInsecureUpgradeURLsForTest(true)()
 	srv, w, _, _ := newTestBackupService(t)
 
 	osName := runtime.GOOS

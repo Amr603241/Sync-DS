@@ -18,6 +18,7 @@ import (
 
 	"github.com/syncthing/syncthing/lib/backup"
 	"github.com/syncthing/syncthing/lib/config"
+	"github.com/syncthing/syncthing/lib/diagnostics"
 	"github.com/syncthing/syncthing/lib/events"
 	"github.com/syncthing/syncthing/lib/protocol"
 )
@@ -123,7 +124,7 @@ func TestSmartFeaturesAPIEndpoints(t *testing.T) {
 		t.Fatalf("GET diagnostics/devices: %d %s", rec.Code, rec.Body.String())
 	}
 	var diagResp struct {
-		Devices []DeviceDiagnostic `json:"devices"`
+		Devices []diagnostics.DeviceHealth `json:"devices"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &diagResp); err != nil {
 		t.Fatal(err)

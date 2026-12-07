@@ -18,19 +18,19 @@
     </span>
     <span ng-switch="folderType === 'receiveencrypted'">
       <span ng-switch-when='true'>
-        <input class="form-control input-sm" type="password" placeholder="{{'Received data is already encrypted' | translate}}" disabled />
+        <input class="form-control input-sm" type="password" aria-label="{{'Received data is already encrypted' | translate}}" placeholder="{{'Received data is already encrypted' | translate}}" disabled />
       </span>
       <span ng-switch-default ng-switch="selected[id]">
         <span ng-switch-when='true' ng-switch="untrusted">
           <span ng-switch-when='true' ng-class="{'has-error': !encryptionPasswords[id]}">
-            <input class="form-control input-sm" type="{{plain ? 'text' : 'password'}}" ng-model="encryptionPasswords[id]" autocomplete="off" required placeholder="{{'Device is untrusted, enter encryption password' | translate}}" />
+            <input class="form-control input-sm" type="{{plain ? 'text' : 'password'}}" ng-model="encryptionPasswords[id]" autocomplete="off" required aria-label="{{'Device is untrusted, enter encryption password' | translate}}" placeholder="{{'Device is untrusted, enter encryption password' | translate}}" />
           </span>
           <span ng-switch-default>
-            <input class="form-control input-sm" type="{{plain ? 'text' : 'password'}}" ng-model="encryptionPasswords[id]" autocomplete="off" placeholder="{{'If untrusted, enter encryption password' | translate}}" />
+            <input class="form-control input-sm" type="{{plain ? 'text' : 'password'}}" ng-model="encryptionPasswords[id]" autocomplete="off" aria-label="{{'If untrusted, enter encryption password' | translate}}" placeholder="{{'If untrusted, enter encryption password' | translate}}" />
           </span>
         </span>
         <span ng-switch-default>
-          <input class="form-control input-sm" type="password" placeholder="{{'Not shared' | translate}}" disabled />
+          <input class="form-control input-sm" type="password" aria-label="{{'Not shared' | translate}}" placeholder="{{'Not shared' | translate}}" disabled />
         </span>
       </span>
     </span>
@@ -39,10 +39,12 @@
         <button type="button" class="btn btn-link btn-xs" style="padding: 0 4px 0 0;" ng-click="generatePassword()" aria-label="{{'Generate strong password' | translate}}" title="{{'Generate strong password' | translate}}">
           <span class="fas fa-magic" aria-hidden="true"></span>
         </button>
-        <span class="button fas fa-fw {{plain ? 'fa-eye-slash' : 'fa-eye'}}" ng-click="togglePasswordVisibility()" role="button" tabindex="0" aria-label="{{'Toggle password visibility' | translate}}"></span>
+        <button type="button" class="btn btn-link btn-xs" style="padding: 0;" ng-click="togglePasswordVisibility()" aria-label="{{'Toggle password visibility' | translate}}" title="{{'Toggle password visibility' | translate}}">
+          <span class="fas fa-fw {{plain ? 'fa-eye-slash' : 'fa-eye'}}" aria-hidden="true"></span>
+        </button>
       </span>
       <span ng-switch-default>
-        <span class="button fas fa-fw fa-eye" disabled></span>
+        <span class="fas fa-fw fa-eye text-muted" aria-hidden="true"></span>
       </span>
     </span>
   </div>

@@ -20,7 +20,7 @@
             <tr ng-repeat="(key, level) in logging.facilities.levels">
               <td>{{ logging.facilities.packages[key] }} (<code>{{ key }}</code>)</td>
               <td class="form-group">
-                <select class="form-control" ng-model="logging.facilities.levels[key]" ng-change="logging.onFacilityChange()" ng-disabled="logging.facilities.updating">
+                <select class="form-control" ng-model="logging.facilities.levels[key]" ng-change="logging.onFacilityChange()" ng-disabled="logging.facilities.updating" aria-label="{{ logging.facilities.packages[key] || key }}">
                   <option value="DEBUG" translate>Debug</option>
                   <option value="INFO" translate>Info</option>
                   <option value="WARN" translate>Warning</option>

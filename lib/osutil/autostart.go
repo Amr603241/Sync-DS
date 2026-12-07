@@ -68,6 +68,29 @@ func quoteWindowsArg(arg string) string {
 	if !strings.ContainsAny(arg, " \t\"") {
 		return arg
 	}
-	escaped := strings.ReplaceAll(arg, `"`, `\"`)
-	return `"` + escaped + `"`
+	var b strings.Builder
+	b.Grow(len(arg) + 4)
+	b.WriteByte('"')
+	slashes := 0
+	for i := 0; i < len(arg); i++ {
+		switch arg[i] {
+		case '\\':
+			slashes++
+		case '"':
+			for ; slashes > 0; slashes-- {
+				b.WriteString(`\\`)
+			}
+			b.WriteString(`\"`)
+		default:
+			for ; slashes > 0; slashes-- {
+				b.WriteByte('\\')
+			}
+			b.WriteByte(arg[i])
+		}
+	}
+	for ; slashes > 0; slashes-- {
+		b.WriteString(`\\`)
+	}
+	b.WriteByte('"')
+	return b.String()
 }

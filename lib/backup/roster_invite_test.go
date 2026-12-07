@@ -70,6 +70,13 @@ func TestInviteTokenRoundTripAndValidation(t *testing.T) {
 	if len(parsedBundle.Folders) != 2 || parsedBundle.Folders[0].ID != "docs" || parsedBundle.Folders[1].Label != "Media" {
 		t.Fatalf("unexpected parsed bundle folders: %+v", parsedBundle.Folders)
 	}
+
+	// Reject invite tokens with tampered welcome code
+	if badTok, err := EncodeInviteTokenWithTamperCheckForTest(devID); err == nil {
+		if _, err := ParseInviteToken(badTok); !errors.Is(err, ErrInvalidInviteToken) {
+			t.Fatalf("expected tampered welcome code to return ErrInvalidInviteToken, got %v", err)
+		}
+	}
 }
 
 func TestDeviceRosterExportInspectAndImport(t *testing.T) {

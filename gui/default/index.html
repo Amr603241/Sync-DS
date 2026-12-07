@@ -193,28 +193,28 @@
           </li>
           <li class="dropdown" language-select></li>
           <li class="dropdown action-menu">
-            <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
-              <span class="fa fa-question-circle"></span>
+            <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false" aria-label="{{'Help' | translate}}">
+              <span class="fa fa-question-circle" aria-hidden="true"></span>
               <span class="hidden-xs" translate>Help</span>
               <span class="caret"></span>
             </a>
             <ul class="dropdown-menu">
-              <li><a class="navbar-link" href="{{docsURL('intro/gui')}}" target="_blank"><span class="fa fa-fw fa-info-circle"></span>&nbsp;<span translate>Introduction</span></a></li>
+              <li><a class="navbar-link" href="{{docsURL('intro/gui')}}" target="_blank" rel="noopener noreferrer"><span class="fa fa-fw fa-info-circle"></span>&nbsp;<span translate>Introduction</span></a></li>
               <li class="divider" aria-hidden="true"></li>
-              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS" target="_blank"><span class="fa fa-fw fa-home"></span>&nbsp;<span translate>Home page</span></a></li>
-              <li><a class="navbar-link" href="{{docsURL()}}" target="_blank"><span class="fa fa-fw fa-book"></span>&nbsp;<span translate>Documentation</span></a></li>
-              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS/discussions" target="_blank"><span class="fa fa-fw fa-users"></span>&nbsp;<span translate>Support</span></a></li>
+              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS" target="_blank" rel="noopener noreferrer"><span class="fa fa-fw fa-home"></span>&nbsp;<span translate>Home page</span></a></li>
+              <li><a class="navbar-link" href="{{docsURL()}}" target="_blank" rel="noopener noreferrer"><span class="fa fa-fw fa-book"></span>&nbsp;<span translate>Documentation</span></a></li>
+              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS/discussions" target="_blank" rel="noopener noreferrer"><span class="fa fa-fw fa-users"></span>&nbsp;<span translate>Support</span></a></li>
               <li class="divider" aria-hidden="true"></li>
-              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS/releases" target="_blank"><span class="fa fa-fw fa-file-text"></span>&nbsp;<span translate>Changelog</span></a></li>
+              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS/releases" target="_blank" rel="noopener noreferrer"><span class="fa fa-fw fa-file-text"></span>&nbsp;<span translate>Changelog</span></a></li>
               <li class="divider" aria-hidden="true"></li>
-              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS/issues" target="_blank"><span class="fa fa-fw fa-bug"></span>&nbsp;<span translate>Bugs</span></a></li>
-              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS" target="_blank"><span class="fa fa-fw fa-file-code-o"></span>&nbsp;<span translate>Source Code</span></a></li>
+              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS/issues" target="_blank" rel="noopener noreferrer"><span class="fa fa-fw fa-bug"></span>&nbsp;<span translate>Bugs</span></a></li>
+              <li><a class="navbar-link" href="https://github.com/amr603241/Sync-DS" target="_blank" rel="noopener noreferrer"><span class="fa fa-fw fa-file-code-o"></span>&nbsp;<span translate>Source Code</span></a></li>
               <li class="divider" aria-hidden="true"></li>
               <li><a href="" ng-click="about.show()"><span class="fa fa-fw fa-heart"></span>&nbsp;<span translate>About</span></a></li>
             </ul>
           </li>
           <li ng-if="authenticated" class="dropdown action-menu">
-            <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
+            <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false" aria-label="{{'Actions' | translate}}">
               <span class="fa fa-cog"></span>
               <span class="hidden-xs" translate>Actions</span>
               <span class="caret"></span>
@@ -232,7 +232,7 @@
               <li><a href="" ng-click="openAuditTrail()"><span class="fas fa-fw fa-shield-alt"></span>&nbsp;<span translate>Security Audit Trail</span></a></li>
               <li ng-if="quickLock.pinConfigured"><a href="" ng-click="lockGUI()"><span class="fas fa-fw fa-lock"></span>&nbsp;<span translate>Lock Screen</span></a></li>
               <li><a href="" ng-click="logging.show()"><span class="fa fa-fw fa-wrench"></span>&nbsp;<span translate>Logs</span></a></li>
-              <li><a href="/rest/debug/support" target="_blank"><span class="fa fa-fw fa-user-md"></span>&nbsp;<span translate>Support Bundle</span></a></li>
+              <li><a href="/rest/debug/support" target="_blank" rel="noopener noreferrer"><span class="fa fa-fw fa-user-md"></span>&nbsp;<span translate>Support Bundle</span></a></li>
               <li class="divider" aria-hidden="true"></li>
               <li ng-if="isAuthEnabled()"><a href="" ng-click="logout()"><span class="far fa-fw fa-sign-out"></span>&nbsp;<span translate>Log Out</span></a></li>
               <li><a href="" ng-click="restart()"><span class="fa fa-fw fa-refresh"></span>&nbsp;<span translate>Restart</span></a></li>
@@ -501,7 +501,7 @@
             </div>
             <div class="panel-body">
               <p>
-                <span translate>For the following folders an error occurred while starting to watch for changes. It will be retried every minute, so the errors might go away soon. If they persist, try to fix the underlying issue and ask for help if you can't.</span>&emsp;<a href="https://forum.syncthing.net" target="_blank"><span class="fas fa-question-circle"></span>&nbsp;<span translate>Support</span></a>
+                <span translate>For the following folders an error occurred while starting to watch for changes. It will be retried every minute, so the errors might go away soon. If they persist, try to fix the underlying issue and ask for help if you can't.</span>&emsp;<a href="https://forum.syncthing.net" target="_blank" rel="noopener noreferrer"><span class="fas fa-question-circle"></span>&nbsp;<span translate>Support</span></a>
               </p>
               <table>
                 <tr ng-repeat="(id, err) in fsWatcherErrorMap()">
@@ -598,12 +598,12 @@
           </div>
         </div>
 
-        <div class="st-telemetry-card" ng-click="toggleUnits()" role="button" tabindex="0" aria-label="{{'Transfer Rate' | translate}}">
+        <div class="st-telemetry-card" ng-click="toggleUnits()" style="cursor: pointer;">
           <div class="st-telemetry-label">
             <span class="fas fa-exchange-alt" aria-hidden="true"></span>
             <span translate>Transfer Rate</span>
           </div>
-          <div class="st-telemetry-value st-ltr-value st-tabular">
+          <button type="button" class="st-telemetry-inline-btn st-telemetry-value st-ltr-value st-tabular" style="color: var(--st-text-primary); text-decoration: none;" ng-click="toggleUnits(); $event.stopPropagation()" aria-label="{{'Transfer Rate' | translate}}">
             <span class="fas fa-arrow-down text-success" aria-hidden="true"></span>
             <span ng-if="!metricRates">{{connectionsTotal.inbps | binary}}B/s</span>
             <span ng-if="metricRates">{{connectionsTotal.inbps*8 | metric}}bps</span>
@@ -611,14 +611,14 @@
             <span class="fas fa-arrow-up text-primary" aria-hidden="true"></span>
             <span ng-if="!metricRates">{{connectionsTotal.outbps | binary}}B/s</span>
             <span ng-if="metricRates">{{connectionsTotal.outbps*8 | metric}}bps</span>
-          </div>
+          </button>
           <div class="st-telemetry-meta st-ltr-value st-tabular">
             &darr; {{connectionsTotal.inBytesTotal | binary}}B &ensp; &uarr; {{connectionsTotal.outBytesTotal | binary}}B
-            &middot; <a href="" ng-click="openAnalyticsModal(); $event.stopPropagation()" translate>Analytics</a>
+            &middot; <button type="button" class="st-telemetry-inline-btn" ng-click="openAnalyticsModal(); $event.stopPropagation()" translate>Analytics</button>
           </div>
         </div>
 
-        <div class="st-telemetry-card" ng-click="openDeviceDiagnostics()" role="button" tabindex="0" aria-label="{{'Connected Devices' | translate}}">
+        <button type="button" class="st-telemetry-card" ng-click="openDeviceDiagnostics()" aria-label="{{'Connected Devices' | translate}}">
           <div class="st-telemetry-label">
             <span class="fas fa-laptop" aria-hidden="true"></span>
             <span translate>Connected Devices</span>
@@ -630,9 +630,9 @@
           <div class="st-telemetry-meta">
             <span translate>Uptime</span>: <span class="st-ltr-value">{{system.uptime | duration:"m"}}</span>
           </div>
-        </div>
+        </button>
 
-        <div class="st-telemetry-card" ng-click="showSettings('#settings-background')" role="button" tabindex="0" aria-label="{{'Local Storage' | translate}}">
+        <button type="button" class="st-telemetry-card" ng-click="showSettings('#settings-background')" aria-label="{{'Local Storage' | translate}}">
           <div class="st-telemetry-label">
             <span class="far fa-hdd" aria-hidden="true"></span>
             <span translate>Local Storage</span>
@@ -649,7 +649,7 @@
               <span ng-if="daemonStatus.mode === 'standard'" translate>Standard Session</span>
             </span>
           </div>
-        </div>
+        </button>
       </section>
 
       <!-- Live Fleet Operations Panel (Operations Mode) -->
@@ -906,7 +906,7 @@
                             <div ng-if="folder.ignoreDelete">
                               <i class="small">
                                 <span translate>Altered by ignoring deletes.</span>
-                                <a href="{{docsURL('advanced/folder-ignoredelete')}}" target="_blank">
+                                <a href="{{docsURL('advanced/folder-ignoredelete')}}" target="_blank" rel="noopener noreferrer">
                                   <span class="fas fa-question-circle"></span>&nbsp;<span translate>Help</span>
                                 </a>
                               </i>
@@ -1606,7 +1606,7 @@
     </nav>
 
     <!-- Slide-out Mobile Drawer (RTL/LTR aware) -->
-    <div class="st-mobile-drawer-backdrop visible-xs" ng-if="authenticated && mobileDrawerOpen" ng-click="toggleMobileDrawer(false)"></div>
+    <div class="st-mobile-drawer-backdrop visible-xs" ng-if="authenticated && mobileDrawerOpen" ng-click="toggleMobileDrawer(false)" aria-hidden="true"></div>
     <aside class="st-mobile-drawer visible-xs" ng-if="authenticated" ng-class="{'is-open': mobileDrawerOpen}" aria-label="{{'Mobile Navigation Drawer' | translate}}">
       <div class="st-mobile-drawer-head">
         <strong>Sync DS &middot; {{thisDeviceName()}}</strong>
@@ -1733,7 +1733,6 @@
   <script type="text/javascript" src="syncthing/core/metricFilter.js"></script>
   <script type="text/javascript" src="syncthing/core/notificationDirective.js"></script>
   <script type="text/javascript" src="syncthing/core/pathIsSubDirDirective.js"></script>
-  <script type="text/javascript" src="syncthing/core/popoverDirective.js"></script>
   <script type="text/javascript" src="syncthing/syncds/module.js"></script>
   <script type="text/javascript" src="syncthing/syncds/backupService.js"></script>
   <script type="text/javascript" src="syncthing/syncds/inviteService.js"></script>

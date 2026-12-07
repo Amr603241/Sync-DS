@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -19,12 +20,16 @@ import (
 	"net"
 	"net/http"
 	"net/smtp"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/syncthing/syncthing/lib/osutil"
 )
 
 const (
@@ -121,7 +126,7 @@ func NewDispatcher(dataDir string) (*Dispatcher, error) {
 			Email:           EmailConfig{SMTPPort: 587},
 		},
 		lastSent:        make(map[string]time.Time),
-		httpClient:      &http.Client{Timeout: 10 * time.Second},
+		httpClient:      osutil.NewSSRFProtectedClient(10*time.Second, func(u *url.URL) error { return validateWebhookURL(u.String()) }),
 		telegramAPIBase: "https://api.telegram.org",
 		nowFn:           time.Now,
 	}
@@ -140,6 +145,56 @@ func NewDispatcher(dataDir string) (*Dispatcher, error) {
 		}
 	}
 	return d, nil
+}
+
+var telegramURLTokenRe = regexp.MustCompile(`/bot[^/\s]+/`)
+
+func validateWebhookURL(raw string) error {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.ContainsAny(trimmed, "\r\n") {
+		return errors.New("webhook URL is required and must not contain newlines")
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || (!strings.EqualFold(u.Scheme, "https") && !strings.EqualFold(u.Scheme, "http")) || u.Host == "" {
+		return errors.New("webhook URL must use http or https with a valid host")
+	}
+	if u.User != nil {
+		return errors.New("webhook URL must not embed credentials")
+	}
+	return nil
+}
+
+func isValidTelegramBotToken(token string) bool {
+	if token == "" {
+		return false
+	}
+	return !strings.ContainsAny(token, " \t\r\n/\\?#&")
+}
+
+func containsCRLF(v string) bool {
+	return strings.ContainsAny(v, "\r\n\x00")
+}
+
+func scrubTelegramError(err error, botToken string) string {
+	if err == nil {
+		return ""
+	}
+	msg := err.Error()
+	if botToken != "" {
+		msg = strings.ReplaceAll(msg, botToken, "[REDACTED]")
+	}
+	return telegramURLTokenRe.ReplaceAllString(msg, "/bot[REDACTED]/")
+}
+
+// SetHTTPClientForTest overrides the HTTP client strictly inside go test binaries.
+func (d *Dispatcher) SetHTTPClientForTest(cli *http.Client) {
+	base := strings.ToLower(filepath.Base(os.Args[0]))
+	if !strings.HasSuffix(base, ".test") && !strings.HasSuffix(base, ".test.exe") {
+		return
+	}
+	if cli != nil {
+		d.httpClient = cli
+	}
 }
 
 func mergeSecret(existing, incoming string) string {
@@ -165,14 +220,23 @@ func (d *Dispatcher) UpdateConfig(incoming AlertsConfig) error {
 	incoming.Webhook.HMACSecret = mergeSecret(d.cfg.Webhook.HMACSecret, incoming.Webhook.HMACSecret)
 	incoming.Email.Password = mergeSecret(d.cfg.Email.Password, incoming.Email.Password)
 
-	if incoming.Webhook.Enabled && strings.TrimSpace(incoming.Webhook.URL) == "" {
-		return errors.New("webhook URL is required when webhook alerts are enabled")
+	if incoming.Webhook.Enabled {
+		if err := validateWebhookURL(incoming.Webhook.URL); err != nil {
+			return err
+		}
 	}
-	if incoming.Telegram.Enabled && (incoming.Telegram.BotToken == "" || strings.TrimSpace(incoming.Telegram.ChatID) == "") {
-		return errors.New("Telegram bot token and chat ID are required when Telegram alerts are enabled")
+	if incoming.Telegram.Enabled {
+		if !isValidTelegramBotToken(incoming.Telegram.BotToken) || strings.TrimSpace(incoming.Telegram.ChatID) == "" || containsCRLF(incoming.Telegram.ChatID) {
+			return errors.New("valid Telegram bot token and chat ID are required when Telegram alerts are enabled")
+		}
 	}
-	if incoming.Email.Enabled && (strings.TrimSpace(incoming.Email.SMTPHost) == "" || strings.TrimSpace(incoming.Email.From) == "" || strings.TrimSpace(incoming.Email.To) == "") {
-		return errors.New("SMTP host, From, and To addresses are required when email alerts are enabled")
+	if incoming.Email.Enabled {
+		if strings.TrimSpace(incoming.Email.SMTPHost) == "" || strings.TrimSpace(incoming.Email.From) == "" || strings.TrimSpace(incoming.Email.To) == "" {
+			return errors.New("SMTP host, From, and To addresses are required when email alerts are enabled")
+		}
+		if containsCRLF(incoming.Email.SMTPHost) || containsCRLF(incoming.Email.From) || containsCRLF(incoming.Email.To) {
+			return errors.New("email configuration fields must not contain newline characters")
+		}
 	}
 
 	raw, err := json.MarshalIndent(incoming, "", "  ")
@@ -286,6 +350,9 @@ func containsEvent(list []string, target string) bool {
 }
 
 func (d *Dispatcher) sendTelegram(ctx context.Context, cfg TelegramConfig, evt AlertEvent) error {
+	if !isValidTelegramBotToken(cfg.BotToken) {
+		return errors.New("invalid Telegram bot token")
+	}
 	text := fmt.Sprintf("[%s] %s\n%s", strings.ToUpper(evt.Severity), evt.Title, evt.Message)
 	bodyBytes, _ := json.Marshal(map[string]any{
 		"chat_id": cfg.ChatID,
@@ -294,22 +361,25 @@ func (d *Dispatcher) sendTelegram(ctx context.Context, cfg TelegramConfig, evt A
 	endpoint := strings.TrimRight(d.telegramAPIBase, "/") + "/bot" + cfg.BotToken + "/sendMessage"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
-		return err
+		return errors.New(scrubTelegramError(err, cfg.BotToken))
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := d.httpClient.Do(req)
 	if err != nil {
-		return err
+		return errors.New(scrubTelegramError(err, cfg.BotToken))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("telegram HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 512))
+		return fmt.Errorf("telegram HTTP %d", resp.StatusCode)
 	}
 	return nil
 }
 
 func (d *Dispatcher) sendWebhook(ctx context.Context, cfg WebhookConfig, evt AlertEvent) error {
+	if err := validateWebhookURL(cfg.URL); err != nil {
+		return err
+	}
 	bodyBytes, err := json.Marshal(evt)
 	if err != nil {
 		return err
@@ -331,13 +401,16 @@ func (d *Dispatcher) sendWebhook(ctx context.Context, cfg WebhookConfig, evt Ale
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("webhook HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 512))
+		return fmt.Errorf("webhook HTTP %d", resp.StatusCode)
 	}
 	return nil
 }
 
 func (d *Dispatcher) sendEmail(cfg EmailConfig, evt AlertEvent) error {
+	if containsCRLF(cfg.SMTPHost) || containsCRLF(cfg.From) || containsCRLF(cfg.To) || containsCRLF(evt.Title) || containsCRLF(evt.Severity) {
+		return errors.New("email header fields must not contain newline or null characters")
+	}
 	port := cfg.SMTPPort
 	if port <= 0 {
 		port = 587
@@ -360,9 +433,51 @@ func (d *Dispatcher) sendEmail(cfg EmailConfig, evt AlertEvent) error {
 
 func (d *Dispatcher) defaultSendMail(addr, username, password, from string, to []string, msg []byte) error {
 	host, _, _ := net.SplitHostPort(addr)
-	var auth smtp.Auth
-	if username != "" || password != "" {
-		auth = smtp.PlainAuth("", username, password, host)
+	if err := osutil.ValidatePublicHost(host); err != nil {
+		return err
 	}
-	return smtp.SendMail(addr, auth, from, to, msg)
+	dialer := &net.Dialer{
+		Timeout: 10 * time.Second,
+		Control: osutil.PublicOnlyDialerControl,
+	}
+	conn, err := dialer.Dial("tcp", addr)
+	if err != nil {
+		return err
+	}
+	c, err := smtp.NewClient(conn, host)
+	if err != nil {
+		_ = conn.Close()
+		return err
+	}
+	defer c.Close()
+	if ok, _ := c.Extension("STARTTLS"); ok {
+		if err := c.StartTLS(&tls.Config{ServerName: host}); err != nil {
+			return err
+		}
+	}
+	if username != "" || password != "" {
+		if err := c.Auth(smtp.PlainAuth("", username, password, host)); err != nil {
+			return err
+		}
+	}
+	if err := c.Mail(from); err != nil {
+		return err
+	}
+	for _, addrTo := range to {
+		if err := c.Rcpt(addrTo); err != nil {
+			return err
+		}
+	}
+	w, err := c.Data()
+	if err != nil {
+		return err
+	}
+	if _, err := w.Write(msg); err != nil {
+		_ = w.Close()
+		return err
+	}
+	if err := w.Close(); err != nil {
+		return err
+	}
+	return c.Quit()
 }

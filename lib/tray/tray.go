@@ -43,7 +43,6 @@ type Options struct {
 type Snapshot struct {
 	State            IconState `json:"state"`
 	APIReachable     bool      `json:"apiReachable"`
-	ServiceSupported bool      `json:"serviceSupported"`
 	ServiceInstalled bool      `json:"serviceInstalled"`
 	ServiceRunning   bool      `json:"serviceRunning"`
 	PausedAll        bool      `json:"pausedAll"`
@@ -59,7 +58,6 @@ type Snapshot struct {
 	LatestVersion    string    `json:"latestVersion,omitempty"`
 	NewerAvailable   bool      `json:"newerAvailable"`
 	Version          string    `json:"version,omitempty"`
-	DaemonLastError  string    `json:"daemonLastError,omitempty"`
 	Lang             string    `json:"lang,omitempty"`
 }
 

@@ -67,6 +67,36 @@ func TestScanAndResolveDomain(t *testing.T) {
 	}
 }
 
+func TestResolveRejectsSymlinkParentEscape(t *testing.T) {
+	t.Parallel()
+	outside := t.TempDir()
+	outsideTarget := filepath.Join(outside, "victim.sync-conflict-20261206-120000-DEV1234.txt")
+	if err := os.WriteFile(outsideTarget, []byte("keep-safe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	folderRoot := t.TempDir()
+	linkSubdir := filepath.Join(folderRoot, "escape-sub")
+	if err := os.Symlink(outside, linkSubdir); err != nil {
+		t.Skipf("symlink creation not permitted in environment: %v", err)
+	}
+
+	fCfg := config.FolderConfiguration{
+		ID:             "conf-sym",
+		FilesystemType: config.FilesystemTypeBasic,
+		Path:           folderRoot,
+	}
+	if _, err := Resolve(fCfg, ResolveRequest{
+		Action:       "delete_conflict",
+		ConflictPath: "escape-sub/victim.sync-conflict-20261206-120000-DEV1234.txt",
+	}); err == nil {
+		t.Fatal("expected Resolve to reject conflict path traversing symlinked subdirectory")
+	}
+	if _, err := os.Stat(outsideTarget); err != nil {
+		t.Fatalf("outside file should not have been deleted: %v", err)
+	}
+}
+
 func BenchmarkConflictScan(b *testing.B) {
 	dir := b.TempDir()
 	for i := range 100 {

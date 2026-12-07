@@ -146,5 +146,29 @@ func ParseInviteToken(raw string) (InviteToken, error) {
 		return InviteToken{}, fmt.Errorf("%w: invalid device ID: %v", ErrInvalidInviteToken, err)
 	}
 	tok.DeviceID = devID.String()
+	if tok.CreatedAt > 0 && tok.Code != "" {
+		sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%d", tok.DeviceID, tok.CreatedAt)))
+		expected := strings.ToUpper(fmt.Sprintf("%x", sum[:2]))
+		if !strings.EqualFold(tok.Code, expected) {
+			return InviteToken{}, fmt.Errorf("%w: invite token integrity code mismatch", ErrInvalidInviteToken)
+		}
+	}
 	return tok, nil
+}
+
+// EncodeInviteTokenWithTamperCheckForTest produces an STINV1 token with a mismatched welcome code for tests.
+func EncodeInviteTokenWithTamperCheckForTest(deviceID protocol.DeviceID) (string, error) {
+	_, tok, err := EncodeInviteToken(deviceID, "TamperHub", nil)
+	if err != nil {
+		return "", err
+	}
+	tok.Code = "0000"
+	if strings.EqualFold(tok.Code, "0000") {
+		tok.Code = "FFFF"
+	}
+	raw, err := json.Marshal(tok)
+	if err != nil {
+		return "", err
+	}
+	return InvitePrefix + base64.RawURLEncoding.EncodeToString(raw), nil
 }

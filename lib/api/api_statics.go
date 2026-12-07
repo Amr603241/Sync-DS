@@ -10,7 +10,10 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -21,6 +24,18 @@ import (
 )
 
 const themePrefix = "theme-assets/"
+
+var validThemeNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
+func isSafeAssetRelPath(file string) bool {
+	if file == "" || strings.ContainsRune(file, '\\') || strings.IndexByte(file, 0) != -1 {
+		return false
+	}
+	if strings.HasPrefix(file, "/") {
+		return false
+	}
+	return !slices.Contains(strings.Split(file, "/"), "..")
+}
 
 type staticsServer struct {
 	assetDir        string
@@ -84,19 +99,27 @@ func (s *staticsServer) serveAsset(w http.ResponseWriter, r *http.Request) {
 	theme := s.theme
 	modificationTime := s.lastThemeChange
 	s.mut.RUnlock()
+	if theme == "" {
+		theme = config.DefaultTheme
+	}
 
 	// If path starts with special prefix, get theme and file from path
 	if strings.HasPrefix(file, themePrefix) {
-		path := file[len(themePrefix):]
-		i := strings.IndexRune(path, '/')
+		rest := file[len(themePrefix):]
+		i := strings.IndexRune(rest, '/')
 
 		if i == -1 {
 			http.NotFound(w, r)
 			return
 		}
 
-		theme = path[:i]
-		file = path[i+1:]
+		theme = rest[:i]
+		file = rest[i+1:]
+	}
+
+	if !validThemeNameRe.MatchString(theme) || !isSafeAssetRelPath(file) {
+		http.NotFound(w, r)
+		return
 	}
 
 	// Check for an override for the current theme.
@@ -123,18 +146,32 @@ func (s *staticsServer) serveAsset(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *staticsServer) serveFromAssetDir(file, theme string, w http.ResponseWriter, r *http.Request) bool {
-	if s.assetDir == "" {
+	if s.assetDir == "" || !validThemeNameRe.MatchString(theme) || !isSafeAssetRelPath(file) {
 		return false
 	}
-	p := filepath.Join(s.assetDir, theme, filepath.FromSlash(file))
-	if _, err := os.Stat(p); err != nil {
+	relFile := strings.TrimPrefix(path.Clean("/"+file), "/")
+	if relFile == "" || relFile == "." {
+		return false
+	}
+	root, err := os.OpenRoot(filepath.Join(s.assetDir, theme))
+	if err != nil {
+		return false
+	}
+	defer root.Close()
+	f, err := root.Open(filepath.FromSlash(relFile))
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || fi.IsDir() {
 		return false
 	}
 	mtype := assets.MimeTypeForFile(file)
 	if mtype != "" {
 		w.Header().Set("Content-Type", mtype)
 	}
-	http.ServeFile(w, r, p)
+	http.ServeContent(w, r, fi.Name(), fi.ModTime(), f)
 	return true
 }
 

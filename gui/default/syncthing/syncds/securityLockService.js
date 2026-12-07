@@ -38,17 +38,17 @@ angular.module('syncthing.syncds')
             generateStrongKey: function (length) {
                 var len = length || 24;
                 var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_';
-                var out = '';
-                var buf = new Uint32Array(len);
-                if (window.crypto && window.crypto.getRandomValues) {
-                    window.crypto.getRandomValues(buf);
-                    for (var i = 0; i < len; i++) {
-                        out += alphabet.charAt(buf[i] % alphabet.length);
-                    }
-                    return out;
+                if (!window.crypto || !window.crypto.getRandomValues) {
+                    throw new Error('Cryptographically secure random generator is unavailable in this browser.');
                 }
-                for (var j = 0; j < len; j++) {
-                    out += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+                var out = '';
+                var maxValid = Math.floor(0x100000000 / alphabet.length) * alphabet.length;
+                var buf = new Uint32Array(1);
+                while (out.length < len) {
+                    window.crypto.getRandomValues(buf);
+                    if (buf[0] < maxValid) {
+                        out += alphabet.charAt(buf[0] % alphabet.length);
+                    }
                 }
                 return out;
             },

@@ -8,10 +8,16 @@ package api
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/julienschmidt/httprouter"
+	"github.com/syncthing/syncthing/lib/config"
+	"github.com/syncthing/syncthing/lib/protocol"
 )
 
 func TestQuickLockPINAndMiddleware(t *testing.T) {
@@ -204,5 +210,218 @@ func TestViewerPINRBACAndAuditTrail(t *testing.T) {
 	}
 	if !sawDenied {
 		t.Fatalf("expected rbac_denied audit entry, got: %s", rec.Body.String())
+	}
+}
+
+func TestViewerConfigRedactsSecretsAndSessionIsolation(t *testing.T) {
+	t.Parallel()
+	srv, w, _, _ := newTestBackupService(t)
+
+	peerID := protocol.NewDeviceID(sha256.New().Sum([]byte("viewer-redact-peer")))
+	waiter, err := w.Modify(func(cfg *config.Configuration) {
+		cfg.GUI.APIKey = "super-secret-api-key-999"
+		cfg.GUI.User = "admin-user"
+		_ = cfg.GUI.SetPassword("super-secret-gui-pass")
+		_ = cfg.GUI.SetQuickLockPIN("2580")
+		_ = cfg.GUI.SetViewerLockPIN("1357")
+		cfg.Options.ScheduledBackupPassphrase = "super-secret-backup-pass"
+		cfg.Folders = []config.FolderConfiguration{
+			{
+				ID:   "sec-folder",
+				Path: t.TempDir(),
+				Devices: []config.FolderDeviceConfiguration{
+					{DeviceID: peerID, EncryptionPassword: "super-secret-e2ee-password"},
+				},
+			},
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiter.Wait()
+
+	// Build config routes wrapped in quickLockMiddleware
+	cfgMux := &configMuxBuilder{Router: httprouter.New(), cfg: w, id: srv.id}
+	cfgMux.registerConfig("/rest/config")
+	cfgMux.registerConfigDeprecated("/rest/system/config")
+	cfgMux.registerFolders("/rest/config/folders")
+	cfgMux.registerFolder("/rest/config/folders/:id")
+	cfgMux.registerDefaultFolder("/rest/config/defaults/folder")
+	cfgMux.registerOptions("/rest/config/options")
+	cfgMux.registerGUI("/rest/config/gui")
+	handler := quickLockMiddleware(srv, cfgMux)
+
+	// Unlock Viewer session with distinct session cookie
+	unlockRec := httptest.NewRecorder()
+	srv.postNoAuthUnlock(unlockRec, httptest.NewRequest(http.MethodPost, "/rest/noauth/unlock", bytes.NewBufferString(`{"pin":"1357"}`)))
+	if unlockRec.Code != http.StatusOK {
+		t.Fatalf("viewer unlock failed: %d", unlockRec.Code)
+	}
+	viewerCookies := unlockRec.Result().Cookies()
+
+	// Unlock Admin session with distinct session cookie -> must NOT elevate Viewer's cookie!
+	adminRec := httptest.NewRecorder()
+	srv.postNoAuthUnlock(adminRec, httptest.NewRequest(http.MethodPost, "/rest/noauth/unlock", bytes.NewBufferString(`{"pin":"2580"}`)))
+	if adminRec.Code != http.StatusOK {
+		t.Fatalf("admin unlock failed: %d", adminRec.Code)
+	}
+	adminCookies := adminRec.Result().Cookies()
+	if len(viewerCookies) == 0 || len(adminCookies) == 0 {
+		t.Fatal("expected quickLock unlock to issue distinct per-session HttpOnly cookies")
+	}
+
+	secrets := []string{
+		"super-secret-api-key-999",
+		"super-secret-gui-pass",
+		"super-secret-backup-pass",
+		"super-secret-e2ee-password",
+	}
+
+	for _, ep := range []string{
+		"/rest/config",
+		"/rest/system/config",
+		"/rest/config/gui",
+		"/rest/config/options",
+		"/rest/config/folders",
+		"/rest/config/folders/sec-folder",
+	} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, ep, nil)
+		for _, c := range viewerCookies {
+			req.AddCookie(c)
+		}
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s failed: %d", ep, rec.Code)
+		}
+		bodyStr := rec.Body.String()
+		for _, sec := range secrets {
+			if strings.Contains(bodyStr, sec) {
+				t.Fatalf("Viewer GET %s leaked secret %q!", ep, sec)
+			}
+		}
+	}
+
+	// Verify Viewer session is still blocked on mutations even after Admin unlocked another session
+	mutReq := httptest.NewRequest(http.MethodPut, "/rest/config/options", bytes.NewBufferString(`{}`))
+	for _, c := range viewerCookies {
+		mutReq.AddCookie(c)
+	}
+	mutRec := httptest.NewRecorder()
+	handler.ServeHTTP(mutRec, mutReq)
+	if mutRec.Code != http.StatusForbidden {
+		t.Fatalf("expected Viewer session to remain read-only (403), got %d", mutRec.Code)
+	}
+}
+
+func TestNoAuthUnlockAndLogoutRequireAuthAndCSRF(t *testing.T) {
+	t.Parallel()
+	srv, w, _, _ := newTestBackupService(t)
+	guiCfg := w.GUI()
+
+	// CSRF must NOT be bypassed for /rest/noauth/unlock or /rest/noauth/auth/logout
+	csrf := newCsrfManager("TESTID", "/rest", guiCfg, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}), srv.miscDB)
+
+	for _, path := range []string{"/rest/noauth/unlock", "/rest/noauth/auth/logout"} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(`{}`))
+		csrf.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected CSRF 403 on %s without token, got %d", path, rec.Code)
+		}
+	}
+
+	// Auth middleware must NOT exempt /rest/noauth/unlock or /rest/noauth/auth/logout
+	if isNoAuthPath("/rest/noauth/unlock", false) {
+		t.Fatal("expected /rest/noauth/unlock not to be treated as unauthenticated path")
+	}
+	if isNoAuthPath("/rest/noauth/auth/logout", false) {
+		t.Fatal("expected /rest/noauth/auth/logout not to be treated as unauthenticated path")
+	}
+}
+
+func TestPhase2SecurityHardening(t *testing.T) {
+	t.Parallel()
+	srv, w, _, _ := newTestBackupService(t)
+
+	// 1. MED-01: __KEEP__ on newPin MUST still validate currentPin when PIN is configured
+	body, _ := json.Marshal(quickLockPinUpdateRequest{NewPIN: "2580", ViewerPIN: "1357"})
+	rec := httptest.NewRecorder()
+	srv.postSystemLockPIN(rec, httptest.NewRequest(http.MethodPost, "/rest/system/lock/pin", bytes.NewReader(body)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("setup PIN failed: %d", rec.Code)
+	}
+
+	keepReq, _ := json.Marshal(quickLockPinUpdateRequest{CurrentPIN: "wrong", NewPIN: "__KEEP__", ViewerPIN: "9999"})
+	rec = httptest.NewRecorder()
+	srv.postSystemLockPIN(rec, httptest.NewRequest(http.MethodPost, "/rest/system/lock/pin", bytes.NewReader(keepReq)))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("MED-01: expected 401 when CurrentPIN wrong with NewPIN=__KEEP__, got %d", rec.Code)
+	}
+
+	// 2. MED-03: folder/open MUST reject regular file targets and UNC paths
+	tempFile := t.TempDir() + string('\\') + "payload.bat"
+	waiter, err := w.Modify(func(cfg *config.Configuration) {
+		cfg.Folders = append(cfg.Folders,
+			config.FolderConfiguration{ID: "file-folder", Path: tempFile},
+			config.FolderConfiguration{ID: "unc-folder", Path: `\\attacker.example\share`},
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiter.Wait()
+	srv.openFolderFn = func(string) error { return nil }
+	for _, fid := range []string{"file-folder", "unc-folder"} {
+		rec = httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/rest/syncds/folder/open", bytes.NewBufferString(`{"folderId":"`+fid+`"}`))
+		req.RemoteAddr = "127.0.0.1:50000"
+		srv.postSyncDSFolderOpen(rec, req)
+		if rec.Code == http.StatusOK {
+			t.Fatalf("MED-03: expected folder/open to reject %s, got 200 OK", fid)
+		}
+	}
+
+	// 3. MED-05: Security headers (CSP + Referrer-Policy)
+	secHandler := corsMiddleware(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		rw.WriteHeader(http.StatusOK)
+	}), false, false)
+	rec = httptest.NewRecorder()
+	secHandler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if rec.Header().Get("Content-Security-Policy") == "" || rec.Header().Get("Referrer-Policy") == "" {
+		t.Fatalf("MED-05: missing CSP or Referrer-Policy header: %v", rec.Header())
+	}
+
+	// 4. HIGH-06: /rest/debug/* requires CSRF, Admin role, and explicit enable
+	csrf := newCsrfManager("TESTID", "/rest", w.GUI(), http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		rw.WriteHeader(http.StatusOK)
+	}), srv.miscDB)
+	rec = httptest.NewRecorder()
+	csrf.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/rest/debug/support", nil))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("HIGH-06: expected CSRF 403 on /rest/debug/support without token, got %d", rec.Code)
+	}
+
+	// Disable debugging -> handleDebugRequest returns 403/404 even when reached
+	rec = httptest.NewRecorder()
+	srv.handleDebugGuarded(func(rw http.ResponseWriter, _ *http.Request) { rw.WriteHeader(http.StatusOK) })(rec, httptest.NewRequest(http.MethodGet, "/rest/debug/heapprof", nil))
+	if rec.Code == http.StatusOK {
+		t.Fatal("HIGH-06: expected debug handler blocked when debug mode not explicitly enabled")
+	}
+
+	// Viewer PIN must NOT access /rest/debug/support
+	unlockRec := httptest.NewRecorder()
+	srv.postNoAuthUnlock(unlockRec, httptest.NewRequest(http.MethodPost, "/rest/noauth/unlock", bytes.NewBufferString(`{"pin":"1357"}`)))
+	dbgMW := quickLockMiddleware(srv, http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { rw.WriteHeader(http.StatusOK) }))
+	dbgReq := httptest.NewRequest(http.MethodGet, "/rest/debug/support", nil)
+	for _, c := range unlockRec.Result().Cookies() {
+		dbgReq.AddCookie(c)
+	}
+	rec = httptest.NewRecorder()
+	dbgMW.ServeHTTP(rec, dbgReq)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("HIGH-06: expected Viewer role to receive 403 on /rest/debug/support, got %d", rec.Code)
 	}
 }

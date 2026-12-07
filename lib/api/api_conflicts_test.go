@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/syncthing/syncthing/lib/config"
+	"github.com/syncthing/syncthing/lib/conflicts"
 )
 
 func TestConflictManagerScanAndResolve(t *testing.T) {
@@ -67,7 +68,7 @@ func TestConflictManagerScanAndResolve(t *testing.T) {
 		t.Fatalf("GET conflicts: %d %s", rec.Code, rec.Body.String())
 	}
 	var listResp struct {
-		Conflicts []ConflictItem `json:"conflicts"`
+		Conflicts []conflicts.Item `json:"conflicts"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &listResp); err != nil {
 		t.Fatal(err)

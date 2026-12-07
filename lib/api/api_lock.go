@@ -7,6 +7,9 @@
 package api
 
 import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -22,11 +25,41 @@ import (
 const (
 	quickLockDBKey        = "syncds.gui.locked"
 	quickLockRoleDBKey    = "syncds.gui.role"
+	quickLockCookiePrefix = "syncds-lock-"
 	roleAdmin             = "admin"
 	roleViewer            = "viewer"
 	maxLockFailedAttempts = 5
 	lockCooldownDuration  = 30 * time.Second
+	maxQuickLockSessions  = 1024
 )
+
+type quickLockCtxKeyType struct{}
+
+var quickLockRoleCtxKey = quickLockCtxKeyType{}
+
+func contextWithQuickLockRole(ctx context.Context, role string) context.Context {
+	return context.WithValue(ctx, quickLockRoleCtxKey, role)
+}
+
+func requestRoleFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return roleAdmin
+	}
+	if role, ok := ctx.Value(quickLockRoleCtxKey).(string); ok && role != "" {
+		return role
+	}
+	return roleAdmin
+}
+
+func isViewerContext(ctx context.Context) bool {
+	return requestRoleFromContext(ctx) == roleViewer
+}
+
+type quickLockSessionState struct {
+	locked   bool
+	role     string
+	lastSeen time.Time
+}
 
 type quickLockManager struct {
 	miscDB *db.Typed
@@ -35,6 +68,7 @@ type quickLockManager struct {
 	loaded       bool
 	locked       bool
 	role         string
+	sessions     map[string]quickLockSessionState
 	failedCount  int
 	cooldownTill time.Time
 }
@@ -63,12 +97,19 @@ func (s *service) lockManager() *quickLockManager {
 	s.snapshotMgrMu.Lock()
 	defer s.snapshotMgrMu.Unlock()
 	if s.lockMgr == nil {
-		s.lockMgr = &quickLockManager{miscDB: s.miscDB, role: roleAdmin}
+		s.lockMgr = &quickLockManager{
+			miscDB:   s.miscDB,
+			role:     roleAdmin,
+			sessions: make(map[string]quickLockSessionState),
+		}
 	}
 	return s.lockMgr
 }
 
 func (m *quickLockManager) loadLocked() {
+	if m.sessions == nil {
+		m.sessions = make(map[string]quickLockSessionState)
+	}
 	if m.loaded {
 		return
 	}
@@ -84,62 +125,152 @@ func (m *quickLockManager) loadLocked() {
 	}
 }
 
-func (m *quickLockManager) setLockedWithRole(val bool, role string) {
+func newLockSessionToken() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
+func (s *service) lockSessionKey(r *http.Request, guiCfg config.GUIConfiguration) (key string, isCookied bool) {
+	if r == nil {
+		return "", false
+	}
+	if hasValidAPIKeyHeader(r, guiCfg) {
+		return "apikey", true
+	}
+	shortID := s.id.Short().String()
+	if c, err := r.Cookie("sessionid-" + shortID); err == nil && strings.TrimSpace(c.Value) != "" {
+		return "sess:" + c.Value, true
+	}
+	if c, err := r.Cookie(quickLockCookiePrefix + shortID); err == nil && strings.TrimSpace(c.Value) != "" {
+		return "lock:" + c.Value, true
+	}
+	return "", false
+}
+
+func (s *service) ensureLockSessionCookie(w http.ResponseWriter, r *http.Request, guiCfg config.GUIConfiguration) (key string, minted bool) {
+	key, isCookied := s.lockSessionKey(r, guiCfg)
+	if isCookied || w == nil {
+		return key, false
+	}
+	token := newLockSessionToken()
+	http.SetCookie(w, &http.Cookie{
+		Name:     quickLockCookiePrefix + s.id.Short().String(),
+		Value:    token,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   guiCfg.UseTLS() || (r != nil && r.TLS != nil),
+	})
+	return "lock:" + token, true
+}
+
+func (m *quickLockManager) pruneSessionsLocked() {
+	if len(m.sessions) < maxQuickLockSessions {
+		return
+	}
+	var oldestKey string
+	var oldestTime time.Time
+	for k, st := range m.sessions {
+		if oldestKey == "" || st.lastSeen.Before(oldestTime) {
+			oldestKey = k
+			oldestTime = st.lastSeen
+		}
+	}
+	if oldestKey != "" {
+		delete(m.sessions, oldestKey)
+	}
+}
+
+func (m *quickLockManager) setSessionState(sessKey string, updateFallback bool, val bool, role string) {
 	if role != roleViewer {
 		role = roleAdmin
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.loaded = true
-	m.locked = val
-	m.role = role
+	m.loadLocked()
+	if sessKey != "" && sessKey != "apikey" {
+		m.pruneSessionsLocked()
+		m.sessions[sessKey] = quickLockSessionState{
+			locked:   val,
+			role:     role,
+			lastSeen: time.Now(),
+		}
+	}
+	if updateFallback || sessKey == "" || sessKey == "default" {
+		m.locked = val
+		m.role = role
+		if m.miscDB != nil {
+			_ = m.miscDB.PutBool(quickLockDBKey, val)
+			_ = m.miscDB.PutString(quickLockRoleDBKey, role)
+		}
+	}
 	if !val {
 		m.failedCount = 0
 		m.cooldownTill = time.Time{}
 	}
-	if m.miscDB != nil {
-		_ = m.miscDB.PutBool(quickLockDBKey, val)
-		_ = m.miscDB.PutString(quickLockRoleDBKey, role)
+}
+
+func (m *quickLockManager) setLockedWithRole(val bool, role string) {
+	m.setSessionState("", true, val, role)
+}
+
+func (m *quickLockManager) stateForKeyLocked(sessKey string, guiCfg config.GUIConfiguration) (locked bool, role string) {
+	m.loadLocked()
+	if !guiCfg.HasQuickLockPIN() {
+		return false, roleAdmin
 	}
+	if sessKey == "apikey" {
+		return false, roleAdmin
+	}
+	if sessKey != "" {
+		if st, ok := m.sessions[sessKey]; ok {
+			r := st.role
+			if !guiCfg.HasViewerLockPIN() || r == "" {
+				r = roleAdmin
+			}
+			return st.locked, r
+		}
+	}
+	r := m.role
+	if !guiCfg.HasViewerLockPIN() || r == "" {
+		r = roleAdmin
+	}
+	return m.locked, r
 }
 
-func (m *quickLockManager) setLocked(val bool) {
-	m.setLockedWithRole(val, roleAdmin)
-}
-
-func (m *quickLockManager) isLocked(guiCfg config.GUIConfiguration) bool {
+func (m *quickLockManager) isLockedForKey(sessKey string, guiCfg config.GUIConfiguration) bool {
 	if !guiCfg.HasQuickLockPIN() {
 		return false
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.loadLocked()
-	return m.locked
+	locked, _ := m.stateForKeyLocked(sessKey, guiCfg)
+	return locked
 }
 
-func (m *quickLockManager) currentRole(guiCfg config.GUIConfiguration) string {
+func (m *quickLockManager) roleForKey(sessKey string, guiCfg config.GUIConfiguration) string {
 	if !guiCfg.HasQuickLockPIN() || !guiCfg.HasViewerLockPIN() {
 		return roleAdmin
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.loadLocked()
-	if m.role == roleViewer {
-		return roleViewer
-	}
-	return roleAdmin
+	_, role := m.stateForKeyLocked(sessKey, guiCfg)
+	return role
 }
 
-func (m *quickLockManager) status(guiCfg config.GUIConfiguration) quickLockStatusResponse {
+func (m *quickLockManager) isLocked(guiCfg config.GUIConfiguration) bool {
+	return m.isLockedForKey("", guiCfg)
+}
+
+func (m *quickLockManager) currentRole(guiCfg config.GUIConfiguration) string {
+	return m.roleForKey("", guiCfg)
+}
+
+func (m *quickLockManager) statusForKey(sessKey string, guiCfg config.GUIConfiguration) quickLockStatusResponse {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.loadLocked()
-
-	locked := guiCfg.HasQuickLockPIN() && m.locked
-	activeRole := m.role
-	if activeRole == "" || !guiCfg.HasViewerLockPIN() {
-		activeRole = roleAdmin
-	}
+	locked, activeRole := m.stateForKeyLocked(sessKey, guiCfg)
 	retryAfter := 0
 	if !m.cooldownTill.IsZero() && time.Now().Before(m.cooldownTill) {
 		retryAfter = int(time.Until(m.cooldownTill).Seconds()) + 1
@@ -154,6 +285,10 @@ func (m *quickLockManager) status(guiCfg config.GUIConfiguration) quickLockStatu
 	}
 }
 
+func (m *quickLockManager) status(guiCfg config.GUIConfiguration) quickLockStatusResponse {
+	return m.statusForKey("", guiCfg)
+}
+
 func isMutatingMethod(method string) bool {
 	switch method {
 	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
@@ -165,13 +300,14 @@ func isMutatingMethod(method string) bool {
 
 func quickLockMiddleware(s *service, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/rest/noauth/") {
+		if r.URL.Path == "/rest/noauth/health" || r.URL.Path == "/rest/noauth/lock" || r.URL.Path == "/rest/noauth/auth/password" || r.URL.Path == "/rest/noauth/auth/logout" {
 			next.ServeHTTP(w, r)
 			return
 		}
 		guiCfg := s.cfg.GUI()
 		mgr := s.lockManager()
-		if mgr.isLocked(guiCfg) {
+		sessKey, _ := s.lockSessionKey(r, guiCfg)
+		if r.URL.Path != "/rest/noauth/unlock" && mgr.isLockedForKey(sessKey, guiCfg) {
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			w.WriteHeader(http.StatusLocked)
 			_ = json.NewEncoder(w).Encode(map[string]any{
@@ -180,9 +316,9 @@ func quickLockMiddleware(s *service, next http.Handler) http.Handler {
 			})
 			return
 		}
-		role := mgr.currentRole(guiCfg)
-		if role == roleViewer && isMutatingMethod(r.Method) {
-			s.recordAudit("viewer", roleViewer, "rbac_denied", r.URL.Path, r.Method, "denied", "read-only viewer role attempted mutating request")
+		role := mgr.roleForKey(sessKey, guiCfg)
+		if role == roleViewer && (isMutatingMethod(r.Method) || strings.HasPrefix(r.URL.Path, "/rest/debug")) && r.URL.Path != "/rest/noauth/unlock" {
+			s.recordAudit("viewer", roleViewer, "rbac_denied", r.URL.Path, r.Method, "denied", "read-only viewer role attempted privileged request")
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			w.WriteHeader(http.StatusForbidden)
 			_ = json.NewEncoder(w).Encode(map[string]any{
@@ -192,26 +328,30 @@ func quickLockMiddleware(s *service, next http.Handler) http.Handler {
 			})
 			return
 		}
-		if isMutatingMethod(r.Method) && r.URL.Path != "/rest/system/ping" {
+		if isMutatingMethod(r.Method) && r.URL.Path != "/rest/system/ping" && r.URL.Path != "/rest/noauth/unlock" {
 			s.recordAudit("local-gui", role, "api_mutation", r.URL.Path, r.Method, "ok", r.URL.RawQuery)
 		}
+		r = r.WithContext(contextWithQuickLockRole(r.Context(), role))
 		next.ServeHTTP(w, r)
 	})
 }
 
-func (s *service) getNoAuthLockStatus(w http.ResponseWriter, _ *http.Request) {
-	sendJSON(w, s.lockManager().status(s.cfg.GUI()))
+func (s *service) getNoAuthLockStatus(w http.ResponseWriter, r *http.Request) {
+	guiCfg := s.cfg.GUI()
+	sessKey, _ := s.lockSessionKey(r, guiCfg)
+	sendJSON(w, s.lockManager().statusForKey(sessKey, guiCfg))
 }
 
-func (s *service) postSystemLock(w http.ResponseWriter, _ *http.Request) {
+func (s *service) postSystemLock(w http.ResponseWriter, r *http.Request) {
 	guiCfg := s.cfg.GUI()
 	if !guiCfg.HasQuickLockPIN() {
 		writeJSONError(w, http.StatusBadRequest, errors.New("configure a Quick Lock PIN before locking the session"))
 		return
 	}
-	s.lockManager().setLockedWithRole(true, roleAdmin)
+	sessKey, minted := s.ensureLockSessionCookie(w, r, guiCfg)
+	s.lockManager().setSessionState(sessKey, minted, true, roleAdmin)
 	s.recordAudit("local-gui", roleAdmin, "lock", "/rest/system/lock", http.MethodPost, "ok", "session locked")
-	sendJSON(w, s.lockManager().status(s.cfg.GUI()))
+	sendJSON(w, s.lockManager().statusForKey(sessKey, guiCfg))
 }
 
 func (s *service) postNoAuthUnlock(w http.ResponseWriter, r *http.Request) {
@@ -241,23 +381,26 @@ func (s *service) postNoAuthUnlock(w http.ResponseWriter, r *http.Request) {
 
 	guiCfg := s.cfg.GUI()
 	if !guiCfg.HasQuickLockPIN() {
-		mgr.setLockedWithRole(false, roleAdmin)
-		sendJSON(w, mgr.status(guiCfg))
+		sessKey, minted := s.ensureLockSessionCookie(w, r, guiCfg)
+		mgr.setSessionState(sessKey, minted, false, roleAdmin)
+		sendJSON(w, mgr.statusForKey(sessKey, guiCfg))
 		return
 	}
 
 	if err := guiCfg.CompareQuickLockPIN(req.PIN); err == nil {
-		mgr.setLockedWithRole(false, roleAdmin)
+		sessKey, minted := s.ensureLockSessionCookie(w, r, guiCfg)
+		mgr.setSessionState(sessKey, minted, false, roleAdmin)
 		s.recordAudit("admin", roleAdmin, "unlock", "/rest/noauth/unlock", http.MethodPost, "ok", "unlocked with Admin PIN")
-		sendJSON(w, mgr.status(guiCfg))
+		sendJSON(w, mgr.statusForKey(sessKey, guiCfg))
 		return
 	}
 
 	if guiCfg.HasViewerLockPIN() {
 		if err := guiCfg.CompareViewerLockPIN(req.PIN); err == nil {
-			mgr.setLockedWithRole(false, roleViewer)
+			sessKey, minted := s.ensureLockSessionCookie(w, r, guiCfg)
+			mgr.setSessionState(sessKey, minted, false, roleViewer)
 			s.recordAudit("viewer", roleViewer, "unlock", "/rest/noauth/unlock", http.MethodPost, "ok", "unlocked with read-only Viewer PIN")
-			sendJSON(w, mgr.status(guiCfg))
+			sendJSON(w, mgr.statusForKey(sessKey, guiCfg))
 			return
 		}
 	}
@@ -282,7 +425,7 @@ func (s *service) postSystemLockPIN(w http.ResponseWriter, r *http.Request) {
 	}
 
 	curGUI := s.cfg.GUI()
-	if curGUI.HasQuickLockPIN() && req.NewPIN != "__KEEP__" {
+	if curGUI.HasQuickLockPIN() {
 		if err := curGUI.CompareQuickLockPIN(req.CurrentPIN); err != nil {
 			antiBruteForceSleep()
 			writeJSONError(w, http.StatusUnauthorized, errors.New("current PIN is incorrect"))

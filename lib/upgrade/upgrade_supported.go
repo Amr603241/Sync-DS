@@ -25,6 +25,7 @@ import (
 	"html"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -33,11 +34,13 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/shirou/gopsutil/v4/host"
 	"github.com/syncthing/syncthing/internal/slogutil"
 	"github.com/syncthing/syncthing/lib/build"
+	"github.com/syncthing/syncthing/lib/osutil"
 	"github.com/syncthing/syncthing/lib/signature"
 	"github.com/syncthing/syncthing/lib/tlsutil"
 )
@@ -73,7 +76,72 @@ var (
 	osVersion       string
 	githubAPIHost   = "api.github.com"
 	githubWebOrigin = "https://github.com"
+
+	testUpgradeURLMu            sync.RWMutex
+	allowInsecureUpgradeURLTest bool
 )
+
+var allowedUpgradeHosts = map[string]struct{}{
+	"api.github.com":                      {},
+	"github.com":                          {},
+	"objects.githubusercontent.com":       {},
+	"release-assets.githubusercontent.com": {},
+	"github-releases.githubusercontent.com": {},
+}
+
+// SetAllowInsecureUpgradeURLsForTest enables mock HTTP/localhost URLs strictly inside go test binaries.
+func SetAllowInsecureUpgradeURLsForTest(allow bool) func() {
+	base := strings.ToLower(filepath.Base(os.Args[0]))
+	if !strings.HasSuffix(base, ".test") && !strings.HasSuffix(base, ".test.exe") {
+		return func() {}
+	}
+	testUpgradeURLMu.Lock()
+	prev := allowInsecureUpgradeURLTest
+	allowInsecureUpgradeURLTest = allow
+	testUpgradeURLMu.Unlock()
+	return func() {
+		testUpgradeURLMu.Lock()
+		allowInsecureUpgradeURLTest = prev
+		testUpgradeURLMu.Unlock()
+	}
+}
+
+func isInsecureUpgradeAllowedForTest() bool {
+	testUpgradeURLMu.RLock()
+	defer testUpgradeURLMu.RUnlock()
+	return allowInsecureUpgradeURLTest
+}
+
+func validateUpgradeURL(rawURL string, allowInsecure bool) error {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return err
+	}
+	if u.User != nil {
+		return errors.New("upgrade URL must not contain userinfo")
+	}
+	if allowInsecure {
+		if !strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https") {
+			return errors.New("upgrade URL must use http or https")
+		}
+		return nil
+	}
+	if !strings.EqualFold(u.Scheme, "https") {
+		return errors.New("upgrade URL must use HTTPS")
+	}
+	host := strings.ToLower(strings.TrimSpace(u.Hostname()))
+	if host == "" || net.ParseIP(host) != nil {
+		return fmt.Errorf("upgrade URL host %q is not an allowed release domain", host)
+	}
+	if _, ok := allowedUpgradeHosts[host]; !ok {
+		return fmt.Errorf("upgrade URL host %q is not in the trusted release allowlist", host)
+	}
+	return nil
+}
+
+var ssrfSafeUpgradeClient = osutil.NewSSRFProtectedClient(readTimeout, func(u *url.URL) error {
+	return validateUpgradeURL(u.String(), isInsecureUpgradeAllowedForTest())
+})
 
 var githubDownloadHrefRe = regexp.MustCompile(`href="([^"]*/releases/download/[^"]+)"`)
 
@@ -82,22 +150,30 @@ func init() {
 	osVersion = strings.TrimSpace(osVersion)
 }
 
-func upgradeClientGet(url string) (*http.Response, context.CancelFunc, error) {
+func upgradeClientGet(rawURL string) (*http.Response, context.CancelFunc, error) {
+	allowInsecure := isInsecureUpgradeAllowedForTest()
+	if err := validateUpgradeURL(rawURL, allowInsecure); err != nil {
+		return nil, nil, err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), readTimeout)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		cancel()
 		return nil, nil, err
 	}
 
 	req.Header.Set("User-Agent", build.UserAgent())
-	if strings.Contains(url, "api.github.com/") {
+	if strings.Contains(rawURL, "api.github.com/") {
 		req.Header.Set("Accept", "application/vnd.github+json")
 	}
 	if osVersion != "" {
 		req.Header.Set("Syncthing-Os-Version", osVersion)
 	}
-	resp, err := tlsutil.ShortLivedHTTPClient.Do(req)
+	client := ssrfSafeUpgradeClient
+	if allowInsecure {
+		client = tlsutil.ShortLivedHTTPClient
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		cancel()
 		return nil, nil, err
@@ -744,12 +820,8 @@ func verifyUpgrade(archiveName, tempName string, sig []byte, shaVerified bool) e
 		return errors.New("no upgrade found")
 	}
 	if sig == nil {
-		if shaVerified {
-			l.Debugln("verified upgrade archive via SHA256SUMS (no release.sig present)")
-			return nil
-		}
 		_ = os.Remove(tempName)
-		return errors.New("no signature or SHA256SUMS verification found")
+		return errors.New("missing cryptographic release signature (release.sig)")
 	}
 
 	l.Debugf("checking signature\n%s", sig)

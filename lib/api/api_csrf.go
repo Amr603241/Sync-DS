@@ -55,13 +55,6 @@ func (m *csrfManager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if strings.HasPrefix(r.URL.Path, "/rest/debug") {
-		// Debugging functions are only available when explicitly
-		// enabled, and can be accessed without a CSRF token
-		m.next.ServeHTTP(w, r)
-		return
-	}
-
 	// Allow requests for anything not under the protected path prefix,
 	// and set a CSRF cookie if there isn't already a valid one.
 	if !strings.HasPrefix(r.URL.Path, m.prefix) {
@@ -69,8 +62,11 @@ func (m *csrfManager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err != nil || !m.tokens.Check(cookie.Value) {
 			l.Debugln("new CSRF cookie in response to request for", r.URL)
 			cookie = &http.Cookie{
-				Name:  "CSRF-Token-" + m.unique,
-				Value: m.tokens.New(),
+				Name:     "CSRF-Token-" + m.unique,
+				Value:    m.tokens.New(),
+				Path:     "/",
+				SameSite: http.SameSiteLaxMode,
+				Secure:   r.TLS != nil,
 			}
 			http.SetCookie(w, cookie)
 		}

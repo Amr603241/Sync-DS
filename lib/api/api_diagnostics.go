@@ -28,8 +28,6 @@ import (
 	"github.com/syncthing/syncthing/lib/protocol"
 )
 
-type DeviceDiagnostic = diagnostics.DeviceHealth
-
 func (s *service) collectDiagnosticsInputs() (map[string]model.ConnectionStats, map[string]string, map[protocol.DeviceID][]string) {
 	var conns map[string]model.ConnectionStats
 	if s.model != nil {
@@ -329,16 +327,41 @@ func isLoopbackRequest(r *http.Request) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+func validateOpenableLocalDir(dirPath string) (string, error) {
+	raw := strings.TrimSpace(dirPath)
+	if raw == "" {
+		return "", fmt.Errorf("folder path is empty")
+	}
+	if strings.HasPrefix(raw, `\\`) || strings.HasPrefix(raw, `//`) {
+		return "", fmt.Errorf("network/UNC paths cannot be opened automatically")
+	}
+	clean := filepath.Clean(raw)
+	if !filepath.IsAbs(clean) || strings.HasPrefix(clean, `\\`) {
+		return "", fmt.Errorf("folder path must be an absolute local directory")
+	}
+	fi, err := os.Stat(clean)
+	if err != nil {
+		return "", fmt.Errorf("folder path inaccessible: %w", err)
+	}
+	if !fi.IsDir() {
+		return "", fmt.Errorf("folder path is not a directory")
+	}
+	return clean, nil
+}
+
 func openLocalFolderInOS(dirPath string) error {
-	clean := filepath.Clean(dirPath)
+	clean, err := validateOpenableLocalDir(dirPath)
+	if err != nil {
+		return err
+	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
 		cmd = exec.Command("explorer.exe", clean)
 	case "darwin":
-		cmd = exec.Command("open", clean)
+		cmd = exec.Command("open", "--", clean)
 	default:
-		cmd = exec.Command("xdg-open", clean)
+		cmd = exec.Command("xdg-open", "--", clean)
 	}
 	return cmd.Start()
 }
@@ -369,15 +392,16 @@ func (s *service) postSyncDSFolderOpen(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotFound, fmt.Errorf("folder %q not found", folderID))
 		return
 	}
-	if _, err := os.Stat(folderCfg.Path); err != nil {
-		writeJSONError(w, http.StatusBadRequest, fmt.Errorf("folder path inaccessible: %w", err))
+	cleanDir, err := validateOpenableLocalDir(folderCfg.Path)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
 		return
 	}
 	opener := s.openFolderFn
 	if opener == nil {
 		opener = openLocalFolderInOS
 	}
-	if err := opener(folderCfg.Path); err != nil {
+	if err := opener(cleanDir); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, err)
 		return
 	}

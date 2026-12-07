@@ -28,7 +28,10 @@ const (
 	GenesisHash = "0000000000000000000000000000000000000000000000000000000000000000"
 )
 
-var secretKVPattern = regexp.MustCompile(`(?i)\b(pin|viewerpin|currentpin|newpin|passphrase|password|token|secret|apikey|bottoken|hmacsecret)\s*([=:])\s*([^\s&,"']+)`)
+var (
+	secretKVPattern       = regexp.MustCompile(`(?i)\b(pin|viewerpin|currentpin|newpin|passphrase|password|token|secret|apikey|bottoken|hmacsecret)["']?\s*([=:])\s*["']?([^\s&,}"']+)["']?`)
+	telegramTokenPattern  = regexp.MustCompile(`/bot[^/\s"']+`)
+)
 
 // AuditEntry represents a single tamper-evident record in audit-syncds.jsonl.
 type AuditEntry struct {
@@ -87,20 +90,13 @@ func NewAuditLog(dataDir string) (*AuditLog, error) {
 	}, nil
 }
 
-// Path returns the filesystem path of the audit JSONL file.
-func (l *AuditLog) Path() string {
-	if l == nil {
-		return ""
-	}
-	return l.path
-}
-
 // MaskSecrets replaces sensitive values (tokens, passwords, PINs) in audit text with ***.
 func MaskSecrets(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	return secretKVPattern.ReplaceAllString(raw, "$1$2***")
+	masked := secretKVPattern.ReplaceAllString(raw, "$1$2***")
+	return telegramTokenPattern.ReplaceAllString(masked, "/bot***")
 }
 
 func computeEntryHash(e AuditEntry) string {

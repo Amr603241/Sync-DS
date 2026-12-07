@@ -854,6 +854,11 @@ func TestGUIPasswordHash(t *testing.T) {
 	if err := c.CompareHashedPassword("test"); err != nil {
 		t.Errorf("No match on hashed password: %v", err)
 	}
+
+	// QuickLock PIN must reject weak low-cost pre-hashed bcrypt strings
+	if err := c.SetQuickLockPIN(string(hash)); err == nil {
+		t.Fatal("expected SetQuickLockPIN to reject bcrypt.MinCost pre-hashed string")
+	}
 }
 
 func TestDuplicateDevices(t *testing.T) {

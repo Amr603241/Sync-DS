@@ -357,12 +357,12 @@ func (s *service) Serve(ctx context.Context) error {
 	configBuilder.registerConfigDeprecated("/rest/system/config") // POST instead of PUT
 	configBuilder.registerConfigInsync("/rest/system/config/insync")
 
-	// Debug endpoints, not for general use
+	// Debug endpoints, require explicit enablement (GUI Debugging or STGUIDEBUG=1) + Admin role + CSRF
 	debugMux := http.NewServeMux()
-	debugMux.HandleFunc("/rest/debug/cpuprof", s.getCPUProf) // duration
-	debugMux.HandleFunc("/rest/debug/heapprof", s.getHeapProf)
-	debugMux.HandleFunc("/rest/debug/support", s.getSupportBundle)
-	debugMux.HandleFunc("/rest/debug/file", s.getDebugFile)
+	debugMux.HandleFunc("/rest/debug/cpuprof", s.handleDebugGuarded(s.getCPUProf)) // duration
+	debugMux.HandleFunc("/rest/debug/heapprof", s.handleDebugGuarded(s.getHeapProf))
+	debugMux.HandleFunc("/rest/debug/support", s.handleDebugGuarded(s.getSupportBundle))
+	debugMux.HandleFunc("/rest/debug/file", s.handleDebugGuarded(s.getDebugFile))
 	restMux.Handler(http.MethodGet, "/rest/debug/*method", debugMux)
 
 	// A handler that disables caching and enforces Quick Lock PIN session guard
@@ -409,11 +409,11 @@ func (s *service) Serve(ctx context.Context) error {
 
 	// Redirect to HTTPS if we are supposed to
 	if guiCfg.UseTLS() {
-		handler = redirectToHTTPSMiddleware(handler)
+		handler = redirectToHTTPSMiddleware(handler, guiCfg.Address())
 	}
 
-	// Add the CORS handling
-	handler = corsMiddleware(handler, guiCfg.InsecureAllowFrameLoading)
+	// Add the CORS handling and security headers
+	handler = corsMiddleware(handler, guiCfg.InsecureAllowFrameLoading, guiCfg.UseTLS())
 
 	if addressIsLocalhost(guiCfg.Address()) && !guiCfg.InsecureSkipHostCheck {
 		// Verify source host
@@ -566,7 +566,7 @@ func debugMiddleware(h http.Handler) http.Handler {
 	})
 }
 
-func corsMiddleware(next http.Handler, allowFrameLoading bool) http.Handler {
+func corsMiddleware(next http.Handler, allowFrameLoading bool, useTLS bool) http.Handler {
 	// Handle CORS headers and CORS OPTIONS request.
 	// CORS OPTIONS request are typically sent by browser during AJAX preflight
 	// when the browser initiate a POST request.
@@ -575,6 +575,10 @@ func corsMiddleware(next http.Handler, allowFrameLoading bool) http.Handler {
 	// of the chain (hence added at the end).
 	//
 	// See https://www.w3.org/TR/cors/ for details.
+	csp := "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'"
+	if !allowFrameLoading {
+		csp += "; frame-ancestors 'self'"
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Process OPTIONS requests
 		if r.Method == http.MethodOptions {
@@ -597,35 +601,50 @@ func corsMiddleware(next http.Handler, allowFrameLoading bool) http.Handler {
 		// https://www.owasp.org/index.php/Security_Headers
 
 		if !allowFrameLoading {
-			// We don't want to be rendered in an <iframe>,
-			// <frame> or <object>. (Unless we do it ourselves.
-			// This is also an escape hatch for people who serve
-			// Syncthing GUI as part of their own website
-			// through a proxy, so they don't need to set the
-			// allowFrameLoading bool.)
 			w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		}
-
-		// If the browser senses an XSS attack it's allowed to take
-		// action. (How this would not always be the default I
-		// don't fully understand.)
+		w.Header().Set("Content-Security-Policy", csp)
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-XSS-Protection", "1; mode=block")
-
-		// Our content type headers are correct. Don't guess.
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if useTLS {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
 
 		// For everything else, pass to the next handler
 		next.ServeHTTP(w, r)
 	})
 }
 
-func redirectToHTTPSMiddleware(h http.Handler) http.Handler {
+func isAllowedRedirectHost(reqHost, guiAddress string) bool {
+	h := reqHost
+	if splitHost, _, err := net.SplitHostPort(h); err == nil {
+		h = splitHost
+	}
+	h = strings.ToLower(strings.Trim(strings.TrimSpace(h), "[]"))
+	if h == "" || h == "localhost" || h == "127.0.0.1" || h == "::1" {
+		return true
+	}
+	cfgHost := guiAddress
+	if splitCfg, _, err := net.SplitHostPort(cfgHost); err == nil {
+		cfgHost = splitCfg
+	}
+	cfgHost = strings.ToLower(strings.Trim(strings.TrimSpace(cfgHost), "[]"))
+	return cfgHost != "" && cfgHost != "0.0.0.0" && cfgHost != "::" && h == cfgHost
+}
+
+func redirectToHTTPSMiddleware(h http.Handler, guiAddress string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.TLS == nil {
+			if !isAllowedRedirectHost(r.Host, guiAddress) {
+				http.Error(w, "Invalid Host header", http.StatusBadRequest)
+				return
+			}
 			// Redirect HTTP requests to HTTPS
-			r.URL.Host = r.Host
-			r.URL.Scheme = "https"
-			http.Redirect(w, r, r.URL.String(), http.StatusTemporaryRedirect)
+			target := *r.URL
+			target.Host = r.Host
+			target.Scheme = "https"
+			http.Redirect(w, r, target.String(), http.StatusTemporaryRedirect)
 		} else {
 			h.ServeHTTP(w, r)
 		}
@@ -1284,7 +1303,7 @@ func (s *service) getSupportBundle(w http.ResponseWriter, r *http.Request) {
 	zipFilePath := filepath.Join(locations.GetBaseDir(locations.ConfigBaseDir), zipFileName)
 
 	// Write buffer zip to local zip file (back up)
-	if err := os.WriteFile(zipFilePath, zipFilesBuffer.Bytes(), 0o666); err != nil {
+	if err := os.WriteFile(zipFilePath, zipFilesBuffer.Bytes(), 0o600); err != nil {
 		slog.Warn("Failed to create support bundle zip (file)", slogutil.FilePath(zipFilePath), slogutil.Error(err))
 	}
 
@@ -1866,10 +1885,33 @@ func browseFiles(ffs fs.Filesystem, search string) []string {
 	return append(exactMatches, caseInsMatches...)
 }
 
+func (s *service) isDebugEndpointsEnabled() bool {
+	if s.cfg != nil && s.cfg.GUI().Debugging {
+		return true
+	}
+	return os.Getenv("STGUIDEBUG") == "1"
+}
+
+func (s *service) handleDebugGuarded(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if isViewerContext(r.Context()) {
+			http.Error(w, "Admin privileges required for debug endpoints", http.StatusForbidden)
+			return
+		}
+		if !s.isDebugEndpointsEnabled() {
+			http.Error(w, "Debug endpoints are disabled (enable GUI debugging or set STGUIDEBUG=1)", http.StatusForbidden)
+			return
+		}
+		h(w, r)
+	}
+}
+
 func (*service) getCPUProf(w http.ResponseWriter, r *http.Request) {
 	duration, err := time.ParseDuration(r.FormValue("duration"))
-	if err != nil {
+	if err != nil || duration <= 0 {
 		duration = 30 * time.Second
+	} else if duration > 60*time.Second {
+		duration = 60 * time.Second
 	}
 
 	filename := fmt.Sprintf("syncthing-cpu-%s-%s-%s-%s.pprof", runtime.GOOS, runtime.GOARCH, build.Version, time.Now().Format("150405")) // hhmmss

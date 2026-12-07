@@ -281,7 +281,7 @@ angular.module('syncthing.syncds')
             SyncDSBackupService.restoreSnapshot(name).then(function () {
                 $scope.backupState.message = $translate.instant('Snapshot restored successfully. Sync DS is restarting…');
                 syncdsHost.hideModal('#settings');
-                $scope.restarting = true;
+                syncdsHost.setRestarting(true);
                 syncdsHost.showModal('#restarting');
             }, function (err) {
                 $scope.backupState.error = extractHttpErrorMessage(err);
@@ -368,7 +368,7 @@ angular.module('syncthing.syncds')
             SyncDSBackupService.restoreBundle($scope.backupRestore.dataBase64, $scope.backupRestore.passphrase).then(function () {
                 $scope.backupState.message = $translate.instant('Backup restored successfully. Sync DS is restarting…');
                 syncdsHost.hideModal('#settings');
-                $scope.restarting = true;
+                syncdsHost.setRestarting(true);
                 syncdsHost.showModal('#restarting');
             }, function (err) {
                 $scope.backupState.error = extractHttpErrorMessage(err);

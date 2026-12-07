@@ -100,6 +100,9 @@ func isNoAuthPath(path string, metricsWithoutAuth bool) bool {
 		"/index.html",
 		"/modal.html",
 		"/rest/svc/lang", // Required to load language settings on login page
+		"/rest/noauth/health",
+		"/rest/noauth/lock",
+		"/rest/noauth/auth/password",
 	}
 
 	if metricsWithoutAuth {
@@ -113,9 +116,6 @@ func isNoAuthPath(path string, metricsWithoutAuth bool) bool {
 		"/syncthing/",
 		"/vendor/",
 		"/theme-assets/", // This leaks information from config, but probably not sensitive
-
-		// No-auth API endpoints
-		"/rest/noauth",
 	}
 
 	return slices.Contains(noAuthPaths, path) ||

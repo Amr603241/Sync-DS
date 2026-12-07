@@ -248,7 +248,7 @@ func TestBackupSnapshotsAndProfileEndpoints(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &deployResp); err != nil {
 		t.Fatal(err)
 	}
-	if deployResp.ScriptName != "SyncDS-Deploy.ps1" || !strings.Contains(deployResp.ScriptContent, deployResp.InviteToken) {
+	if deployResp.ScriptName != "SyncDS-Deploy.ps1" || deployResp.InviteToken == "" || !strings.Contains(deployResp.ScriptContent, "$DeployPayloadBase64") {
 		t.Fatalf("unexpected deploy-kit response: %+v", deployResp)
 	}
 }

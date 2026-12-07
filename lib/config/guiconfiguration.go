@@ -7,6 +7,8 @@
 package config
 
 import (
+	"crypto/subtle"
+	"fmt"
 	"net/url"
 	"os"
 	"regexp"
@@ -32,6 +34,7 @@ type GUIConfiguration struct {
 	Theme                     string   `json:"theme" xml:"theme" default:"default"`
 	InsecureSkipHostCheck     bool     `json:"insecureSkipHostcheck" xml:"insecureSkipHostcheck,omitempty"`
 	InsecureAllowFrameLoading bool     `json:"insecureAllowFrameLoading" xml:"insecureAllowFrameLoading,omitempty"`
+	Debugging                 bool     `json:"debugging,omitempty" xml:"debugging,omitempty"`
 	SendBasicAuthPrompt       bool     `json:"sendBasicAuthPrompt" xml:"sendBasicAuthPrompt,attr"`
 	SessionCookieDurationS    int      `json:"sessionCookieDurationS" xml:"sessionCookieDurationS,omitempty" default:"604800"`
 	SessionCookiePath         string   `json:"sessionCookiePath" xml:"sessionCookiePath,omitempty" default:"/"`
@@ -138,6 +141,17 @@ func (c GUIConfiguration) URL() string {
 // matches a bcrypt hash and not too much else
 var bcryptExpr = regexp.MustCompile(`^\$2[aby]\$\d+\$.{50,}`)
 
+func validateBcryptHash(hash string) error {
+	cost, err := bcrypt.Cost([]byte(hash))
+	if err != nil {
+		return err
+	}
+	if cost < bcrypt.DefaultCost {
+		return fmt.Errorf("bcrypt cost %d below minimum %d", cost, bcrypt.DefaultCost)
+	}
+	return nil
+}
+
 // SetPassword takes a bcrypt hash or a plaintext password and stores it.
 // Plaintext passwords are hashed. Returns an error if the password is not
 // valid.
@@ -178,6 +192,9 @@ func setHashedPIN(target *string, pin string) error {
 		return nil
 	}
 	if bcryptExpr.MatchString(pin) {
+		if err := validateBcryptHash(pin); err != nil {
+			return err
+		}
 		*target = pin
 		return nil
 	}
@@ -209,19 +226,22 @@ func (c GUIConfiguration) CompareViewerLockPIN(pin string) error {
 	return bcrypt.CompareHashAndPassword([]byte(c.ViewerLockPINHash), []byte(pin))
 }
 
+func constantTimeKeyEqual(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+}
+
 // IsValidAPIKey returns true when the given API key is valid, including both
 // the value in config and any overrides
 func (c GUIConfiguration) IsValidAPIKey(apiKey string) bool {
-	switch apiKey {
-	case "":
-		return false
-
-	case c.APIKey, os.Getenv("STGUIAPIKEY"):
-		return true
-
-	default:
+	if apiKey == "" {
 		return false
 	}
+	matchCfg := constantTimeKeyEqual(apiKey, c.APIKey)
+	matchEnv := constantTimeKeyEqual(apiKey, os.Getenv("STGUIAPIKEY"))
+	return matchCfg || matchEnv
 }
 
 func (c *GUIConfiguration) prepare() {

@@ -55,7 +55,7 @@
 }
 
 .st-profile-import-bar {
-    background: var(--st-bg-subtle);
+    background: var(--st-bg-surface-alt);
     border: 1px solid var(--st-border-subtle);
     border-radius: var(--st-radius-md);
     padding: 10px 12px;
@@ -106,7 +106,7 @@
 }
 
 .st-brand-accent {
-    color: #0891B2;
+    color: var(--st-accent-2);
 }
 
 .st-brand-sub {
@@ -428,6 +428,7 @@
 
 .st-quick-share-box {
     margin-top: 12px;
+    margin-bottom: 14px;
     padding: 10px 12px;
     border: 1px solid var(--st-border-subtle);
     border-radius: var(--st-radius-md);
@@ -820,19 +821,6 @@
 
     body {
         padding-bottom: calc(68px + env(safe-area-inset-bottom));
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .st-action-tile,
-    .st-mobile-drawer,
-    .st-fleet-card,
-    .st-cmd-item,
-    .st-entity-card,
-    .st-sidebar,
-    .st-nav-item,
-    .st-tool-card {
-        transition: none !important;
     }
 }
 
@@ -1250,8 +1238,7 @@
         display: none;
     }
     .st-mobile-dock {
-        display: grid !important;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        display: grid;
     }
     .st-topbar-inner {
         padding-inline: 8px;
@@ -1270,10 +1257,6 @@
     .st-workspace-main {
         padding: 12px 12px 76px;
     }
-    .st-wizard-qr-drawer {
-        flex-direction: column;
-        align-items: flex-start;
-    }
 }
 
 .st-wizard-qr-drawer {
@@ -1290,6 +1273,13 @@
 .st-wizard-qr-info {
     flex: 1;
     min-width: 0;
+}
+
+@media (max-width: 767px) {
+    .st-wizard-qr-drawer {
+        flex-direction: column;
+        align-items: flex-start;
+    }
 }
 
 .st-wizard-id-pill {
@@ -1342,11 +1332,16 @@
 }
 
 .st-cmd-item.is-active,
-.st-cmd-item:hover,
+.st-cmd-item:hover {
+    background: var(--st-bg-surface-alt);
+    border-color: var(--st-border);
+}
+
 .st-cmd-item:focus-visible {
     background: var(--st-bg-surface-alt);
     border-color: var(--st-border);
-    outline: none;
+    outline: 2px solid var(--st-focus-ring);
+    outline-offset: -2px;
 }
 
 .st-cmd-icon {
@@ -1379,14 +1374,6 @@
     justify-content: space-between;
 }
 
-.st-workspace-bar {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-bottom: 8px;
-}
-
 .st-fleet-panel {
     margin-bottom: 14px;
     padding: 12px 14px;
@@ -1417,10 +1404,14 @@
     transition: border-color 0.14s ease, transform 0.14s ease;
 }
 
-.st-fleet-card:hover,
+.st-fleet-card:hover {
+    border-color: var(--st-border);
+}
+
 .st-fleet-card:focus-visible {
     border-color: var(--st-border);
-    outline: none;
+    outline: 2px solid var(--st-focus-ring);
+    outline-offset: 2px;
 }
 
 .st-fleet-card-head {

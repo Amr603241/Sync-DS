@@ -7,8 +7,11 @@
 package main
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -41,7 +44,22 @@ func TestDeployKitGenerateCmd(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(bs)
-	if !strings.Contains(text, "STINV1-") || !strings.Contains(text, "$ServiceHomeMode = 'shared'") {
-		t.Fatalf("unexpected generated deploy script content")
+	m := regexp.MustCompile(`\$DeployPayloadBase64\s*=\s*'([^']+)'`).FindStringSubmatch(text)
+	if len(m) != 2 {
+		t.Fatalf("expected $DeployPayloadBase64 assignment in deploy script")
+	}
+	rawJSON, err := base64.StdEncoding.DecodeString(m[1])
+	if err != nil {
+		t.Fatalf("invalid base64 payload: %v", err)
+	}
+	var payload struct {
+		InviteToken     string `json:"inviteToken"`
+		ServiceHomeMode string `json:"serviceHomeMode"`
+	}
+	if err := json.Unmarshal(rawJSON, &payload); err != nil {
+		t.Fatalf("invalid JSON payload: %v", err)
+	}
+	if !strings.HasPrefix(payload.InviteToken, "STINV1-") || payload.ServiceHomeMode != "shared" {
+		t.Fatalf("unexpected deploy payload: %+v", payload)
 	}
 }

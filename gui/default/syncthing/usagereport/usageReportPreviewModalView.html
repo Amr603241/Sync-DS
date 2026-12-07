@@ -4,7 +4,7 @@
       The encrypted usage report is sent daily. It is used to track common platforms, folder sizes, and app versions. If the reported data set is changed you will be prompted with this dialog again.
     </p>
     <p translate>The aggregated statistics are publicly available at the URL below.</p>
-    <p><a href="https://data.syncthing.net/" target="_blank">https://data.syncthing.net/</a></p>
+    <p><a href="https://data.syncthing.net/" target="_blank" rel="noopener noreferrer">https://data.syncthing.net/</a></p>
     <label translate>Version</label>
     <select id="urPreviewVersion" class="form-control" ng-model="reportDataPreviewVersion" ng-change="refreshReportDataPreview(reportDataPreviewVersion, reportDataPreviewDiff)">
       <option selected value translate>Select a version</option>
@@ -18,7 +18,7 @@
     </div>
     <hr>
     <form>
-      <textarea class="form-control" rows="20" ng-if="reportDataPreview">{{reportDataPreview | json}}</textarea>
+      <textarea class="form-control" rows="20" readonly ng-if="reportDataPreview" aria-label="{{'Preview Usage Report' | translate}}">{{reportDataPreview | json}}</textarea>
     </form>
   </div>
   <div class="modal-footer">

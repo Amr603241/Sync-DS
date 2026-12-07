@@ -196,15 +196,17 @@ func TestAutoStartEndpoints(t *testing.T) {
 	srv, _ := newTestPersistenceService(t, false)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/rest/system/autostart", nil)
-	srv.getSystemAutoStart(rec, req)
+	req := httptest.NewRequest(http.MethodGet, "/rest/system/daemon", nil)
+	srv.getSystemDaemon(rec, req)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("GET autostart status = %d, want 200", rec.Code)
+		t.Fatalf("GET daemon status = %d, want 200", rec.Code)
 	}
-	var st osutil.AutoStartStatus
-	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
+	var daemonSt DaemonStatus
+	if err := json.Unmarshal(rec.Body.Bytes(), &daemonSt); err != nil {
 		t.Fatal(err)
 	}
+	st := daemonSt.AutoStart
+	var postAutoStartSt osutil.AutoStartStatus
 	if !st.Supported || st.Enabled {
 		t.Fatalf("unexpected initial autostart status: %+v", st)
 	}
@@ -215,11 +217,11 @@ func TestAutoStartEndpoints(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("POST autostart status = %d, want 200: %s", rec.Code, rec.Body.String())
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &postAutoStartSt); err != nil {
 		t.Fatal(err)
 	}
-	if !st.Enabled || st.Command == "" || !st.TrayEnabled || !strings.Contains(st.TrayCommand, " tray") {
-		t.Fatalf("expected enabled autostart and tray with commands, got %+v", st)
+	if !postAutoStartSt.Enabled || postAutoStartSt.Command == "" || !postAutoStartSt.TrayEnabled || !strings.Contains(postAutoStartSt.TrayCommand, " tray") {
+		t.Fatalf("expected enabled autostart and tray with commands, got %+v", postAutoStartSt)
 	}
 }
 
@@ -349,5 +351,20 @@ func TestDaemonElevationRequired(t *testing.T) {
 	}
 	if srv.shouldUseSelfServiceAsync("start", osutil.ServiceStatus{Supported: true, IsWindowsService: true}) {
 		t.Fatal("did not expect start action to defer async")
+	}
+}
+
+func TestDaemonRejectsArbitraryServiceHomeMode(t *testing.T) {
+	t.Parallel()
+	srv, _ := newTestPersistenceService(t, true)
+
+	for _, bad := range []string{`C:\Users\Evil\Home`, `..\escape`, `shared" --home=C:\Evil`} {
+		body, _ := json.Marshal(daemonUpdateRequest{Action: "repair", ServiceHomeMode: bad})
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/rest/system/daemon", bytes.NewReader(body))
+		srv.postSystemDaemon(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 Bad Request for arbitrary serviceHomeMode %q, got %d (%s)", bad, rec.Code, rec.Body.String())
+		}
 	}
 }

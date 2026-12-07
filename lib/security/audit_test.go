@@ -103,3 +103,14 @@ func TestAuditLogHashChainAndTamperDetection(t *testing.T) {
 		t.Fatalf("expected tamper detection at line 2, got %+v", tamperVer)
 	}
 }
+
+func TestMaskSecretsQuotedJSONAndTokens(t *testing.T) {
+	t.Parallel()
+	in := `{"pin": "2580", "apiKey": "SECRET-API-99", "botToken":"123:ABC", "url":"https://api.telegram.org/bot123:ABC/sendMessage"}`
+	got := MaskSecrets(in)
+	for _, secret := range []string{"2580", "SECRET-API-99", "123:ABC"} {
+		if strings.Contains(got, secret) {
+			t.Fatalf("MaskSecrets leaked %q in %q", secret, got)
+		}
+	}
+}

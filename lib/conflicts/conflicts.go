@@ -18,6 +18,7 @@ import (
 
 	"github.com/syncthing/syncthing/lib/config"
 	"github.com/syncthing/syncthing/lib/fs"
+	"github.com/syncthing/syncthing/lib/osutil"
 )
 
 const MaxScanItems = 500
@@ -204,6 +205,12 @@ func Resolve(fCfg config.FolderConfiguration, req ResolveRequest) (ResolveResult
 	if folderFS == nil {
 		return ResolveResult{}, fmt.Errorf("%w: folder filesystem unavailable", ErrInvalidRequest)
 	}
+	if err := osutil.TraversesSymlink(folderFS, filepath.Dir(cleanConflict)); err != nil {
+		return ResolveResult{}, fmt.Errorf("%w: conflict path traverses a symlink: %v", ErrInvalidRequest, err)
+	}
+	if err := osutil.TraversesSymlink(folderFS, filepath.Dir(origPath)); err != nil {
+		return ResolveResult{}, fmt.Errorf("%w: original path traverses a symlink: %v", ErrInvalidRequest, err)
+	}
 	info, err := folderFS.Lstat(cleanConflict)
 	if err != nil {
 		return ResolveResult{}, fmt.Errorf("%w: %v", ErrNotFound, err)
@@ -236,7 +243,10 @@ func Resolve(fCfg config.FolderConfiguration, req ResolveRequest) (ResolveResult
 
 func replaceOriginalWithConflict(folderFS fs.Filesystem, conflictPath, origPath string) error {
 	var backupOrig string
-	if _, err := folderFS.Lstat(origPath); err == nil {
+	if origInfo, err := folderFS.Lstat(origPath); err == nil {
+		if origInfo.IsDir() || origInfo.IsSymlink() {
+			return fmt.Errorf("%w: original target must be a regular file", ErrInvalidRequest)
+		}
 		backupOrig = fmt.Sprintf("%s.syncds-swap-%d", origPath, time.Now().UnixNano())
 		if err := folderFS.Rename(origPath, backupOrig); err != nil {
 			return err

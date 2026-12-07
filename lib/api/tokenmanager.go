@@ -229,13 +229,13 @@ func (m *tokenCookieManager) createSession(username string, persistent bool, w h
 		path = "/"
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name:  m.cookieName,
-		Value: sessionid,
-		// In HTTP spec Max-Age <= 0 means delete immediately,
-		// but in http.Cookie MaxAge = 0 means unspecified (session) and MaxAge < 0 means delete immediately
-		MaxAge: maxAge,
-		Secure: useSecureCookie,
-		Path:   path,
+		Name:     m.cookieName,
+		Value:    sessionid,
+		MaxAge:   maxAge,
+		Secure:   useSecureCookie,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Path:     path,
 	})
 
 	emitLoginAttempt(true, username, r, m.evLogger)

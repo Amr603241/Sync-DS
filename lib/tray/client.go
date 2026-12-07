@@ -137,10 +137,8 @@ func (c *Client) FetchSnapshot(ctx context.Context) Snapshot {
 	snap := Snapshot{}
 	if c.ServiceMgr != nil {
 		if st, err := c.ServiceMgr.Status(ctx); err == nil {
-			snap.ServiceSupported = st.Supported
 			snap.ServiceInstalled = st.Installed
 			snap.ServiceRunning = st.Running
-			snap.DaemonLastError = st.LastError
 		}
 	}
 

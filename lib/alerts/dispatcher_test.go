@@ -56,6 +56,7 @@ func TestDispatcherTelegramWebhookHMACEmailAndCooldown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewDispatcher failed: %v", err)
 	}
+	disp.httpClient = tgSrv.Client()
 	disp.telegramAPIBase = tgSrv.URL
 	disp.sendMailFn = func(addr, _, _, from string, to []string, msg []byte) error {
 		emailCalls.Add(1)
@@ -144,5 +145,77 @@ func TestDispatcherTelegramWebhookHMACEmailAndCooldown(t *testing.T) {
 	rep3 := disp.Notify(context.Background(), evt, true)
 	if rep3.SkippedCooldown || tgCalls.Load() != 2 {
 		t.Fatalf("expected forced test alert to bypass cooldown: %+v tg=%d", rep3, tgCalls.Load())
+	}
+}
+
+func TestDispatcherBlocksSSRFTelegramLeakAndCRLF(t *testing.T) {
+	t.Parallel()
+
+	disp, err := NewDispatcher(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Reject dangerous Telegram tokens & Webhook URLs in UpdateConfig
+	if err := disp.UpdateConfig(AlertsConfig{
+		Telegram: TelegramConfig{Enabled: true, BotToken: "12345:abc/../evil", ChatID: "1"},
+	}); err == nil {
+		t.Fatal("expected UpdateConfig to reject Telegram bot token containing path traversal")
+	}
+	if err := disp.UpdateConfig(AlertsConfig{
+		Webhook: WebhookConfig{Enabled: true, URL: "ftp://example.com/hook"},
+	}); err == nil {
+		t.Fatal("expected UpdateConfig to reject non-http(s) webhook URL")
+	}
+	if err := disp.UpdateConfig(AlertsConfig{
+		Email: EmailConfig{Enabled: true, SMTPHost: "smtp.example.com", From: "a@b.com\r\nBcc: evil@x.com", To: "c@d.com"},
+	}); err == nil {
+		t.Fatal("expected UpdateConfig to reject CRLF in email From header")
+	}
+
+	// 2. Telegram transport error MUST NOT expose BotToken in DispatchReport.Errors["telegram"]
+	// Point telegramAPIBase to an unreachable loopback endpoint so Do() returns *url.Error.
+	const tgSecret = "999999:SUPER-SECRET-BOT-TOKEN-XYZ"
+	disp.telegramAPIBase = "http://127.0.0.1:1"
+	if err := disp.UpdateConfig(AlertsConfig{
+		Enabled:  true,
+		Telegram: TelegramConfig{Enabled: true, BotToken: tgSecret, ChatID: "100"},
+	}); err != nil {
+		t.Fatalf("UpdateConfig telegram failed: %v", err)
+	}
+	rep := disp.Notify(context.Background(), AlertEvent{Type: "test", Title: "T", Message: "M"}, true)
+	if msg := rep.Errors["telegram"]; msg == "" || strings.Contains(msg, tgSecret) {
+		t.Fatalf("expected non-empty scrubbed telegram error without token leak, got %q", msg)
+	}
+
+	// 3. Webhook SSRF to loopback / private IP MUST be blocked without reaching listener
+	var hit atomic.Int32
+	internalSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hit.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer internalSrv.Close()
+
+	if err := disp.UpdateConfig(AlertsConfig{
+		Enabled: true,
+		Webhook: WebhookConfig{Enabled: true, URL: internalSrv.URL + "/internal"},
+	}); err != nil {
+		t.Fatalf("UpdateConfig webhook failed: %v", err)
+	}
+	rep = disp.Notify(context.Background(), AlertEvent{Type: "test", Title: "T", Message: "M"}, true)
+	if hit.Load() != 0 || rep.Errors["webhook"] == "" {
+		t.Fatalf("expected loopback webhook SSRF to be blocked (hit=%d, err=%q)", hit.Load(), rep.Errors["webhook"])
+	}
+
+	// 4. Direct Email CRLF injection in Title & loopback SMTP SSRF MUST fail
+	if err := disp.UpdateConfig(AlertsConfig{
+		Enabled: true,
+		Email:   EmailConfig{Enabled: true, SMTPHost: "127.0.0.1", SMTPPort: 25, From: "sync@example.com", To: "ops@example.com"},
+	}); err != nil {
+		t.Fatalf("UpdateConfig email failed: %v", err)
+	}
+	rep = disp.Notify(context.Background(), AlertEvent{Type: "test", Title: "Hello\r\nBcc: evil@x.com", Message: "M"}, true)
+	if rep.Errors["email"] == "" {
+		t.Fatal("expected email CRLF / loopback SMTP to be rejected")
 	}
 }

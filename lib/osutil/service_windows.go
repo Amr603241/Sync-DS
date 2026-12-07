@@ -13,6 +13,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -56,14 +57,6 @@ func IsRunningAsWindowsService() (bool, error) {
 // IsElevated reports whether the current process has Administrator privileges.
 func IsElevated() bool {
 	return windows.GetCurrentProcessToken().IsElevated()
-}
-
-// RunElevated launches the specified executable with UAC elevation ("runas").
-func RunElevated(exePath string, args []string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-	defer cancel()
-	_, err := RunElevatedWithResult(ctx, exePath, args)
-	return err
 }
 
 // RunElevatedServiceWithResult runs sync-ds.exe elevated with a temporary log file
@@ -134,14 +127,21 @@ func buildElevatedPowerShellScript(exePath string, args []string) string {
 	for _, a := range args {
 		quoted = append(quoted, quoteWindowsArg(a))
 	}
-	escapedExe := strings.ReplaceAll(exePath, `'`, `''`)
-	escapedArgs := strings.ReplaceAll(strings.Join(quoted, " "), `'`, `''`)
+	payloadBytes, _ := json.Marshal(struct {
+		FileName  string `json:"fileName"`
+		Arguments string `json:"arguments"`
+	}{
+		FileName:  exePath,
+		Arguments: strings.Join(quoted, " "),
+	})
+	payloadB64 := base64.StdEncoding.EncodeToString(payloadBytes)
 
 	return fmt.Sprintf(`$ErrorActionPreference = 'Stop'
 try {
+    $cfg = ([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('%s')) | ConvertFrom-Json)
     $psi = [System.Diagnostics.ProcessStartInfo]::new()
-    $psi.FileName = '%s'
-    $psi.Arguments = '%s'
+    $psi.FileName = [string]$cfg.fileName
+    $psi.Arguments = [string]$cfg.arguments
     $psi.Verb = 'runas'
     $psi.UseShellExecute = $true
     $proc = [System.Diagnostics.Process]::Start($psi)
@@ -163,7 +163,7 @@ try {
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
     exit 1
-}`, escapedExe, escapedArgs)
+}`, payloadB64)
 }
 
 func encodeUTF16LEBase64(script string) string {
@@ -406,9 +406,12 @@ func readRecentServiceEventError(ctx context.Context, serviceName, displayName s
 	qCtx, cancel := context.WithTimeout(ctx, 1800*time.Millisecond)
 	defer cancel()
 
+	psEscape := func(v string) string {
+		return strings.ReplaceAll(v, `'`, `''`)
+	}
 	psCmd := fmt.Sprintf(
-		"$svc=%q; $disp=%q; Get-WinEvent -FilterHashtable @{LogName='System'; Id=7000,7001,7009,7023,7024,7031,7034; StartTime=(Get-Date).AddDays(-7)} -MaxEvents 20 -ErrorAction SilentlyContinue | Where-Object { $_.Message -like \"*$svc*\" -or $_.Message -like \"*$disp*\" } | Select-Object -First 1 -ExpandProperty Message",
-		serviceName, displayName,
+		"$svc='%s'; $disp='%s'; Get-WinEvent -FilterHashtable @{LogName='System'; Id=7000,7001,7009,7023,7024,7031,7034; StartTime=(Get-Date).AddDays(-7)} -MaxEvents 20 -ErrorAction SilentlyContinue | Where-Object { $_.Message -like \"*$svc*\" -or $_.Message -like \"*$disp*\" } | Select-Object -First 1 -ExpandProperty Message",
+		psEscape(serviceName), psEscape(displayName),
 	)
 	cmd := exec.CommandContext(qCtx, "powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", psCmd)
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}

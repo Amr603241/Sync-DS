@@ -59,6 +59,11 @@ func BuildSyncDSFirewallScript(exePath string) (string, error) {
 	if clean == "" || clean == "." {
 		return "", fmt.Errorf("executable path is required")
 	}
+	for _, r := range clean {
+		if r < 0x20 || r == 0x7f || (r >= 0x2018 && r <= 0x201F) || r == 0xFF07 {
+			return "", fmt.Errorf("executable path contains unsafe characters")
+		}
+	}
 	escaped := strings.ReplaceAll(clean, "'", "''")
 	script := fmt.Sprintf(`$ErrorActionPreference = 'Stop'
 $exe = '%s'

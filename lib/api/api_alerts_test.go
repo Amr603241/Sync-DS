@@ -25,6 +25,7 @@ func TestSyncDSAlertsRESTHandlers(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer wh.Close()
+	srv.alertsDispatcher().SetHTTPClientForTest(wh.Client())
 
 	payload, _ := json.Marshal(alerts.AlertsConfig{
 		Enabled:         true,

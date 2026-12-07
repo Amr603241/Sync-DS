@@ -9,9 +9,12 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,6 +25,8 @@ import (
 
 	"github.com/syncthing/syncthing/lib/installer"
 	"github.com/syncthing/syncthing/lib/osutil"
+	"github.com/syncthing/syncthing/lib/signature"
+	"github.com/syncthing/syncthing/lib/upgrade"
 )
 
 var (
@@ -36,15 +41,13 @@ const (
 	mbOKCancel        = 0x00000001
 	mbYesNo           = 0x00000004
 	mbIconError       = 0x00000010
-	mbIconQuestion    = 0x00000020
 	mbIconWarning     = 0x00000030
 	mbIconInformation = 0x00000040
 	mbRTLReading      = 0x00100000
 	mbRight           = 0x00080000
 
-	idOK     = 1
-	idCancel = 2
-	idYes    = 6
+	idOK  = 1
+	idYes = 6
 )
 
 func isArabicUI(langOverride string) bool {
@@ -73,6 +76,50 @@ func showErrorDialog(title, msg string) {
 	messageBox(title, msg, mbOK|mbIconError, isArabicUI(""))
 }
 
+func verifyExternalPayloadSignature(zipPath string) bool {
+	info, err := os.Stat(zipPath)
+	if err != nil || info.IsDir() || info.Size() <= 0 || info.Size() > 128<<20 {
+		return false
+	}
+	bs, err := os.ReadFile(zipPath)
+	if err != nil {
+		return false
+	}
+	zr, err := zip.NewReader(bytes.NewReader(bs), int64(len(bs)))
+	if err != nil {
+		return false
+	}
+	var binFile, sigFile *zip.File
+	for _, f := range zr.File {
+		base := strings.ToLower(filepath.Base(f.Name))
+		switch base {
+		case "sync-ds.exe":
+			binFile = f
+		case "release.sig":
+			sigFile = f
+		}
+	}
+	if binFile == nil || sigFile == nil {
+		return false
+	}
+	sigRC, err := sigFile.Open()
+	if err != nil {
+		return false
+	}
+	sigBytes, err := io.ReadAll(io.LimitReader(sigRC, 32<<10))
+	_ = sigRC.Close()
+	if err != nil {
+		return false
+	}
+	binRC, err := binFile.Open()
+	if err != nil {
+		return false
+	}
+	defer binRC.Close()
+	mr := io.MultiReader(strings.NewReader(filepath.Base(zipPath)+"\n"), io.LimitReader(binRC, 64<<20))
+	return signature.Verify(upgrade.SigningKey, sigBytes, mr) == nil
+}
+
 func resolveExternalPayload(explicitPath string) string {
 	if strings.TrimSpace(explicitPath) != "" {
 		return explicitPath
@@ -82,8 +129,10 @@ func resolveExternalPayload(explicitPath string) string {
 		return ""
 	}
 	matches, _ := filepath.Glob(filepath.Join(filepath.Dir(self), "sync-ds-windows-*.zip"))
-	if len(matches) > 0 {
-		return matches[0]
+	for _, match := range matches {
+		if verifyExternalPayloadSignature(match) {
+			return match
+		}
 	}
 	return ""
 }
@@ -160,7 +209,6 @@ func runInteractiveOrElevated(cfg setupConfig) error {
 		LaunchTray:               cfg.LaunchTray,
 		CreateDesktopShortcut:    true,
 		CreateStartMenuShortcuts: true,
-		Silent:                   cfg.Silent,
 		LogFn: func(msg string) {
 			fmt.Println(msg)
 		},

@@ -2,7 +2,7 @@ angular.module('syncthing.core')
     .config(function ($locationProvider) {
         $locationProvider.html5Mode({ enabled: true, requireBase: false }).hashPrefix('!');
     })
-    .controller('SyncthingController', function ($scope, $http, $location, $controller, LocaleService, Events, $filter, $q, $compile, $timeout, $rootScope, $translate, SyncDSUtils, SyncDSBackupService, SyncDSInviteService, SyncDSSecurityService, SyncDSInsightsService, SyncDSPersistenceService, SyncDSTelemetryService) {
+    .controller('SyncthingController', function ($scope, $http, $location, $controller, LocaleService, Events, $filter, $q, $compile, $timeout, $rootScope, $translate, SyncDSInviteService, SyncDSSecurityService, SyncDSPersistenceService, SyncDSTelemetryService) {
         'use strict';
 
         // private/helper definitions
@@ -119,7 +119,6 @@ angular.module('syncthing.core')
         $scope.discoveryCache = {};
         $scope.discoveryNearby = [];
         $scope.deviceIdStatus = 'empty';
-        $scope.showDeviceAdvanced = false;
         $scope.deviceWizardAdvanced = false;
         $scope.deviceWizardQrVisible = false;
         $scope.folderWizardAdvanced = false;
@@ -1607,23 +1606,6 @@ angular.module('syncthing.core')
             }
         }
 
-        $scope.rdConnTypeIcon = function (type) {
-            switch (type) {
-            case "tcplan":
-            case "quiclan":
-                return "reception-4";
-            case "tcpwan":
-            case "quicwan":
-                return "reception-3";
-            case "relaylan":
-                return "reception-2";
-            case "relaywan":
-                return "reception-1";
-            case "disconnected":
-                return "reception-0";
-            }
-        }
-
         $scope.rdConnDetails = function (type) {
             switch (type) {
                 case "relaylan":
@@ -1904,14 +1886,7 @@ angular.module('syncthing.core')
 
             $scope.initSettingsPersistence();
             $scope.initSettingsFleet();
-            $scope.quickLockForm = {
-                currentPin: '',
-                newPin: '',
-                busy: false,
-                message: '',
-                error: ''
-            };
-            $scope.refreshLockStatus();
+            $scope.initSettingsInsights();
             $scope.refreshBandwidthProfile();
 
             var targetTab = initialTab || '#settings-general';
@@ -2273,8 +2248,7 @@ angular.module('syncthing.core')
         }
 
         $scope.toggleDeviceAdvanced = function () {
-            $scope.showDeviceAdvanced = !$scope.showDeviceAdvanced;
-            $scope.deviceWizardAdvanced = $scope.showDeviceAdvanced;
+            $scope.deviceWizardAdvanced = !$scope.deviceWizardAdvanced;
         };
 
         $scope.toggleDeviceWizardQR = function () {
@@ -2323,7 +2297,6 @@ angular.module('syncthing.core')
                 $scope.discoveryUnknown.push(id);
             }
             $scope.discoveryNearby = buildNearbyList($scope.discoveryCache);
-            $scope.showDeviceAdvanced = false;
             $scope.deviceWizardAdvanced = false;
             $scope.deviceWizardQrVisible = false;
             $scope.deviceIdStatus = deviceID ? 'valid' : 'empty';
@@ -2497,12 +2470,6 @@ angular.module('syncthing.core')
                     return n;
                 }
             }
-        };
-
-        $scope.allDevices = function () {
-            var devices = $scope.otherDevices();
-            devices.push($scope.thisDevice());
-            return devices;
         };
 
         $scope.setAllDevicesPause = function (pause) {
@@ -4231,7 +4198,7 @@ angular.module('syncthing.core')
         $controller('SyncDSFleetCtrl', { $scope: $scope, syncdsHost: syncdsHost });
         $controller('SyncDSInsightsCtrl', { $scope: $scope, syncdsHost: syncdsHost });
     })
-    .directive('shareTemplate', function () {
+    .directive('shareTemplate', function (SyncDSSecurityService) {
         return {
             templateUrl: 'syncthing/core/editShareTemplate.html',
             scope: {
@@ -4243,40 +4210,20 @@ angular.module('syncthing.core')
                 remoteState: '@',
                 untrusted: '=',
             },
-            link: function (scope, elem, attrs) {
+            link: function (scope) {
                 scope.togglePasswordVisibility = function() {
                     scope.plain = !scope.plain;
                 };
                 scope.generatePassword = function () {
-                    var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_';
-                    var out = '';
-                    var buf = new Uint32Array(24);
-                    if (window.crypto && window.crypto.getRandomValues) {
-                        window.crypto.getRandomValues(buf);
-                        for (var i = 0; i < 24; i++) {
-                            out += alphabet.charAt(buf[i] % alphabet.length);
-                        }
-                    } else {
-                        for (var j = 0; j < 24; j++) {
-                            out += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
-                        }
-                    }
-                    scope.encryptionPasswords[scope.id] = out;
+                    scope.encryptionPasswords[scope.id] = SyncDSSecurityService.generateStrongKey(24);
                     scope.plain = true;
                 };
                 scope.passwordStrength = function () {
                     var key = (scope.encryptionPasswords && scope.encryptionPasswords[scope.id]) || '';
                     if (!key) { return 'weak'; }
-                    var score = 0;
-                    if (key.length >= 10) { score++; }
-                    if (key.length >= 16) { score++; }
-                    if (/[A-Z]/.test(key) && /[a-z]/.test(key)) { score++; }
-                    if (/[0-9]/.test(key)) { score++; }
-                    if (/[^A-Za-z0-9]/.test(key)) { score++; }
-                    if (score >= 4) { return 'strong'; }
-                    if (score >= 2) { return 'fair'; }
-                    return 'weak';
+                    var res = SyncDSSecurityService.evaluateKeyStrength(key);
+                    return (res && res.level) || 'weak';
                 };
             },
-        }
+        };
     });

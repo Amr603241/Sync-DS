@@ -123,15 +123,6 @@ func (s *service) buildDaemonStatus(r *http.Request) DaemonStatus {
 	}
 }
 
-func (s *service) getSystemAutoStart(w http.ResponseWriter, r *http.Request) {
-	status, err := s.autoStartManager().Status(r.Context())
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	sendJSON(w, status)
-}
-
 func (s *service) postSystemAutoStart(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 	var req autoStartUpdateRequest
@@ -201,6 +192,15 @@ func (s *service) postSystemDaemon(w http.ResponseWriter, r *http.Request) {
 
 	if req.Action == "" {
 		sendJSON(w, daemonActionResponse{DaemonStatus: s.buildDaemonStatus(r)})
+		return
+	}
+
+	homeMode := strings.ToLower(strings.TrimSpace(req.ServiceHomeMode))
+	switch homeMode {
+	case "", "shared", "portable":
+		req.ServiceHomeMode = homeMode
+	default:
+		http.Error(w, "invalid serviceHomeMode; only 'shared' or 'portable' are allowed via API", http.StatusBadRequest)
 		return
 	}
 

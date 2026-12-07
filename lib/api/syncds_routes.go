@@ -15,7 +15,6 @@ import (
 // registerSyncDSRoutes mounts all Sync DS extended endpoints onto the REST router.
 func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	// GET handlers
-	restMux.HandlerFunc(http.MethodGet, "/rest/system/autostart", s.getSystemAutoStart)                   // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/daemon", s.getSystemDaemon)                         // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/backup/snapshots", s.getSystemBackupSnapshots)      // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/backup/schedule", s.getSystemBackupSchedule)        // -
@@ -23,7 +22,6 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/profile", s.getSystemProfile)                       // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/diagnostics/devices", s.getSystemDiagnosticsDevices) // [device]
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/bandwidth-profile", s.getSystemBandwidthProfile)    // -
-	restMux.HandlerFunc(http.MethodGet, "/rest/system/bandwidth-schedule", s.getSystemBandwidthProfile)   // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/activity", s.getSystemActivity)                     // [limit]
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/conflicts", s.getSystemConflicts)                   // [folder]
 	restMux.HandlerFunc(http.MethodGet, "/rest/system/analytics", s.getSystemAnalytics)                   // [days]
@@ -45,7 +43,6 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/schedule/run", s.postSystemBackupScheduleRun)       // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/devices/import", s.postSystemBackupDevicesImport)   // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/backup/deploy-kit", s.postBackupDeployKit)                       // [download]
-	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/deploy-kit", s.postBackupDeployKit)                // [download]
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/invite/parse", s.postSystemInviteParse)                    // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/bandwidth-profile", s.postSystemBandwidthProfile)          // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/bandwidth-schedule", s.postSystemBandwidthProfile)         // -

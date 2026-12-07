@@ -22,7 +22,19 @@ import (
 )
 
 func escapePS(s string) string {
-	return strings.ReplaceAll(s, "'", "''")
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f || (r >= 0x2018 && r <= 0x201F) || r == 0xFF07 {
+			continue
+		}
+		if r == '\'' {
+			b.WriteString("''")
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // BuildShortcutScript generates a PowerShell script using WScript.Shell COM to

@@ -13,11 +13,8 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"os/exec"
-	"syscall"
 	"time"
 
-	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
 
@@ -114,11 +111,7 @@ func launchDetachedServiceRestart() error {
 	if err != nil {
 		return fmt.Errorf("resolve executable: %w", err)
 	}
-	cmd := exec.Command(exePath, "service", "restart-after-exit")
-	cmd.SysProcAttr = &syscall.SysProcAttr{
-		CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NO_WINDOW,
-	}
-	return cmd.Start()
+	return osutil.LaunchDetachedCommand(exePath, []string{"service", "restart-after-exit"})
 }
 
 func restartWindowsServiceAfterStop(ctx context.Context, serviceName string) error {

@@ -368,23 +368,12 @@ angular.module('syncthing.syncds')
             $scope.ignorePresetMessage = '';
         };
 
-        $scope.toggleMobileDrawer = function (state) {
-            $scope.mobileDrawerOpen = typeof state === 'boolean' ? state : !$scope.mobileDrawerOpen;
+        $scope.initSettingsInsights = function () {
+            $scope.quickLockForm = { currentPin: '', newPin: '', viewerPin: '', busy: false, message: '', error: '' };
+            $scope.refreshLockStatus();
         };
 
-        $scope.scrollToSection = function (elementId) {
-            $scope.mobileDrawerOpen = false;
-            if (elementId === 'folder_list' && typeof $scope.setWorkspaceView === 'function') {
-                $scope.setWorkspaceView('folders');
-                return;
-            }
-            if (elementId === 'st-section-devices' && typeof $scope.setWorkspaceView === 'function') {
-                $scope.setWorkspaceView('devices');
-                return;
-            }
-            var el = document.getElementById(elementId);
-            if (el && el.scrollIntoView) {
-                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
+        $scope.toggleMobileDrawer = function (state) {
+            $scope.mobileDrawerOpen = typeof state === 'boolean' ? state : !$scope.mobileDrawerOpen;
         };
     });

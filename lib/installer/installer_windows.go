@@ -10,6 +10,9 @@ package installer
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -19,6 +22,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf16"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -39,6 +43,9 @@ func runInstall(ctx context.Context, rawOpts InstallOptions) error {
 		return osutil.ErrElevationRequired
 	}
 	opts := NormalizeInstallOptions(rawOpts)
+	if err := ValidateInstallDir(opts.InstallDir); err != nil {
+		return err
+	}
 	targetExe := filepath.Join(opts.InstallDir, "sync-ds.exe")
 	uninstallExe := filepath.Join(opts.InstallDir, "sync-ds-uninstall.exe")
 
@@ -253,7 +260,19 @@ func deleteUninstallRegistry() {
 	}
 }
 
+func encodeSelfDeletePS(script string) string {
+	u16 := utf16.Encode([]rune(script))
+	buf := make([]byte, len(u16)*2)
+	for i, r := range u16 {
+		binary.LittleEndian.PutUint16(buf[i*2:], r)
+	}
+	return base64.StdEncoding.EncodeToString(buf)
+}
+
 func scheduleSelfDeleteIfRunningFromInstallDir(installDir string) {
+	if err := ValidateInstallDir(installDir); err != nil {
+		return
+	}
 	self, err := os.Executable()
 	if err != nil {
 		return
@@ -264,9 +283,23 @@ func scheduleSelfDeleteIfRunningFromInstallDir(installDir string) {
 		_ = os.Remove(installDir)
 		return
 	}
-	// Spawn detached cmd cleanup to delete the running uninstaller binary after process exit.
-	cmdLine := fmt.Sprintf(`ping 127.0.0.1 -n 3 > nul & del /f /q "%s" & rmdir "%s"`, uninst, installDir)
-	cmd := exec.Command("cmd.exe", "/C", cmdLine)
+	payloadBytes, err := json.Marshal(struct {
+		Uninst     string `json:"uninst"`
+		InstallDir string `json:"installDir"`
+	}{
+		Uninst:     uninst,
+		InstallDir: installDir,
+	})
+	if err != nil {
+		return
+	}
+	psScript := fmt.Sprintf(`$ErrorActionPreference = 'SilentlyContinue'
+Start-Sleep -Seconds 2
+$cfg = ([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('%s')) | ConvertFrom-Json)
+if (Test-Path -LiteralPath $cfg.uninst) { Remove-Item -LiteralPath $cfg.uninst -Force }
+if (Test-Path -LiteralPath $cfg.installDir) { Remove-Item -LiteralPath $cfg.installDir }
+`, base64.StdEncoding.EncodeToString(payloadBytes))
+	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", encodeSelfDeletePS(psScript))
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW | windows.DETACHED_PROCESS}
 	_ = cmd.Start()
 }

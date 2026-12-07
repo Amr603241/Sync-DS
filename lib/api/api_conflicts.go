@@ -18,7 +18,6 @@ import (
 	"github.com/syncthing/syncthing/lib/conflicts"
 )
 
-type ConflictItem = conflicts.Item
 type conflictResolveRequest = conflicts.ResolveRequest
 
 func (s *service) getSystemConflicts(w http.ResponseWriter, r *http.Request) {
