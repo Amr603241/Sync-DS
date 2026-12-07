@@ -4,9 +4,45 @@
       <p class="text-muted" translate>
         Inspect live transport links (Direct LAN, Direct WAN, Relay) and clear disconnection causes for paired devices.
       </p>
-      <button type="button" class="btn btn-sm btn-default" ng-disabled="diagnosticsState.loading" ng-click="refreshDeviceDiagnostics(diagnosticsState.filterDeviceID)">
-        <span class="fas fa-sync-alt" ng-class="{'fa-spin': diagnosticsState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Run Check Again</span>
-      </button>
+      <div class="st-entity-actions-group">
+        <button type="button" class="btn btn-sm btn-primary" ng-if="quickLock.role !== 'viewer'" ng-disabled="doctorState.busy" ng-click="runConnectionDoctor(diagnosticsState.filterDeviceID)">
+          <span class="fas fa-magic" ng-class="{'fa-spin': doctorState.busy}" aria-hidden="true"></span>&nbsp;<span translate>1-Click Connection Doctor</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-default" ng-disabled="diagnosticsState.loading" ng-click="refreshDeviceDiagnostics(diagnosticsState.filterDeviceID)">
+          <span class="fas fa-sync-alt" ng-class="{'fa-spin': diagnosticsState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Run Check Again</span>
+        </button>
+      </div>
+    </div>
+
+    <div ng-if="doctorState.error" class="alert alert-danger" aria-live="polite">{{ doctorState.error }}</div>
+    <div ng-if="doctorState.report" class="st-persistence-card" style="margin-bottom: 12px;">
+      <div class="st-toolbar-row" style="margin-bottom: 6px;">
+        <strong><span class="fas fa-medkit text-primary" aria-hidden="true"></span>&nbsp;<span translate>Connection Doctor Report</span></strong>
+        <span class="label" ng-class="doctorState.report.success ? 'label-success' : (doctorState.report.needsAdmin ? 'label-warning' : 'label-danger')">
+          {{ doctorState.report.success ? ('Repaired' | translate) : (doctorState.report.needsAdmin ? ('UAC Elevation Needed' | translate) : ('Needs Attention' | translate)) }}
+        </span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-condensed table-auto" style="margin-bottom: 0;">
+          <tbody>
+            <tr ng-repeat="st in doctorState.report.steps track by st.id">
+              <td>
+                <span ng-if="st.id === 'nat_upnp'" translate>UPnP / NAT-PMP Mapping</span>
+                <span ng-if="st.id === 'firewall'" translate>Windows Firewall Rules</span>
+                <span ng-if="st.id === 'discovery_refresh'" translate>Discovery Cache &amp; Announce</span>
+                <span ng-if="st.id === 'direct_upgrade'" translate>Direct QUIC/TCP Redial</span>
+              </td>
+              <td>
+                <span class="label" ng-class="{'label-success': st.status === 'ok' || st.status === 'fixed', 'label-warning': st.status === 'needs_admin' || st.status === 'skipped', 'label-danger': st.status === 'failed'}">{{ st.status }}</span>
+              </td>
+              <td class="st-path-break small">
+                <span>{{ st.detail }}</span>
+                <div class="text-warning" ng-if="st.guidance">{{ st.guidance }}</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <div ng-if="diagnosticsState.error" class="alert alert-danger" aria-live="polite">{{ diagnosticsState.error }}</div>
@@ -62,6 +98,26 @@
           <div class="st-diag-errors" ng-if="d.dialErrors">
             <div ng-repeat="(addr, errMsg) in d.dialErrors" class="st-diag-err-line">
               <code class="st-ltr-value">{{ addr }}</code>: <span class="text-danger st-ltr-value">{{ errMsg }}</span>
+            </div>
+          </div>
+
+          <div class="st-multipath-box" ng-if="deviceRoutesMap[d.deviceID] && deviceRoutesMap[d.deviceID].routes.length > 0" style="margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--st-border-subtle);">
+            <div class="st-toolbar-row" style="margin-bottom: 6px;">
+              <strong class="small"><span class="fas fa-route" aria-hidden="true"></span>&nbsp;<span translate>Multi-Path Routes</span></strong>
+              <button type="button" class="btn btn-xs btn-default" ng-disabled="routesBusy[d.deviceID]" ng-click="probeDeviceRoutes(d.deviceID)">
+                <span class="fas fa-tachometer-alt" aria-hidden="true"></span>&nbsp;<span translate>Probe Routes</span>
+              </button>
+            </div>
+            <div class="st-quick-share-grid">
+              <div class="st-quick-share-pill" ng-repeat="rt in deviceRoutesMap[d.deviceID].routes track by rt.address">
+                <span class="label" ng-class="rt.isLAN ? 'label-success' : (rt.isRelay ? 'label-warning' : 'label-info')">{{ rt.kind.toUpperCase() }}</span>
+                <code class="st-ltr-value small">{{ rt.address }}</code>
+                <span class="small text-muted st-ltr-value st-tabular" ng-if="rt.latencyMs > 0">{{ rt.latencyMs | number:1 }} ms</span>
+                <button type="button" class="btn btn-xs" ng-if="quickLock.role !== 'viewer'" ng-class="rt.pinned ? 'btn-primary' : 'btn-default'" ng-disabled="routesBusy[d.deviceID]" ng-click="pinDeviceRoute(d.deviceID, rt.pinned ? '' : rt.address)">
+                  <span ng-if="rt.pinned" translate>Pinned</span>
+                  <span ng-if="!rt.pinned" translate>Pin</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

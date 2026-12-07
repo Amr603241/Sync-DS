@@ -47,24 +47,45 @@
 
         <div id="folder-general" class="tab-pane in active">
           <div ng-if="!editingFolderExisting() && !editingFolderDefaults()" class="st-folder-templates">
-            <label><span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Smart Folder Templates</span></label>
+            <div class="st-wizard-step-head">
+              <span class="st-wizard-step-num st-tabular">1</span>
+              <strong translate>Choose Smart Template or Clone Existing</strong>
+            </div>
             <div class="st-template-grid">
               <button type="button" class="st-template-card" ng-class="{'is-active': selectedFolderTemplate === 'sync-both'}" ng-click="applyFolderTemplate('sync-both')">
                 <span class="fas fa-sync-alt" aria-hidden="true"></span>
-                <strong translate>Two-Way Full Sync</strong>
-                <small translate>Send &amp; Receive with real-time watcher</small>
+                <strong translate>Work Sync</strong>
+                <small translate>Two-way sync with real-time watcher &amp; auto-tune</small>
+              </button>
+              <button type="button" class="st-template-card" ng-class="{'is-active': selectedFolderTemplate === 'encrypted-vault'}" ng-click="applyFolderTemplate('encrypted-vault')">
+                <span class="fas fa-user-secret" aria-hidden="true"></span>
+                <strong translate>Encrypted Vault (E2EE)</strong>
+                <small translate>Zero-trust end-to-end encrypted sharing</small>
               </button>
               <button type="button" class="st-template-card" ng-class="{'is-active': selectedFolderTemplate === 'backup-send'}" ng-click="applyFolderTemplate('backup-send')">
                 <span class="fas fa-upload" aria-hidden="true"></span>
-                <strong translate>One-Way Backup (Send Only)</strong>
-                <small translate>Keep source authoritative with simple versioning</small>
+                <strong translate>Safe Backup</strong>
+                <small translate>Send-only authoritative source with versioning</small>
               </button>
-              <button type="button" class="st-template-card" ng-class="{'is-active': selectedFolderTemplate === 'mirror-receive'}" ng-click="applyFolderTemplate('mirror-receive')">
-                <span class="fas fa-download" aria-hidden="true"></span>
-                <strong translate>Receive Only Mirror</strong>
-                <small translate>Accept incoming changes without pushing local edits</small>
+              <button type="button" class="st-template-card" ng-class="{'is-active': selectedFolderTemplate === 'media-photos'}" ng-click="applyFolderTemplate('media-photos')">
+                <span class="fas fa-images" aria-hidden="true"></span>
+                <strong translate>Media &amp; Photos</strong>
+                <small translate>Batch-friendly watcher with 30-day trashcan</small>
               </button>
             </div>
+            <div class="st-clone-select-row" ng-if="folderList().length > 0">
+              <label for="cloneSourceSelect" class="small text-muted"><span class="fas fa-copy" aria-hidden="true"></span>&nbsp;<span translate>Or Clone From Existing Folder:</span></label>
+              <select id="cloneSourceSelect" class="form-control input-sm" ng-model="cloneSourceFolderId" ng-change="applyCloneSourceById(cloneSourceFolderId)">
+                <option value="" translate>Select a folder to copy settings, devices &amp; ignores…</option>
+                <option ng-repeat="f in folderList() track by f.id" value="{{f.id}}">{{f.label || f.id}} ({{f.id}})</option>
+              </select>
+            </div>
+          </div>
+
+          <div ng-if="!editingFolderExisting() && !editingFolderDefaults()" class="st-wizard-step-head" style="margin-top: 10px;">
+            <span class="st-wizard-step-num st-tabular">2</span>
+            <strong translate>Folder Name, Smart Path &amp; Auto-Ignore</strong>
+            <span class="label label-info st-ltr-value" ng-if="suggestedPathMeta.storageClass" style="margin-inline-start: auto;">{{ suggestedPathMeta.storageClass }}</span>
           </div>
 
           <div class="row">
@@ -136,7 +157,13 @@
           </div>
 
           <div ng-if="!editingFolderExisting() && !editingFolderDefaults() && currentSharing.unrelated.length > 0" class="st-quick-share-box">
-            <label><span class="fas fa-share-alt" aria-hidden="true"></span>&nbsp;<span translate>Quick Share With Devices</span></label>
+            <div class="st-wizard-step-head">
+              <span class="st-wizard-step-num st-tabular">3</span>
+              <strong translate>Share With Devices &amp; Optional E2EE Key</strong>
+              <button type="button" class="btn btn-xs" ng-class="currentFolder._e2eeRecommended ? 'btn-primary' : 'btn-default'" style="margin-inline-start: auto;" ng-click="applyStrongE2EEKey()">
+                <span class="fas fa-key" aria-hidden="true"></span>&nbsp;<span translate>Generate E2EE Password</span>
+              </button>
+            </div>
             <div class="st-quick-share-grid">
               <label class="st-quick-share-pill" ng-repeat="device in currentSharing.unrelated">
                 <input type="checkbox" ng-model="currentSharing.selected[device.deviceID]" />
@@ -144,10 +171,19 @@
                 <span>{{deviceName(device)}}</span>
               </label>
             </div>
+            <div class="alert alert-warning small" ng-if="e2eeWizard.generatedKey" style="margin-top: 8px; margin-bottom: 0;">
+              <strong translate>Generated E2EE Key:</strong>
+              <code class="st-ltr-value" style="user-select: all;">{{ e2eeWizard.generatedKey }}</code>
+            </div>
           </div>
 
           <div ng-if="!editingFolderExisting() && !editingFolderDefaults() && ignorePresets.length > 0" class="st-ignore-presets-box" style="margin-top: 12px;">
-            <strong class="st-ignore-presets-title"><span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Smart Ignore Presets (Apply Immediately on Save)</span></strong>
+            <div class="st-toolbar-row" style="margin-bottom: 6px;">
+              <strong class="st-ignore-presets-title"><span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Smart Ignore Presets (Apply Immediately on Save)</span></strong>
+              <button type="button" class="btn btn-xs" ng-class="isSmartAutoIgnoreEnabled() ? 'btn-success' : 'btn-default'" ng-click="toggleSmartAutoIgnore()">
+                <span class="fas fa-shield-alt" aria-hidden="true"></span>&nbsp;<span translate>Smart Auto-Ignore</span>
+              </button>
+            </div>
             <div class="st-quick-share-grid">
               <label class="st-quick-share-pill" ng-repeat="preset in ignorePresets track by preset.id" title="{{ preset.summary }}">
                 <input type="checkbox" ng-model="currentFolder._presetIgnores[preset.id]" />

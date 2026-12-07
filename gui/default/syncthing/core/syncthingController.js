@@ -2642,11 +2642,39 @@ angular.module('syncthing.core')
             }).error($scope.emitHTTPError);
         });
 
+        var suggestPathTimer = null;
+        $scope.suggestedPathMeta = { loading: false, storageClass: '' };
+
+        $scope.suggestFolderPath = function (nameHint) {
+            if (!$scope.currentFolder || ($scope.currentFolder._editing !== 'new' && $scope.currentFolder._editing !== 'new-pending')) {
+                return;
+            }
+            if (suggestPathTimer) {
+                $timeout.cancel(suggestPathTimer);
+            }
+            var rawName = (nameHint || $scope.currentFolder.label || $scope.currentFolder.id || '').trim();
+            suggestPathTimer = $timeout(function () {
+                $scope.suggestedPathMeta.loading = true;
+                $http.get(urlbase + '/syncds/fs/suggest-path', { params: { name: rawName } }).then(function (resp) {
+                    var d = resp.data || {};
+                    if ($scope.currentFolder && (!$scope.folderEditor || !$scope.folderEditor.folderPath || $scope.folderEditor.folderPath.$pristine)) {
+                        if (d.path) {
+                            $scope.currentFolder.path = d.path;
+                        }
+                    }
+                    $scope.suggestedPathMeta.storageClass = d.storageClass || '';
+                }).finally(function () {
+                    $scope.suggestedPathMeta.loading = false;
+                });
+            }, 120);
+        };
+
         $scope.$watch('currentFolder.label', function (newvalue) {
             if (!newvalue || !shouldSetDefaultFolderPath()) {
                 return;
             }
             $scope.currentFolder.path = pathJoin($scope.config.defaults.folder.path, newvalue);
+            $scope.suggestFolderPath(newvalue);
         });
 
         $scope.$watch('currentFolder.id', function (newvalue) {
@@ -2654,6 +2682,7 @@ angular.module('syncthing.core')
                 return;
             }
             $scope.currentFolder.path = pathJoin($scope.config.defaults.folder.path, newvalue);
+            $scope.suggestFolderPath(newvalue);
         });
 
         $scope.setFSWatcherIntervalDefault = function () {
@@ -2904,15 +2933,114 @@ angular.module('syncthing.core')
 
         $scope.addFolder = function () {
             $scope.folderWizardAdvanced = false;
+            $scope.cloneSourceFolderId = '';
+            $scope.suggestedPathMeta = { loading: false, storageClass: '' };
             $http.get(urlbase + '/svc/random/string?length=10').success(function (data) {
                 var folderID = (data.random.substr(0, 5) + '-' + data.random.substr(5, 5)).toLowerCase();
                 addFolderInit(folderID).then(function() {
                     // Triggers the watch that sets the path
                     $scope.currentFolder._editing = "new";
                     $scope.currentFolder.label = $scope.currentFolder.label;
+                    $scope.suggestFolderPath($scope.currentFolder.label || folderID);
                     editFolderModal();
                 });
             });
+        };
+
+        function copyFolderSettingsFromSource(sourceFolder) {
+            if (!sourceFolder || !$scope.currentFolder) {
+                return;
+            }
+            $scope.currentFolder.type = sourceFolder.type || 'sendreceive';
+            $scope.setDefaultsForFolderType();
+            $scope.currentFolder.group = sourceFolder.group || '';
+            $scope.currentFolder.rescanIntervalS = sourceFolder.rescanIntervalS;
+            $scope.currentFolder.fsWatcherEnabled = sourceFolder.fsWatcherEnabled;
+            $scope.currentFolder.fsWatcherDelayS = sourceFolder.fsWatcherDelayS;
+            $scope.currentFolder.ignorePerms = sourceFolder.ignorePerms;
+            $scope.currentFolder.autoTunePuller = !!sourceFolder.autoTunePuller;
+            if (sourceFolder.versioning && sourceFolder.versioning.type) {
+                $scope.currentFolder.versioning = angular.copy(sourceFolder.versioning);
+                if ($scope.currentFolder._guiVersioning) {
+                    $scope.currentFolder._guiVersioning.selector = sourceFolder.versioning.type;
+                    var params = sourceFolder.versioning.params || {};
+                    if (params.keep) {
+                        $scope.currentFolder._guiVersioning.simpleKeep = parseInt(params.keep, 10) || 5;
+                    }
+                    if (params.cleanoutDays) {
+                        $scope.currentFolder._guiVersioning.trashcanClean = parseInt(params.cleanoutDays, 10) || 0;
+                    }
+                    if (params.maxSize) {
+                        $scope.currentFolder._guiVersioning.trashcanMaxSize = Math.round((parseInt(params.maxSize, 10) || 0) / (1024 * 1024));
+                    }
+                }
+            }
+            if (Array.isArray(sourceFolder.devices)) {
+                $scope.currentSharing.selected = {};
+                for (var i = 0; i < sourceFolder.devices.length; i++) {
+                    var did = sourceFolder.devices[i].deviceID;
+                    if (did && did !== $scope.myID) {
+                        $scope.currentSharing.selected[did] = true;
+                    }
+                }
+            }
+            $scope.currentFolder._clonedIgnores = [];
+            $http.get(urlbase + '/db/ignores?folder=' + encodeURIComponent(sourceFolder.id)).then(function (resp) {
+                if (resp.data && Array.isArray(resp.data.ignore) && $scope.currentFolder) {
+                    $scope.currentFolder._clonedIgnores = resp.data.ignore;
+                }
+            });
+        }
+
+        $scope.applyCloneSourceById = function (sourceId) {
+            if (!sourceId || !$scope.folders || !$scope.folders[sourceId]) {
+                return;
+            }
+            var src = $scope.folders[sourceId];
+            $scope.selectedFolderTemplate = 'clone';
+            copyFolderSettingsFromSource(src);
+            $scope.currentFolder.label = (src.label || src.id) + ' (Copy)';
+            $scope.suggestFolderPath($scope.currentFolder.label);
+        };
+
+        $scope.cloneExistingFolder = function (sourceFolder) {
+            if (!sourceFolder) {
+                return;
+            }
+            $scope.folderWizardAdvanced = false;
+            $scope.cloneSourceFolderId = sourceFolder.id;
+            $scope.suggestedPathMeta = { loading: false, storageClass: '' };
+            $http.get(urlbase + '/svc/random/string?length=10').success(function (data) {
+                var folderID = (data.random.substr(0, 5) + '-' + data.random.substr(5, 5)).toLowerCase();
+                addFolderInit(folderID).then(function () {
+                    $scope.currentFolder._editing = "new";
+                    $scope.selectedFolderTemplate = 'clone';
+                    copyFolderSettingsFromSource(sourceFolder);
+                    $scope.currentFolder.label = (sourceFolder.label || sourceFolder.id) + ' (Copy)';
+                    $scope.suggestFolderPath($scope.currentFolder.label);
+                    editFolderModal();
+                });
+            });
+        };
+
+        $scope.isSmartAutoIgnoreEnabled = function () {
+            if (!$scope.currentFolder || !$scope.currentFolder._presetIgnores) {
+                return false;
+            }
+            return !!($scope.currentFolder._presetIgnores['os-junk'] && $scope.currentFolder._presetIgnores['office-db']);
+        };
+
+        $scope.toggleSmartAutoIgnore = function () {
+            if (!$scope.currentFolder) {
+                return;
+            }
+            if (!$scope.currentFolder._presetIgnores) {
+                $scope.currentFolder._presetIgnores = {};
+            }
+            var enable = !$scope.isSmartAutoIgnoreEnabled();
+            $scope.currentFolder._presetIgnores['os-junk'] = enable;
+            $scope.currentFolder._presetIgnores['office-db'] = enable;
+            $scope.currentFolder._presetIgnores['cache-bak'] = enable;
         };
 
         $scope.addFolderAndShare = function (folderID, pendingFolder, device) {
@@ -3045,7 +3173,7 @@ angular.module('syncthing.core')
                 return;
             }
 
-            // No ignores to be set on the new folder, save directly (and apply any selected presets).
+            // No ignores to be set on the new folder, save directly (and apply cloned/preset ignores).
             if (!$scope.currentFolder._addIgnores) {
                 var presetIds = [];
                 if ($scope.currentFolder._presetIgnores) {
@@ -3055,14 +3183,20 @@ angular.module('syncthing.core')
                         }
                     }
                 }
+                var clonedLines = Array.isArray($scope.currentFolder._clonedIgnores) ? $scope.currentFolder._clonedIgnores : [];
                 $scope.saveConfig().then(function () {
+                    var baseText = clonedLines.join('\n');
+                    var finalLines = clonedLines.slice();
                     if (presetIds.length > 0) {
-                        var presetRes = SyncDSTelemetryService.mergeIgnorePresets('', presetIds);
-                        if (presetRes.addedCount > 0) {
-                            $http.post(urlbase + '/db/ignores?folder=' + encodeURIComponent(folderCfg.id), {
-                                ignore: presetRes.text.split('\n')
-                            });
+                        var presetRes = SyncDSTelemetryService.mergeIgnorePresets(baseText, presetIds);
+                        if (presetRes.addedCount > 0 || finalLines.length > 0) {
+                            finalLines = presetRes.text ? presetRes.text.split('\n') : finalLines;
                         }
+                    }
+                    if (finalLines.length > 0) {
+                        $http.post(urlbase + '/db/ignores?folder=' + encodeURIComponent(folderCfg.id), {
+                            ignore: finalLines
+                        });
                     }
                     hideModal('#editFolder');
                 });

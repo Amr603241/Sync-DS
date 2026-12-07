@@ -32,6 +32,7 @@ type pairPINCreateRequest struct {
 type pairJoinRequest struct {
 	PIN       string   `json:"pin"`
 	HostHint  string   `json:"hostHint,omitempty"`
+	DeviceID  string   `json:"deviceID,omitempty"`
 	BundleIDs []string `json:"bundleIds,omitempty"`
 }
 
@@ -115,18 +116,47 @@ func (s *service) postSyncDSPairJoin(w http.ResponseWriter, r *http.Request) {
 
 	var addrs []string
 	var source string
+	var targetID protocol.DeviceID
+	if rawDev := strings.TrimSpace(req.DeviceID); rawDev != "" {
+		parsedID, err := protocol.DeviceIDFromString(rawDev)
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, errors.New("invalid peer device ID"))
+			return
+		}
+		targetID = parsedID
+	}
 	if hint := strings.TrimSpace(req.HostHint); hint != "" {
+		if targetID != protocol.EmptyDeviceID {
+			hint = connections.NormalizePairAddressWithPeer(hint, targetID)
+		}
 		addrs = append(addrs, hint)
-		source = "direct_hint"
-	} else if pd, ok := s.discoverer.(discover.PairDiscoverer); ok {
-		if peer, found := pd.LookupPairPeerByPIN(pin, time.Now().UTC()); found && len(peer.Addresses) > 0 {
-			addrs = append(addrs, peer.Addresses...)
-			source = "lan_beacon"
+		if strings.HasPrefix(strings.ToLower(hint), "relay://") {
+			source = "relay_hint"
+		} else {
+			source = "direct_hint"
+		}
+	}
+	if targetID != protocol.EmptyDeviceID && s.discoverer != nil {
+		if looked, err := s.discoverer.Lookup(r.Context(), targetID); err == nil {
+			for _, a := range looked {
+				addrs = append(addrs, connections.NormalizePairAddressWithPeer(a, targetID))
+			}
+			if source == "" && len(addrs) > 0 {
+				source = "wan_discovery"
+			}
+		}
+	}
+	if len(addrs) == 0 {
+		if pd, ok := s.discoverer.(discover.PairDiscoverer); ok {
+			if peer, found := pd.LookupPairPeerByPIN(pin, time.Now().UTC()); found && len(peer.Addresses) > 0 {
+				addrs = append(addrs, peer.Addresses...)
+				source = "lan_beacon"
+			}
 		}
 	}
 
 	if len(addrs) == 0 {
-		writeJSONError(w, http.StatusNotFound, errors.New("no matching peer found for 6-digit PIN on LAN; enter host:port hint for WAN pairing"))
+		writeJSONError(w, http.StatusNotFound, errors.New("no matching peer found for 6-digit PIN on LAN; enter host:port, relay URI, or Device ID for WAN pairing"))
 		return
 	}
 
@@ -341,20 +371,45 @@ func (s *service) localDeviceName() string {
 
 func (s *service) enrichPairStatus(st backup.PairingStatus) map[string]any {
 	var wanHint string
+	var relayHint string
+	var wanHints []string
 	if st.Active && s.connectionsService != nil {
-		for _, a := range s.connectionsService.ExternalAddresses() {
-			if strings.HasPrefix(a, "quic://") || strings.HasPrefix(a, "tcp://") {
-				wanHint = a
-				break
+		seen := map[string]bool{}
+		addHint := func(a string) {
+			a = strings.TrimSpace(a)
+			if a == "" || seen[a] {
+				return
+			}
+			low := strings.ToLower(a)
+			if strings.HasPrefix(low, "relay://") {
+				norm := connections.NormalizePairAddressWithPeer(a, s.id)
+				if !seen[norm] {
+					seen[norm] = true
+					if relayHint == "" {
+						relayHint = norm
+					}
+					wanHints = append(wanHints, norm)
+				}
+				return
+			}
+			if strings.HasPrefix(low, "quic://") || strings.HasPrefix(low, "tcp://") {
+				seen[a] = true
+				if wanHint == "" {
+					wanHint = a
+				}
+				wanHints = append(wanHints, a)
 			}
 		}
-		if wanHint == "" {
+		for _, a := range s.connectionsService.ExternalAddresses() {
+			addHint(a)
+		}
+		if wanHint == "" || relayHint == "" {
 			for _, a := range s.connectionsService.AllAddresses() {
-				if strings.HasPrefix(a, "quic://") || strings.HasPrefix(a, "tcp://") {
-					wanHint = a
-					break
-				}
+				addHint(a)
 			}
+		}
+		if wanHint == "" && relayHint != "" {
+			wanHint = relayHint
 		}
 	}
 	return map[string]any{
@@ -368,24 +423,39 @@ func (s *service) enrichPairStatus(st backup.PairingStatus) map[string]any {
 		"failedAttempts":    st.FailedAttempts,
 		"remainingAttempts": st.RemainingAttempts,
 		"wanHint":           wanHint,
+		"relayHint":         relayHint,
+		"wanHints":          wanHints,
 	}
 }
 
 func mergePairAddresses(primary, secondary []string) []string {
-	var out []string
+	var direct []string
+	var relays []string
 	seen := make(map[string]bool)
 	for _, list := range [][]string{primary, secondary} {
 		for _, a := range list {
 			a = strings.TrimSpace(a)
-			if a == "" || a == "dynamic" || seen[a] || strings.HasPrefix(strings.ToLower(a), "relay://") {
+			if a == "" || a == "dynamic" || seen[a] {
 				continue
 			}
 			seen[a] = true
-			out = append(out, a)
-			if len(out) >= 6 {
-				return out
+			if strings.HasPrefix(strings.ToLower(a), "relay://") {
+				if len(relays) < 2 {
+					relays = append(relays, a)
+				}
+				continue
+			}
+			direct = append(direct, a)
+			if len(direct) >= 6 {
+				return direct
 			}
 		}
 	}
-	return out
+	for _, r := range relays {
+		if len(direct) >= 6 {
+			break
+		}
+		direct = append(direct, r)
+	}
+	return direct
 }

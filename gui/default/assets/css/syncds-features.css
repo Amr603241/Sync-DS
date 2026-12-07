@@ -443,6 +443,41 @@
     font-weight: 400;
 }
 
+.st-wizard-step-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.st-wizard-step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--st-accent);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.st-clone-select-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.st-clone-select-row .form-control {
+    flex: 1 1 240px;
+    min-width: 0;
+}
+
 .st-quick-share-box {
     margin-top: 12px;
     margin-bottom: 14px;

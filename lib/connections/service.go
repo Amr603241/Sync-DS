@@ -180,6 +180,9 @@ type service struct {
 	dialNowDevicesMut sync.Mutex
 	relayUpgrader     *relayUpgradeTracker
 
+	multiPathMut     sync.Mutex
+	multiPathTracker *multiPathTracker
+
 	pairingHandler    PairingConnHandler
 	pairingHandlerMut sync.RWMutex
 
@@ -712,6 +715,14 @@ func (s *service) resolveDialTargets(ctx context.Context, now time.Time, cfg con
 
 		dialer := dialerFactory.New(s.cfg.Options(), s.tlsCfg, s.registry, s.lanChecker)
 		priority := dialer.Priority(uri.Host)
+		if deviceCfg.PinnedAddress != "" && strings.EqualFold(addr, deviceCfg.PinnedAddress) {
+			tracker := s.ensureMultiPathTracker()
+			if !tracker.IsInCooldown(deviceID, addr, now) {
+				priority = 0
+			} else {
+				priority = max(priority, s.cfg.Options().ConnectionPriorityRelay+10)
+			}
+		}
 		currentConns := s.numConnectionsForDevice(deviceCfg.DeviceID)
 		if priority > priorityCutoff {
 			l.Debugf("Not dialing %s at %s using %s as priority is worse than current connection (%d > %d)", deviceID.Short(), addr, dialerFactory, priority, priorityCutoff)
@@ -1169,6 +1180,7 @@ func (s *service) dialParallel(ctx context.Context, deviceID protocol.DeviceID, 
 			sema.Take(1)
 			wg.Go(func() {
 				defer sema.Give(1)
+				dialStarted := time.Now()
 				conn, err := tgt.Dial(ctx)
 				if err == nil {
 					// Closes the connection on error
@@ -1176,8 +1188,10 @@ func (s *service) dialParallel(ctx context.Context, deviceID protocol.DeviceID, 
 				}
 				s.setConnectionStatus(tgt.addr, err)
 				if err != nil {
+					s.ensureMultiPathTracker().RecordDialFailure(deviceID, tgt.addr, err, time.Now())
 					l.Debugln("dialing", deviceID, tgt.uri, "error:", err)
 				} else {
+					s.ensureMultiPathTracker().RecordDialSuccess(deviceID, tgt.addr, time.Since(dialStarted), time.Now())
 					l.Debugln("dialing", deviceID, tgt.uri, "success:", conn)
 					res <- conn
 				}
@@ -1437,6 +1451,22 @@ func (c *deviceConnectionTracker) numConnectionsForDevice(d protocol.DeviceID) i
 	c.connectionsMut.Lock()
 	defer c.connectionsMut.Unlock()
 	return len(c.connections[d])
+}
+
+func (c *deviceConnectionTracker) activeRemoteAddrs(d protocol.DeviceID) []string {
+	c.connectionsMut.Lock()
+	defer c.connectionsMut.Unlock()
+	conns := c.connections[d]
+	if len(conns) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(conns))
+	for _, conn := range conns {
+		if addr := conn.RemoteAddr(); addr != nil {
+			out = append(out, addr.String())
+		}
+	}
+	return out
 }
 
 func (c *deviceConnectionTracker) wantConnectionsForDevice(d protocol.DeviceID) int {

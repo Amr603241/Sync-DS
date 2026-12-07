@@ -54,7 +54,8 @@
                     </button>
                   </span>
                 </div>
-                <input class="form-control input-sm text-monospace st-ltr-value" type="text" ng-model="quickPinState.joinHostHint" aria-label="{{'Optional WAN host:port hint' | translate}}" placeholder="{{'Optional WAN host:port (blank = LAN auto)' | translate}}" spellcheck="false" autocomplete="off" />
+                <input class="form-control input-sm text-monospace st-ltr-value" type="text" ng-model="quickPinState.joinHostHint" aria-label="{{'Optional WAN host:port hint' | translate}}" placeholder="{{'Optional WAN host:port or relay:// (blank = LAN auto)' | translate}}" spellcheck="false" autocomplete="off" style="margin-bottom: 4px;" />
+                <input class="form-control input-sm text-monospace st-ltr-value" type="text" ng-model="quickPinState.joinDeviceID" aria-label="{{'Optional Peer Device ID for WAN/Relay lookup' | translate}}" placeholder="{{'Optional Peer Device ID for WAN/Relay lookup' | translate}}" spellcheck="false" autocomplete="off" />
               </div>
             </div>
             <p class="text-success small" style="margin: 6px 0 0;" ng-if="quickPinState.message" role="status">{{quickPinState.message}}</p>

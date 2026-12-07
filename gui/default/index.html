@@ -913,6 +913,9 @@
                     <button ng-if="folder.paused" type="button" class="btn btn-xs btn-default" ng-click="setFolderPause(folder.id, false)">
                       <span class="fas fa-play" aria-hidden="true"></span>&nbsp;<span translate>Resume</span>
                     </button>
+                    <button type="button" class="btn btn-xs btn-default" ng-if="quickLock.role !== 'viewer'" ng-click="cloneExistingFolder(folder)">
+                      <span class="fas fa-copy" aria-hidden="true"></span>&nbsp;<span translate>Clone</span>
+                    </button>
                     <button type="button" class="btn btn-xs btn-default" ng-click="editFolderExisting(folder)">
                       <span class="fas fa-pencil-alt" aria-hidden="true"></span>&nbsp;<span translate>Edit</span>
                     </button>

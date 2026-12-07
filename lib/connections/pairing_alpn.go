@@ -23,6 +23,7 @@ import (
 	"github.com/syncthing/syncthing/lib/backup"
 	"github.com/syncthing/syncthing/lib/config"
 	"github.com/syncthing/syncthing/lib/protocol"
+	"github.com/syncthing/syncthing/lib/relay/client"
 )
 
 const pairMaxFrameBytes = 8192
@@ -167,13 +168,78 @@ func DialAndPairWithTLS(ctx context.Context, baseTLS *tls.Config, addrs []string
 				return resp, nil
 			}
 			lastErr = err
+
+		case strings.HasPrefix(scheme, "relay"):
+			resp, err := runPairClientOverDial(ctx, func(dctx context.Context) (PairStream, tls.ConnectionState, error) {
+				return relayPairDialFunc(dctx, uri, tlsPair, baseTLS.Certificates)
+			}, pin, myID, myName, myAddrs, bundleIDs)
+			if err == nil {
+				return resp, nil
+			}
+			lastErr = err
 		}
 	}
 
 	if lastErr == nil {
-		lastErr = errors.New("could not reach pairing target over QUIC or TCP")
+		lastErr = errors.New("could not reach pairing target over QUIC, TCP, or Relay")
 	}
 	return PairResponse{}, lastErr
+}
+
+var relayPairDialFunc = defaultRelayPairDial
+
+func defaultRelayPairDial(ctx context.Context, uri *url.URL, tlsPair *tls.Config, certs []tls.Certificate) (PairStream, tls.ConnectionState, error) {
+	rawPeer := strings.TrimSpace(uri.Query().Get("peer"))
+	if rawPeer == "" {
+		rawPeer = strings.TrimSpace(uri.Query().Get("deviceID"))
+	}
+	peerID, err := protocol.DeviceIDFromString(rawPeer)
+	if err != nil {
+		return nil, tls.ConnectionState{}, errors.New("relay pairing requires target peer deviceID (?peer=...)")
+	}
+	relayURI := *uri
+	q := relayURI.Query()
+	q.Del("peer")
+	q.Del("deviceID")
+	relayURI.RawQuery = q.Encode()
+
+	inv, err := client.GetInvitationFromRelay(ctx, &relayURI, peerID, certs, 10*time.Second)
+	if err != nil {
+		return nil, tls.ConnectionState{}, err
+	}
+	conn, err := client.JoinSession(ctx, inv)
+	if err != nil {
+		return nil, tls.ConnectionState{}, err
+	}
+	var tc *tls.Conn
+	if inv.ServerSocket {
+		tc = tls.Server(conn, tlsPair)
+	} else {
+		tc = tls.Client(conn, tlsPair)
+	}
+	if err := tc.HandshakeContext(ctx); err != nil {
+		_ = tc.Close()
+		return nil, tls.ConnectionState{}, err
+	}
+	return tc, tc.ConnectionState(), nil
+}
+
+// NormalizePairAddressWithPeer attaches peer=<deviceID> to relay:// URIs when absent.
+func NormalizePairAddressWithPeer(raw string, peerID protocol.DeviceID) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || peerID == protocol.EmptyDeviceID {
+		return trimmed
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || !strings.HasPrefix(strings.ToLower(u.Scheme), "relay") {
+		return trimmed
+	}
+	q := u.Query()
+	if q.Get("peer") == "" && q.Get("deviceID") == "" {
+		q.Set("peer", peerID.String())
+		u.RawQuery = q.Encode()
+	}
+	return u.String()
 }
 
 type pairDialFn func(context.Context) (PairStream, tls.ConnectionState, error)
@@ -281,18 +347,31 @@ func trimUniqueNonEmpty(in []string, max int) []string {
 	if len(in) == 0 {
 		return nil
 	}
-	out := make([]string, 0, min(len(in), max))
+	direct := make([]string, 0, min(len(in), max))
+	relays := make([]string, 0, 2)
 	seen := make(map[string]bool, len(in))
 	for _, s := range in {
 		s = strings.TrimSpace(s)
-		if s == "" || seen[s] || strings.HasPrefix(strings.ToLower(s), "relay://") {
+		if s == "" || seen[s] {
 			continue
 		}
 		seen[s] = true
-		out = append(out, s)
-		if len(out) >= max {
+		if strings.HasPrefix(strings.ToLower(s), "relay://") {
+			if len(relays) < 2 {
+				relays = append(relays, s)
+			}
+			continue
+		}
+		direct = append(direct, s)
+		if len(direct) >= max {
 			break
 		}
 	}
-	return out
+	for _, r := range relays {
+		if len(direct) >= max {
+			break
+		}
+		direct = append(direct, r)
+	}
+	return direct
 }

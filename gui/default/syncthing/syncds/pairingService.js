@@ -14,6 +14,7 @@ angular.module('syncthing.syncds')
             busy: false,
             joinPin: '',
             joinHostHint: '',
+            joinDeviceID: '',
             selectedBundles: {},
             message: '',
             error: ''
@@ -143,6 +144,7 @@ angular.module('syncthing.syncds')
             $http.post('rest/syncds/pair/join', {
                 pin: rawPin,
                 hostHint: ($scope.quickPinState.joinHostHint || '').trim(),
+                deviceID: ($scope.quickPinState.joinDeviceID || '').trim(),
                 bundleIds: bundleIds
             }).then(function (resp) {
                 var d = resp.data || {};

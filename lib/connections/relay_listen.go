@@ -95,10 +95,11 @@ func (t *relayListener) handleInvitations(ctx context.Context, clnt client.Relay
 			}
 
 			var tc *tls.Conn
+			tlsCfg := listenerTLSConfig(t.tlsCfg, "")
 			if inv.ServerSocket {
-				tc = tls.Server(conn, t.tlsCfg)
+				tc = tls.Server(conn, tlsCfg)
 			} else {
-				tc = tls.Client(conn, t.tlsCfg)
+				tc = tls.Client(conn, tlsCfg)
 			}
 
 			err = tlsTimedHandshake(tc)

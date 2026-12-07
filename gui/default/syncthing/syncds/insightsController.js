@@ -38,8 +38,12 @@ angular.module('syncthing.syncds')
         $scope.e2eeWizard = { generatedKey: '', strength: 'none', appliedCount: 0 };
         $scope.conflictsState = { loading: false, items: [], truncated: false, folderFilter: '', busyKey: '', error: '', message: '' };
         $scope.analyticsState = { loading: false, days: 14, data: null, bars: [], error: '' };
+        $scope.deviceRoutesMap = {};
+        $scope.routesBusy = {};
+        $scope.doctorState = { busy: false, report: null, error: '' };
 
         $scope.openDeviceDiagnostics = function (deviceID) {
+            $scope.doctorState = { busy: false, report: null, error: '' };
             $scope.refreshDeviceDiagnostics(deviceID || '');
             syncdsHost.showModal('#deviceDiagnostics');
         };
@@ -56,11 +60,63 @@ angular.module('syncthing.syncds')
                 $scope.diagnosticsState.loading = false;
             });
 
+            SyncDSInsightsService.getDeviceRoutes(deviceID, false).then(function (routeDevices) {
+                var map = {};
+                for (var i = 0; i < routeDevices.length; i++) {
+                    map[routeDevices[i].deviceID] = routeDevices[i];
+                }
+                $scope.deviceRoutesMap = map;
+            });
+
             $scope.portDiagState.loading = true;
             SyncDSInsightsService.getPortDiagnostics().then(function (rep) {
                 $scope.portDiagState.report = rep;
             }).finally(function () {
                 $scope.portDiagState.loading = false;
+            });
+        };
+
+        $scope.probeDeviceRoutes = function (deviceID) {
+            if (!deviceID) { return; }
+            $scope.routesBusy[deviceID] = true;
+            SyncDSInsightsService.getDeviceRoutes(deviceID, true).then(function (routeDevices) {
+                for (var i = 0; i < routeDevices.length; i++) {
+                    $scope.deviceRoutesMap[routeDevices[i].deviceID] = routeDevices[i];
+                }
+            }, function (err) {
+                $scope.diagnosticsState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.routesBusy[deviceID] = false;
+            });
+        };
+
+        $scope.pinDeviceRoute = function (deviceID, address) {
+            if (!deviceID || ($scope.quickLock && $scope.quickLock.role === 'viewer')) { return; }
+            $scope.routesBusy[deviceID] = true;
+            SyncDSInsightsService.pinDeviceRoute(deviceID, address).then(function () {
+                return SyncDSInsightsService.getDeviceRoutes(deviceID, false).then(function (routeDevices) {
+                    for (var i = 0; i < routeDevices.length; i++) {
+                        $scope.deviceRoutesMap[routeDevices[i].deviceID] = routeDevices[i];
+                    }
+                });
+            }, function (err) {
+                $scope.diagnosticsState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.routesBusy[deviceID] = false;
+            });
+        };
+
+        $scope.runConnectionDoctor = function (deviceID) {
+            if ($scope.quickLock && $scope.quickLock.role === 'viewer') { return; }
+            $scope.doctorState.busy = true;
+            $scope.doctorState.error = '';
+            SyncDSInsightsService.runConnectionDoctor(deviceID || '').then(function (rep) {
+                $scope.doctorState.report = rep;
+                $scope.refreshDeviceDiagnostics(deviceID || '');
+            }, function (err) {
+                $scope.doctorState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.doctorState.busy = false;
             });
         };
 

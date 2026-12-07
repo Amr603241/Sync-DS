@@ -35,6 +35,8 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/fs/browse", s.getSyncDSFSBrowse)                 // [path]
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/transfers/live", s.getSyncDSTransfersLive)       // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/bundles", s.getSyncDSBundles)                    // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/devices/routes", s.getSyncDSDeviceRoutes)        // [device, probe]
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/fs/suggest-path", s.getSyncDSFSSuggestPath)      // [name]
 	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/lock", s.getNoAuthLockStatus)                    // -
 
 	// POST handlers
@@ -66,6 +68,8 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/bundles/share", s.postSyncDSBundlesShare)                  // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/devices/upgrade-link", s.postSyncDSDeviceUpgradeLink)      // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/devices/benchmark", s.postSyncDSDeviceBenchmark)           // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/devices/pin-route", s.postSyncDSDevicePinRoute)            // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/diagnostics/auto-fix", s.postSyncDSDiagnosticsAutoFix)     // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock", s.postNoAuthUnlock)                               // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock/reset-pin", s.postNoAuthUnlockResetPIN)             // -
 

@@ -129,13 +129,33 @@ angular.module('syncthing.syncds')
                 if (!currentFolder) {
                     return;
                 }
+                currentFolder._e2eeRecommended = false;
+                currentFolder.autoTunePuller = true;
                 switch (templateId) {
+                    case 'encrypted-vault':
+                        currentFolder.type = 'sendreceive';
+                        setDefaultsForFolderType();
+                        currentFolder._e2eeRecommended = true;
+                        if (currentFolder._guiVersioning) {
+                            currentFolder._guiVersioning.selector = 'simple';
+                            currentFolder._guiVersioning.simpleKeep = currentFolder._guiVersioning.simpleKeep || 5;
+                        }
+                        break;
                     case 'backup-send':
                         currentFolder.type = 'sendonly';
                         setDefaultsForFolderType();
                         if (currentFolder._guiVersioning) {
                             currentFolder._guiVersioning.selector = 'simple';
                             currentFolder._guiVersioning.simpleKeep = currentFolder._guiVersioning.simpleKeep || 5;
+                        }
+                        break;
+                    case 'media-photos':
+                        currentFolder.type = 'sendreceive';
+                        setDefaultsForFolderType();
+                        currentFolder.fsWatcherDelayS = 10;
+                        if (currentFolder._guiVersioning) {
+                            currentFolder._guiVersioning.selector = 'trashcan';
+                            currentFolder._guiVersioning.trashcanClean = currentFolder._guiVersioning.trashcanClean || 30;
                         }
                         break;
                     case 'mirror-receive':

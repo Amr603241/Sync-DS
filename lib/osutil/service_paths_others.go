@@ -17,3 +17,8 @@ func EnsureServiceDirectoryPermissions(dirPath string) error {
 	}
 	return os.MkdirAll(dirPath, 0o700)
 }
+
+// EnsureSyncDSFirewallRules is a no-op on non-Windows systems.
+func EnsureSyncDSFirewallRules(_ string) error {
+	return nil
+}

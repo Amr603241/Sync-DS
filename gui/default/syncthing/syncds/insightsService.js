@@ -10,6 +10,32 @@ angular.module('syncthing.syncds')
                 });
             },
 
+            getDeviceRoutes: function (deviceID, probe) {
+                var params = {};
+                if (deviceID) { params.device = deviceID; }
+                if (probe) { params.probe = '1'; }
+                return $http.get(urlbase + '/syncds/devices/routes', { params: params }).then(function (resp) {
+                    return (resp.data && resp.data.devices) || [];
+                });
+            },
+
+            pinDeviceRoute: function (deviceID, address) {
+                return $http.post(urlbase + '/syncds/devices/pin-route', {
+                    deviceID: deviceID,
+                    address: address || ''
+                }).then(function (resp) {
+                    return resp.data || {};
+                });
+            },
+
+            runConnectionDoctor: function (deviceID) {
+                return $http.post(urlbase + '/syncds/diagnostics/auto-fix', {
+                    deviceID: deviceID || ''
+                }).then(function (resp) {
+                    return resp.data || {};
+                });
+            },
+
             getActivityFeed: function (limit) {
                 return $http.get(urlbase + '/system/activity', { params: { limit: limit || 60 } }).then(function (resp) {
                     return (resp.data && resp.data.items) || [];
