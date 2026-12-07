@@ -1,7 +1,7 @@
 <modal id="editFolder" status="default" icon="{{editFolderModalIcon()}}" heading="{{editFolderModalTitle()}}" large="yes" closeable="yes">
   <div class="modal-body">
     <form role="form" name="folderEditor">
-      <ul class="nav nav-tabs" ng-init="loadFormIntoScope(folderEditor)" ng-show="editingFolderExisting() || editingFolderDefaults() || folderWizardAdvanced">
+      <ul class="nav nav-tabs st-segmented-tabs" ng-init="loadFormIntoScope(folderEditor)" ng-show="editingFolderExisting() || editingFolderDefaults() || folderWizardAdvanced">
         <li ng-class="{disabled: isFolderTabDisabled('general')}">
           <a
             ng-attr-data-toggle="{{isFolderTabDisabled('general') ? undefined : 'tab'}}"

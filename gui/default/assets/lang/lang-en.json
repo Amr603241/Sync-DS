@@ -1112,5 +1112,7 @@
     "Optional (4-12 digits)…": "Optional (4-12 digits)…",
     "Reset PIN & Unlock": "Reset PIN & Unlock",
     "Or clear the Quick Lock PIN from a terminal on the host machine:": "Or clear the Quick Lock PIN from a terminal on the host machine:",
-    "Forgot Current PIN or Password? Reset locally on the host with": "Forgot Current PIN or Password? Reset locally on the host with"
+    "Forgot Current PIN or Password? Reset locally on the host with": "Forgot Current PIN or Password? Reset locally on the host with",
+    "Auto-Tune": "Auto-Tune",
+    "Open Tool": "Open Tool"
 }

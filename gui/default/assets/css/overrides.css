@@ -679,12 +679,15 @@ button.panel-heading[aria-expanded="true"] {
 
 .st-telemetry-card {
     background-color: var(--st-bg-surface);
-    border: 1px solid var(--st-border);
-    border-radius: var(--st-radius-md);
-    padding: 12px 14px;
-    box-shadow: var(--st-shadow-sm);
+    border: 1px solid var(--st-border-subtle);
+    border-radius: var(--st-radius-lg, 14px);
+    padding: 13px 15px;
+    box-shadow: var(--st-shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     min-width: 0;
     width: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
     text-align: start;
     appearance: none;
     transition: border-color var(--st-transition), box-shadow var(--st-transition);
@@ -761,7 +764,9 @@ button.st-telemetry-card:focus-visible,
 }
 
 .st-telemetry-meta {
-    margin-top: 3px;
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px solid var(--st-border-subtle);
     font-size: 12px;
     color: var(--st-text-muted);
     white-space: nowrap;
@@ -1330,6 +1335,86 @@ label {
     font-weight: 600;
 }
 
+/* Modern Segmented Pill Tabs inside Modals */
+.nav-tabs.st-segmented-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 5px;
+    margin-bottom: 4px;
+    background-color: var(--st-bg-surface-alt);
+    border: 1px solid var(--st-border-subtle);
+    border-radius: var(--st-radius-md);
+    width: 100%;
+    max-width: 100%;
+}
+
+.nav-tabs.st-segmented-tabs > li {
+    flex: 0 1 auto;
+    margin-bottom: 0;
+}
+
+.nav-tabs.st-segmented-tabs > li > a {
+    border: 1px solid transparent;
+    border-radius: var(--st-radius-sm);
+    padding: 7px 12px;
+    min-height: 34px;
+    font-size: 0.92em;
+    font-weight: 500;
+    line-height: 1.25;
+    white-space: nowrap;
+    color: var(--st-text-muted);
+    transition: background-color var(--st-transition), color var(--st-transition), border-color var(--st-transition), box-shadow var(--st-transition);
+}
+
+.nav-tabs.st-segmented-tabs > li > a:hover,
+.nav-tabs.st-segmented-tabs > li > a:focus-visible {
+    background-color: var(--st-bg-hover);
+    border-color: transparent;
+    color: var(--st-text-primary);
+}
+
+.nav-tabs.st-segmented-tabs > li.active > a,
+.nav-tabs.st-segmented-tabs > li.active > a:hover,
+.nav-tabs.st-segmented-tabs > li.active > a:focus {
+    background-color: var(--st-bg-surface);
+    border: 1px solid var(--st-border);
+    border-bottom-color: var(--st-border);
+    color: var(--st-accent);
+    font-weight: 600;
+    box-shadow: var(--st-shadow-sm);
+}
+
+.nav-tabs.st-segmented-tabs > li > a .badge {
+    font-size: 0.78em;
+    padding: 2px 6px;
+    font-variant-numeric: tabular-nums;
+    background-color: var(--st-bg-hover);
+    color: var(--st-text-secondary);
+}
+
+.nav-tabs.st-segmented-tabs > li.active > a .badge {
+    background-color: var(--st-accent-soft);
+    color: var(--st-accent);
+}
+
+.st-advanced-accordion .panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: background-color var(--st-transition);
+}
+
+.st-advanced-accordion .panel-heading:hover {
+    background-color: var(--st-bg-hover);
+}
+
+.st-advanced-accordion .panel-title {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .tab-content {
     padding-top: 14px;
 }
@@ -1766,6 +1851,40 @@ html[dir="rtl"] h5 {
         background-color: var(--st-accent-soft);
         border-color: var(--st-accent);
         border-bottom-color: var(--st-accent);
+    }
+
+    .nav-tabs.st-segmented-tabs {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scroll-snap-type: x proximity;
+        scrollbar-width: thin;
+        padding: 4px;
+        gap: 4px;
+    }
+
+    .nav-tabs.st-segmented-tabs > li {
+        flex: 0 0 auto;
+        scroll-snap-align: start;
+    }
+
+    .nav-tabs.st-segmented-tabs > li > a {
+        min-height: 36px;
+        padding: 6px 11px;
+        font-size: 13px;
+        border: 1px solid transparent;
+        background-color: transparent;
+    }
+
+    .nav-tabs.st-segmented-tabs > li.active > a,
+    .nav-tabs.st-segmented-tabs > li.active > a:hover,
+    .nav-tabs.st-segmented-tabs > li.active > a:focus {
+        background-color: var(--st-bg-surface);
+        border-color: var(--st-border);
+        border-bottom-color: var(--st-border);
+        color: var(--st-accent);
     }
 
     .btn,

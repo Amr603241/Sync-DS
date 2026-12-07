@@ -1112,5 +1112,7 @@
     "Optional (4-12 digits)…": "اختياري (4-12 رقماً)…",
     "Reset PIN & Unlock": "إعادة تعيين الرمز وفتح القفل",
     "Or clear the Quick Lock PIN from a terminal on the host machine:": "أو امسح رمز القفل السريع من الطرفية على الجهاز المضيف:",
-    "Forgot Current PIN or Password? Reset locally on the host with": "هل نسيت رمز PIN الحالي أو كلمة المرور؟ يمكنك إعادة التعيين محلياً عبر:"
+    "Forgot Current PIN or Password? Reset locally on the host with": "هل نسيت رمز PIN الحالي أو كلمة المرور؟ يمكنك إعادة التعيين محلياً عبر:",
+    "Auto-Tune": "ضبط تلقائي",
+    "Open Tool": "فتح الأداة"
 }

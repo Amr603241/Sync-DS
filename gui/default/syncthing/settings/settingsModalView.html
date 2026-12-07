@@ -1,28 +1,24 @@
 <modal id="settings" status="default" icon="fas fa-cog" heading="{{'Settings' | translate}}" large="yes" closeable="yes">
   <div class="modal-body">
     <form role="form" name="settingsEditor">
-      <ul class="nav nav-tabs">
-        <li class="active"><a data-toggle="tab" href="#settings-general"><span class="fas fa-cog"></span> <span translate>General</span></a></li>
-        <li><a data-toggle="tab" href="#settings-gui"><span class="fas fa-desktop"></span> <span translate>GUI</span></a></li>
-        <li><a data-toggle="tab" href="#settings-connections"><span class="fas fa-sitemap"></span> <span translate>Connections</span></a></li>
-        <li><a data-toggle="tab" href="#settings-background"><span class="fas fa-shield-alt"></span> <span translate>Background &amp; Startup</span></a></li>
-        <li><a data-toggle="tab" href="#settings-backup" ng-click="refreshBackupSnapshots()"><span class="fas fa-archive"></span> <span translate>Backup &amp; Recovery</span></a></li>
+      <ul class="nav nav-tabs st-segmented-tabs">
+        <li class="active"><a data-toggle="tab" href="#settings-general"><span class="fas fa-cog" aria-hidden="true"></span><span translate>General</span></a></li>
+        <li><a data-toggle="tab" href="#settings-gui"><span class="fas fa-desktop" aria-hidden="true"></span><span translate>GUI</span></a></li>
+        <li><a data-toggle="tab" href="#settings-connections"><span class="fas fa-sitemap" aria-hidden="true"></span><span translate>Connections</span></a></li>
+        <li><a data-toggle="tab" href="#settings-background"><span class="fas fa-shield-alt" aria-hidden="true"></span><span translate>Background &amp; Startup</span></a></li>
+        <li><a data-toggle="tab" href="#settings-backup" ng-click="refreshBackupSnapshots()"><span class="fas fa-archive" aria-hidden="true"></span><span translate>Backup &amp; Recovery</span></a></li>
         <li>
           <a data-toggle="tab" href="#settings-ignored-devices">
-            <span class="fas fa-laptop"></span>
-            &nbsp;
+            <span class="fas fa-laptop" aria-hidden="true"></span>
             <span translate>Ignored Devices</span>
-            &nbsp;
-            <span class="badge">{{ tmpRemoteIgnoredDevices.length }}</span>
+            <span class="badge st-tabular">{{ tmpRemoteIgnoredDevices.length }}</span>
           </a>
         </li>
         <li>
           <a data-toggle="tab" href="#settings-ignored-folders">
-            <span class="fas fa-folder"></span>
-            &nbsp;
+            <span class="fas fa-folder" aria-hidden="true"></span>
             <span translate>Ignored Folders</span>
-            &nbsp;
-            <span class="badge">{{ ignoredFoldersCountTmpConfig() }}</span>
+            <span class="badge st-tabular">{{ ignoredFoldersCountTmpConfig() }}</span>
           </a>
         </li>
       </ul>

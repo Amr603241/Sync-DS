@@ -862,8 +862,10 @@
           </h4>
           <div class="st-entity-grid" id="folders-{{ $index }}">
             <div class="st-entity-card st-folder-card" ng-repeat="folder in groupedFolders" ng-show="matchesFolderFilter(folder)">
-              <div class="st-entity-progress-line" ng-show="folderStatus(folder) == 'syncing' || (folderStatus(folder) == 'scanning' && scanProgress[folder.id] != undefined)">
-                <div class="st-entity-progress-fill" ng-attr-style="width: {{folderStatus(folder) == 'syncing' ? (syncPercentage(folder.id) | percent) : (scanPercentage(folder.id) | percent)}}"></div>
+              <div class="st-entity-progress-line">
+                <div class="st-entity-progress-fill"
+                     ng-class="{'is-ok': folderStatus(folder) == 'idle', 'is-warn': folderClass(folder) == 'warning' || folderClass(folder) == 'danger', 'is-paused': folder.paused}"
+                     ng-attr-style="width: {{folder.paused ? '100%' : (folderStatus(folder) == 'syncing' ? (syncPercentage(folder.id) | percent) : (folderStatus(folder) == 'scanning' && scanProgress[folder.id] != undefined ? (scanPercentage(folder.id) | percent) : '100%'))}}"></div>
               </div>
               <div class="st-entity-card-body">
                 <div class="st-entity-card-head">
@@ -886,10 +888,11 @@
                   </div>
                 </div>
 
-                <div class="st-entity-metrics st-tabular" ng-if="!folder.paused">
-                  <span><span class="far fa-copy" aria-hidden="true"></span>&nbsp;{{model[folder.id].localFiles | alwaysNumber | localeNumber}} <span translate>files</span></span>
-                  <span class="st-ltr-value"><span class="far fa-hdd" aria-hidden="true"></span>&nbsp;~{{model[folder.id].localBytes | binary}}B</span>
+                <div class="st-entity-metrics st-tabular">
+                  <span ng-if="!folder.paused"><span class="far fa-copy" aria-hidden="true"></span>&nbsp;{{model[folder.id].localFiles | alwaysNumber | localeNumber}} <span translate>files</span></span>
+                  <span ng-if="!folder.paused" class="st-ltr-value"><span class="far fa-hdd" aria-hidden="true"></span>&nbsp;~{{model[folder.id].localBytes | binary}}B</span>
                   <span><span class="fas fa-share-alt" aria-hidden="true"></span>&nbsp;{{otherDevices(folder.devices).length}} <span translate>Devices</span></span>
+                  <span class="st-metric-chip" ng-if="folder.autoTunePuller"><span class="fas fa-bolt text-primary" aria-hidden="true"></span>&nbsp;<span translate>Auto-Tune</span></span>
                   <span class="label label-success" ng-if="folderActionToast[folder.id]">{{folderActionToast[folder.id]}}</span>
                 </div>
 
@@ -1317,16 +1320,20 @@
             </h4>
             <div class="st-entity-grid" id="devices-{{ $index }}">
               <div class="st-entity-card st-device-card" ng-repeat="deviceCfg in groupedDevices" ng-show="matchesDeviceFilter(deviceCfg)">
-                <div class="st-entity-progress-line" ng-show="deviceStatus(deviceCfg) == 'syncing'">
-                  <div class="st-entity-progress-fill" ng-attr-style="width: {{completion[deviceCfg.deviceID]._total | percent}}"></div>
+                <div class="st-entity-progress-line">
+                  <div class="st-entity-progress-fill"
+                       ng-class="{'is-ok': connections[deviceCfg.deviceID].connected && deviceStatus(deviceCfg) != 'syncing', 'is-warn': deviceLinkKind(deviceCfg) === 'relay', 'is-paused': deviceCfg.paused}"
+                       ng-attr-style="width: {{deviceStatus(deviceCfg) == 'syncing' ? (completion[deviceCfg.deviceID]._total | percent) : (connections[deviceCfg.deviceID].connected ? '100%' : '0%')}}"></div>
                 </div>
                 <div class="st-entity-card-body">
                   <div class="st-entity-card-head">
                     <div class="st-entity-ident">
-                      <identicon class="panel-icon" data-value="deviceCfg.deviceID"></identicon>
+                      <div class="st-entity-type-icon" aria-hidden="true">
+                        <identicon class="panel-icon" data-value="deviceCfg.deviceID"></identicon>
+                      </div>
                       <div class="st-entity-titles">
                         <h4 class="st-entity-title">{{deviceName(deviceCfg)}}</h4>
-                        <div class="st-entity-sub st-ltr-value">{{deviceShortID(deviceCfg.deviceID)}}</div>
+                        <div class="st-entity-sub st-ltr-value st-tabular">{{deviceShortID(deviceCfg.deviceID)}}</div>
                       </div>
                     </div>
                     <div class="text-{{deviceClass(deviceCfg)}}" style="flex-shrink: 0; text-align: end;" ng-switch="deviceStatus(deviceCfg)">
@@ -1350,6 +1357,7 @@
                       <span translate>Sync Status</span>: {{completion[deviceCfg.deviceID]._total | percent}}
                     </span>
                     <span><span class="far fa-folder" aria-hidden="true"></span>&nbsp;{{deviceFolders(deviceCfg).length}} <span translate>Folders</span></span>
+                    <span class="st-metric-chip" ng-if="deviceCfg.compression === 'auto'"><span class="fas fa-compress text-info" aria-hidden="true"></span>&nbsp;<span translate>Smart Auto</span></span>
                   </div>
 
                   <div class="st-entity-actions">
@@ -1573,9 +1581,13 @@
                 <span ng-if="!auditState.chainValid" translate>Chain Tamper Detected</span>
               </span>
             </div>
-            <div>
+            <div class="st-tool-card-body">
               <strong translate>Security Audit Trail</strong>
               <p class="text-muted small" style="margin: 4px 0 0;" translate>Verify SHA-256 tamper-evident audit log</p>
+            </div>
+            <div class="st-tool-card-footer">
+              <span translate>Open Tool</span>
+              <span class="fas fa-external-link-alt" aria-hidden="true"></span>
             </div>
           </button>
 
@@ -1586,31 +1598,43 @@
                 {{(conflictsState.items && conflictsState.items.length) || 0}}
               </span>
             </div>
-            <div>
+            <div class="st-tool-card-body">
               <strong translate>Conflict Manager</strong>
               <p class="text-muted small" style="margin: 4px 0 0;" translate>Review and resolve .sync-conflict files</p>
+            </div>
+            <div class="st-tool-card-footer">
+              <span translate>Open Tool</span>
+              <span class="fas fa-external-link-alt" aria-hidden="true"></span>
             </div>
           </button>
 
           <button type="button" class="st-tool-card" ng-click="openAnalyticsModal()">
             <div class="st-tool-card-head">
               <span class="st-tool-card-icon"><span class="fas fa-chart-bar" aria-hidden="true"></span></span>
-              <span class="label label-info" translate>30d</span>
+              <span class="label label-info st-tabular" translate>30d</span>
             </div>
-            <div>
+            <div class="st-tool-card-body">
               <strong translate>Sync Analytics</strong>
               <p class="text-muted small" style="margin: 4px 0 0;" translate>View transfer charts and disk guard pruner</p>
+            </div>
+            <div class="st-tool-card-footer">
+              <span translate>Open Tool</span>
+              <span class="fas fa-external-link-alt" aria-hidden="true"></span>
             </div>
           </button>
 
           <button type="button" class="st-tool-card" ng-click="showSettings('#settings-backup')">
             <div class="st-tool-card-head">
               <span class="st-tool-card-icon"><span class="fas fa-archive" aria-hidden="true"></span></span>
-              <span class="label label-default">.stbackup</span>
+              <span class="label label-default st-ltr-value">.stbackup</span>
             </div>
-            <div>
+            <div class="st-tool-card-body">
               <strong translate>Backup &amp; Recovery</strong>
               <p class="text-muted small" style="margin: 4px 0 0;" translate>Export encrypted config or restore snapshots</p>
+            </div>
+            <div class="st-tool-card-footer">
+              <span translate>Open Tool</span>
+              <span class="fas fa-external-link-alt" aria-hidden="true"></span>
             </div>
           </button>
 
@@ -1622,9 +1646,13 @@
                 <span ng-if="!quickLock.pinConfigured" translate>Not Configured</span>
               </span>
             </div>
-            <div>
+            <div class="st-tool-card-body">
               <strong translate>Quick Lock &amp; Remote Alerts</strong>
               <p class="text-muted small" style="margin: 4px 0 0;" translate>Configure Admin/Viewer PIN RBAC, Telegram, Webhook, and SMTP alerts.</p>
+            </div>
+            <div class="st-tool-card-footer">
+              <span translate>Open Tool</span>
+              <span class="fas fa-external-link-alt" aria-hidden="true"></span>
             </div>
           </button>
 
@@ -1633,9 +1661,13 @@
               <span class="st-tool-card-icon"><span class="fas fa-server" aria-hidden="true"></span></span>
               <span class="label label-primary st-ltr-value">{{daemonStatus.mode || 'standard'}}</span>
             </div>
-            <div>
+            <div class="st-tool-card-body">
               <strong translate>Background &amp; Startup</strong>
               <p class="text-muted small" style="margin: 4px 0 0;" translate>Manage Windows background service, System Tray, and Firewall health.</p>
+            </div>
+            <div class="st-tool-card-footer">
+              <span translate>Open Tool</span>
+              <span class="fas fa-external-link-alt" aria-hidden="true"></span>
             </div>
           </button>
         </div>
