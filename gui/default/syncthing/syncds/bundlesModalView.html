@@ -1,0 +1,85 @@
+<modal id="bundlesModal" status="default" icon="fas fa-cubes" heading="{{'Smart Folder Bundles & 1-Click Share' | translate}}" large="yes" closeable="yes">
+  <div class="modal-body">
+    <p class="help-block small" translate>
+      Group multiple work or project folders into a named Smart Bundle, then share all member folders with any device in one click.
+    </p>
+
+    <div class="alert alert-success small" ng-if="bundlesState.msg" role="status">{{bundlesState.msg}}</div>
+    <div class="alert alert-danger small" ng-if="bundlesState.error" role="alert">{{bundlesState.error}}</div>
+
+    <!-- Create / Update Bundle -->
+    <div class="st-persistence-card" style="margin-bottom: 12px;">
+      <div class="row">
+        <div class="col-md-6 form-group">
+          <label for="bundleNameInput" translate>Bundle Name</label>
+          <input id="bundleNameInput" class="form-control input-sm" type="text" ng-model="bundlesState.draft.name" placeholder="{{'e.g. Accounting Bundle' | translate}}" />
+        </div>
+        <div class="col-md-6 form-group">
+          <label for="bundleCompressionSelect" translate>Default Compression</label>
+          <select id="bundleCompressionSelect" class="form-control input-sm" ng-model="bundlesState.draft.compression">
+            <option value="auto" translate>Smart Auto</option>
+            <option value="metadata" translate>Metadata Only</option>
+            <option value="always" translate>All Data</option>
+            <option value="never" translate>Off</option>
+          </select>
+        </div>
+      </div>
+      <label translate>Include Folders</label>
+      <div class="st-quick-share-grid" style="margin-bottom: 8px;">
+        <label class="st-quick-share-pill" ng-repeat="f in folderList() track by f.id">
+          <input type="checkbox" ng-model="bundlesState.draft.folders[f.id]" />
+          <span>{{f.label || f.id}}</span>
+        </label>
+      </div>
+      <button type="button" class="btn btn-sm btn-primary" ng-disabled="bundlesState.saving || !bundlesState.draft.name || quickLock.role === 'viewer'" ng-click="saveFolderBundle()">
+        <span class="fas fa-plus" aria-hidden="true"></span>&nbsp;<span translate>Save Smart Bundle</span>
+      </button>
+    </div>
+
+    <!-- Existing Bundles + 1-Click Share -->
+    <div ng-if="bundlesState.bundles.length > 0">
+      <div class="st-persistence-card" style="margin-bottom: 10px;" ng-if="otherDevices().length > 0">
+        <label translate>Select Target Devices for 1-Click Share</label>
+        <div class="st-quick-share-grid">
+          <label class="st-quick-share-pill" ng-repeat="dev in otherDevices() track by dev.deviceID">
+            <input type="checkbox" ng-model="bundlesState.shareDeviceIDs[dev.deviceID]" />
+            <identicon class="st-discovery-identicon" data-value="dev.deviceID"></identicon>
+            <span>{{deviceName(dev)}}</span>
+          </label>
+        </div>
+      </div>
+
+      <table class="table table-condensed table-striped small">
+        <thead>
+          <tr>
+            <th translate>Bundle</th>
+            <th translate>Folders</th>
+            <th class="text-right" translate>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr ng-repeat="b in bundlesState.bundles track by b.id">
+            <td><strong>{{b.name}}</strong> <code class="st-ltr-value">{{b.id}}</code></td>
+            <td><span class="badge st-tabular">{{b.folderIds.length}}</span> {{b.folderIds.join(', ')}}</td>
+            <td class="text-right">
+              <button type="button" class="btn btn-xs btn-primary" ng-disabled="bundlesState.saving || quickLock.role === 'viewer'" ng-click="shareFolderBundle(b.id)">
+                <span class="fas fa-share-alt" aria-hidden="true"></span>&nbsp;<span translate>Share Bundle</span>
+              </button>
+              <button type="button" class="btn btn-xs btn-default" ng-disabled="quickLock.role === 'viewer'" ng-click="deleteFolderBundle(b.id)" aria-label="{{'Remove' | translate}}">
+                <span class="fas fa-trash-alt" aria-hidden="true"></span>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-muted small" ng-if="!bundlesState.loading && bundlesState.bundles.length === 0" translate>
+      No Smart Folder Bundles created yet.
+    </p>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+      <span class="fas fa-times" aria-hidden="true"></span>&nbsp;<span translate>Close</span>
+    </button>
+  </div>
+</modal>

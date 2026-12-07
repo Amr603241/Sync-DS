@@ -23,6 +23,44 @@
       <div class="tab-content">
         <div id="device-general" class="tab-pane in active">
 
+          <div ng-if="editingDeviceNew()" class="st-quick-pin-card">
+            <div class="st-quick-pin-grid">
+              <div class="st-quick-pin-col">
+                <div class="st-quick-pin-head">
+                  <span class="fas fa-key text-primary" aria-hidden="true"></span>&nbsp;<strong translate>6-Digit Quick Pair PIN</strong>
+                </div>
+                <p class="help-block small" translate>Generate a temporary 6-digit PIN (valid 5 min) on this device, or enter the PIN shown on your other device.</p>
+                <div ng-if="!quickPinState.active">
+                  <button type="button" class="btn btn-sm btn-primary" ng-disabled="quickPinState.busy || quickLock.role === 'viewer'" ng-click="generateQuickPairPIN()">
+                    <span class="fas fa-bolt" aria-hidden="true"></span>&nbsp;<span translate>Generate 6-Digit PIN</span>
+                  </button>
+                </div>
+                <div ng-if="quickPinState.active" class="st-quick-pin-active">
+                  <div class="st-quick-pin-code st-ltr-value st-tabular">{{formatQuickPinDisplay(quickPinState.pin)}}</div>
+                  <div class="small text-muted st-tabular">
+                    <span translate>Expires in</span> <span class="st-ltr-value">{{quickPinState.ttlSeconds}}s</span>
+                    <span ng-if="quickPinState.wanHint"> &middot; <code class="st-ltr-value">{{quickPinState.wanHint}}</code></span>
+                  </div>
+                  <button type="button" class="btn btn-xs btn-default" style="margin-top: 6px;" ng-click="revokeQuickPairPIN()" translate>Cancel PIN</button>
+                </div>
+              </div>
+              <div class="st-quick-pin-col">
+                <label for="joinQuickPinInput" translate>Enter Peer's 6-Digit PIN</label>
+                <div class="input-group input-group-sm" style="margin-bottom: 6px;">
+                  <input id="joinQuickPinInput" class="form-control text-monospace st-ltr-value" type="text" inputmode="numeric" maxlength="7" ng-model="quickPinState.joinPin" placeholder="482915" autocomplete="off" />
+                  <span class="input-group-btn">
+                    <button type="button" class="btn btn-success" ng-disabled="quickPinState.busy || !quickPinState.joinPin" ng-click="joinWithQuickPairPIN()">
+                      <span class="fas fa-link" aria-hidden="true"></span>&nbsp;<span translate>Pair Now</span>
+                    </button>
+                  </span>
+                </div>
+                <input class="form-control input-sm text-monospace st-ltr-value" type="text" ng-model="quickPinState.joinHostHint" aria-label="{{'Optional WAN host:port hint' | translate}}" placeholder="{{'Optional WAN host:port (blank = LAN auto)' | translate}}" spellcheck="false" autocomplete="off" />
+              </div>
+            </div>
+            <p class="text-success small" style="margin: 6px 0 0;" ng-if="quickPinState.message" role="status">{{quickPinState.message}}</p>
+            <p class="text-danger small" style="margin: 6px 0 0;" ng-if="quickPinState.error" role="alert">{{quickPinState.error}}</p>
+          </div>
+
           <div ng-if="editingDeviceNew()" class="st-profile-import-bar">
             <input id="profileFileInput" type="file" accept=".json,.syncthing-profile.json" class="sr-only" onchange="angular.element(this).scope().onProfileFileSelected(this)" />
             <div class="st-invite-paste-block">
@@ -224,6 +262,7 @@
                 <div class="form-group">
                   <label translate for="newCompression">Compression</label>
                   <select id="newCompression" class="form-control" ng-model="currentDevice.compression">
+                    <option value="auto" translate>Smart Auto</option>
                     <option value="always" translate>All Data</option>
                     <option value="metadata" translate>Metadata Only</option>
                     <option value="never" translate>Off</option>
@@ -347,6 +386,7 @@
               <div class="form-group">
                 <label translate for="compression">Compression</label>
                 <select id="compression" class="form-control" ng-model="currentDevice.compression">
+                  <option value="auto" translate>Smart Auto</option>
                   <option value="always" translate>All Data</option>
                   <option value="metadata" translate>Metadata Only</option>
                   <option value="never" translate>Off</option>

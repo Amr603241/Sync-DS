@@ -1,0 +1,89 @@
+<modal id="folderPickerModal" status="default" icon="fas fa-folder-open" heading="{{'Visual Folder Picker & Smart Inspector' | translate}}" large="yes" closeable="yes">
+  <div class="modal-body">
+    <div class="alert alert-info small" ng-if="fsPicker.dropHint" role="status">
+      <span class="fas fa-mouse-pointer" aria-hidden="true"></span>&nbsp;
+      <span translate translate-value-name="{{fsPicker.dropHint}}">Dropped folder "{{name}}" — confirm its exact local path below to start syncing.</span>
+    </div>
+
+    <!-- Drives & Quick Bookmarks -->
+    <div class="st-picker-bars">
+      <div class="btn-group btn-group-xs" role="group" aria-label="{{'System Drives' | translate}}">
+        <button type="button" class="btn btn-default" ng-repeat="r in fsPicker.roots track by r.path" ng-click="browseFolderPath(r.path)">
+          <span class="fas fa-hdd" aria-hidden="true"></span>&nbsp;<span class="st-ltr-value">{{r.name}}</span>
+        </button>
+      </div>
+      <div class="btn-group btn-group-xs" role="group" aria-label="{{'Quick Folders' | translate}}">
+        <button type="button" class="btn btn-default" ng-repeat="bm in fsPicker.bookmarks track by bm.path" ng-click="browseFolderPath(bm.path)">
+          <span class="fas fa-bookmark" aria-hidden="true"></span>&nbsp;<span>{{bm.name}}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Path Navigation Bar -->
+    <div class="input-group input-group-sm" style="margin: 10px 0;">
+      <span class="input-group-btn">
+        <button type="button" class="btn btn-default" ng-disabled="!fsPicker.currentPath" ng-click="browseFolderPath(fsPicker.parentPath)" aria-label="{{'Parent folder' | translate}}">
+          <span class="fas fa-level-up-alt" aria-hidden="true"></span>&nbsp;<span translate>Up</span>
+        </button>
+      </span>
+      <input type="text" class="form-control text-monospace st-ltr-value" ng-model="fsPicker.currentPath" aria-label="{{'Current folder path' | translate}}" placeholder="{{'Select a drive or shortcut above…' | translate}}" />
+      <span class="input-group-btn">
+        <button type="button" class="btn btn-default" ng-disabled="!fsPicker.currentPath" ng-click="browseFolderPath(fsPicker.currentPath)" translate>Open</button>
+      </span>
+    </div>
+
+    <div class="alert alert-danger small" ng-if="fsPicker.error" role="alert">{{fsPicker.error}}</div>
+
+    <!-- Directory Browser List -->
+    <div class="st-picker-list">
+      <div ng-if="fsPicker.loading" class="text-center text-muted small" style="padding: 18px;">
+        <span class="fas fa-spinner fa-spin" aria-hidden="true"></span>&nbsp;<span translate>Loading folders…</span>
+      </div>
+      <button type="button" class="st-picker-entry" ng-repeat="entry in fsPicker.entries track by entry.path" ng-click="browseFolderPath(entry.path)" ng-if="!fsPicker.loading">
+        <span class="fas fa-folder text-warning" aria-hidden="true"></span>
+        <span class="st-picker-entry-name">{{entry.name}}</span>
+        <span class="label label-success" ng-if="entry.alreadyConfigured" translate>Already Syncing</span>
+      </button>
+      <div class="text-muted small text-center" style="padding: 14px;" ng-if="!fsPicker.loading && fsPicker.currentPath && fsPicker.entries.length === 0" translate>
+        No subfolders inside this directory.
+      </div>
+    </div>
+
+    <!-- Live Folder Preview & Smart Auto-Ignore -->
+    <div class="st-persistence-card" ng-if="fsPicker.currentPath" style="margin-top: 12px;">
+      <div class="st-surface-card-head" style="margin-bottom: 6px;">
+        <strong><span class="fas fa-chart-pie text-primary" aria-hidden="true"></span>&nbsp;<span translate>Folder Preview &amp; Smart Auto-Ignore</span></strong>
+        <span class="label label-info st-ltr-value" ng-if="fsPicker.preview.storageClass">{{fsPicker.preview.storageClass | uppercase}}</span>
+      </div>
+      <div ng-if="fsPicker.inspecting" class="small text-muted">
+        <span class="fas fa-spinner fa-spin" aria-hidden="true"></span>&nbsp;<span translate>Estimating size and scanning for heavy temporary files…</span>
+      </div>
+      <div ng-if="!fsPicker.inspecting && fsPicker.preview" class="small">
+        <div class="st-ltr-value st-tabular" style="margin-bottom: 6px;">
+          <strong>{{fsPicker.preview.totalBytes | binary}}B</strong> &middot;
+          <span>{{fsPicker.preview.fileCount | alwaysNumber}} <span translate>files</span></span> &middot;
+          <span>{{fsPicker.preview.dirCount | alwaysNumber}} <span translate>directories</span></span>
+          <span class="label label-default" ng-if="fsPicker.preview.truncated" translate>Sampled</span>
+        </div>
+        <div ng-if="fsPicker.preview.suggestedIgnores && fsPicker.preview.suggestedIgnores.length > 0">
+          <div class="text-muted" style="margin-bottom: 4px;" translate>Recommended exclusions to speed up sync:</div>
+          <div class="st-quick-share-grid">
+            <label class="st-quick-share-pill" ng-repeat="sg in fsPicker.preview.suggestedIgnores track by sg.pattern">
+              <input type="checkbox" ng-model="fsPicker.selectedIgnores[sg.pattern]" />
+              <code class="st-ltr-value">{{sg.pattern}}</code>
+              <small class="text-muted st-ltr-value">({{sg.estimatedBytes | binary}}B)</small>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-primary btn-sm" ng-disabled="!fsPicker.currentPath" ng-click="confirmFolderPickerSelection()">
+      <span class="fas fa-check" aria-hidden="true"></span>&nbsp;<span translate>Select This Folder</span>
+    </button>
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+      <span class="fas fa-times" aria-hidden="true"></span>&nbsp;<span translate>Close</span>
+    </button>
+  </div>
+</modal>

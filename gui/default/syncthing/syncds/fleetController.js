@@ -13,7 +13,7 @@ angular.module('syncthing.syncds')
         $scope.commandPalette = { query: '', all: [], filtered: [], selectedIndex: 0 };
         $scope.folderActionToast = {};
 
-        var validViews = ['overview', 'folders', 'devices', 'security'];
+        var validViews = ['overview', 'topology', 'folders', 'devices', 'security'];
         var savedView = 'overview';
         var savedCollapsed = false;
         try {

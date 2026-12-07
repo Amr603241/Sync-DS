@@ -228,6 +228,7 @@
               <li><a href="" ng-click="openDeviceDiagnostics()"><span class="fas fa-fw fa-stethoscope"></span>&nbsp;<span translate>Connection Health</span></a></li>
               <li><a href="" ng-click="openAnalyticsModal()"><span class="fas fa-fw fa-chart-bar"></span>&nbsp;<span translate>Sync Analytics</span></a></li>
               <li><a href="" ng-click="openConflictManager()"><span class="fas fa-fw fa-clone"></span>&nbsp;<span translate>Conflict Manager</span></a></li>
+              <li><a href="" ng-click="openBundlesModal()"><span class="fas fa-fw fa-cubes"></span>&nbsp;<span translate>Smart Folder Bundles</span></a></li>
               <li><a href="" ng-click="openActivityModal()"><span class="fas fa-fw fa-stream"></span>&nbsp;<span translate>Activity Feed</span></a></li>
               <li><a href="" ng-click="openAuditTrail()"><span class="fas fa-fw fa-shield-alt"></span>&nbsp;<span translate>Security Audit Trail</span></a></li>
               <li ng-if="quickLock.pinConfigured"><a href="" ng-click="lockGUI()"><span class="fas fa-fw fa-lock"></span>&nbsp;<span translate>Lock Screen</span></a></li>
@@ -252,6 +253,10 @@
             <button type="button" class="st-nav-item" ng-class="{'is-active': workspaceView === 'overview'}" ng-click="setWorkspaceView('overview')" role="tab" aria-selected="{{workspaceView === 'overview'}}" title="{{'Overview' | translate}}">
               <span class="st-nav-icon"><span class="fas fa-th-large" aria-hidden="true"></span></span>
               <span class="st-nav-text" translate>Overview</span>
+            </button>
+            <button type="button" class="st-nav-item" ng-class="{'is-active': workspaceView === 'topology'}" ng-click="setWorkspaceView('topology')" role="tab" aria-selected="{{workspaceView === 'topology'}}" title="{{'Live Topology' | translate}}">
+              <span class="st-nav-icon"><span class="fas fa-project-diagram" aria-hidden="true"></span></span>
+              <span class="st-nav-text" translate>Live Topology</span>
             </button>
             <button type="button" class="st-nav-item" ng-class="{'is-active': workspaceView === 'folders'}" ng-click="setWorkspaceView('folders')" role="tab" aria-selected="{{workspaceView === 'folders'}}" title="{{'Folders' | translate}}">
               <span class="st-nav-icon"><span class="fas fa-folder" aria-hidden="true"></span></span>
@@ -285,6 +290,10 @@
             <button type="button" class="st-nav-item" ng-click="openAnalyticsModal()" title="{{'Sync Analytics' | translate}}">
               <span class="st-nav-icon"><span class="fas fa-chart-bar" aria-hidden="true"></span></span>
               <span class="st-nav-text" translate>Sync Analytics</span>
+            </button>
+            <button type="button" class="st-nav-item" ng-click="openBundlesModal()" title="{{'Smart Folder Bundles' | translate}}">
+              <span class="st-nav-icon"><span class="fas fa-cubes" aria-hidden="true"></span></span>
+              <span class="st-nav-text" translate>Smart Bundles</span>
             </button>
             <button type="button" class="st-nav-item" ng-click="openAuditTrail()" title="{{'Security Audit Trail' | translate}}">
               <span class="st-nav-icon"><span class="fas fa-clipboard-check" aria-hidden="true"></span></span>
@@ -691,6 +700,30 @@
         </p>
       </section>
 
+      <!-- Live In-Flight Stream Mini-Bar inside Overview -->
+      <div class="st-surface-card" style="margin-bottom: 14px;" ng-if="liveTransfers.inFlight.length > 0 || liveTransfers.queued.length > 0">
+        <div class="st-surface-card-head">
+          <h3><span class="fas fa-stream text-primary" aria-hidden="true"></span>&nbsp;<span translate>Live In-Flight Transfers</span></h3>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <span class="badge st-tabular">{{liveTransfers.inFlight.length}} / {{liveTransfers.queued.length}}</span>
+            <button type="button" class="btn btn-xs btn-default" ng-click="setWorkspaceView('topology')" translate>Open Live Topology</button>
+          </div>
+        </div>
+        <div class="st-overview-mini-row" ng-repeat="item in liveTransfers.inFlight | limitTo:3 track by (item.folder + '|' + item.name)">
+          <span class="label label-primary" translate>Transferring</span>
+          <strong class="st-ltr-value text-monospace" style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{item.name}}</strong>
+          <small class="text-muted">{{item.folderLabel}}</small>
+          <span class="text-muted st-ltr-value st-tabular">{{item.size | binary}}B</span>
+        </div>
+        <div class="st-overview-mini-row" ng-repeat="q in liveTransfers.queued | limitTo:2 track by (q.folder + '|' + q.name)">
+          <span class="label label-default" translate>Queued</span>
+          <span class="st-ltr-value text-monospace" style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{q.name}}</span>
+          <button type="button" class="btn btn-xs btn-warning" ng-disabled="quickLock.role === 'viewer'" ng-click="boostTransferPriority(q)">
+            <span class="fas fa-arrow-up" aria-hidden="true"></span>&nbsp;<span translate>Boost</span>
+          </button>
+        </div>
+      </div>
+
       <div class="st-overview-grid">
         <div class="st-surface-card">
           <div class="st-surface-card-head">
@@ -755,6 +788,9 @@
       </div>
       </section>
 
+      <!-- Live Network Topology View -->
+      <ng-include src="'syncthing/syncds/topologyView.html'"></ng-include>
+
       <!-- Folders Workspace View -->
       <section ng-if="authenticated && config && workspaceView === 'folders'" aria-labelledby="folder_list" role="region">
         <div class="st-view-header">
@@ -779,6 +815,9 @@
             </button>
             <button type="button" class="btn btn-sm btn-default" ng-click="rescanAllFolders()" ng-if="folderList().length > 0" ng-disabled="!isAtleastOneFolderPausedStateSetTo(false)">
               <span class="fas fa-refresh" aria-hidden="true"></span>&nbsp;<span translate>Rescan All</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-default" ng-click="openBundlesModal()" ng-disabled="quickLock.role === 'viewer'">
+              <span class="fas fa-cubes" aria-hidden="true"></span>&nbsp;<span translate>Smart Bundles</span>
             </button>
             <button type="button" class="btn btn-sm btn-primary" ng-click="addFolder()" ng-disabled="quickLock.role === 'viewer'">
               <span class="fas fa-plus" aria-hidden="true"></span>&nbsp;<span translate>Add Folder</span>
@@ -1587,6 +1626,10 @@
         <span class="fas fa-th-large" aria-hidden="true"></span>
         <span translate>Overview</span>
       </button>
+      <button type="button" class="st-mobile-dock-btn" ng-class="{'text-primary': workspaceView === 'topology'}" ng-click="setWorkspaceView('topology')">
+        <span class="fas fa-project-diagram" aria-hidden="true"></span>
+        <span translate>Topology</span>
+      </button>
       <button type="button" class="st-mobile-dock-btn" ng-class="{'text-primary': workspaceView === 'folders'}" ng-click="setWorkspaceView('folders')">
         <span class="far fa-folder" aria-hidden="true"></span>
         <span translate>Folders</span>
@@ -1594,10 +1637,6 @@
       <button type="button" class="st-mobile-dock-btn" ng-class="{'text-primary': workspaceView === 'devices'}" ng-click="setWorkspaceView('devices')">
         <span class="fas fa-laptop" aria-hidden="true"></span>
         <span translate>Devices</span>
-      </button>
-      <button type="button" class="st-mobile-dock-btn" ng-click="openCommandPalette()" aria-label="{{'Quick Command & Search (Ctrl+K)' | translate}}">
-        <span class="fas fa-search" aria-hidden="true"></span>
-        <span translate>Search</span>
       </button>
       <button type="button" class="st-mobile-dock-btn" ng-class="{'text-primary': workspaceView === 'security'}" ng-click="toggleMobileDrawer(true)" aria-expanded="{{mobileDrawerOpen}}">
         <span class="fas fa-bars" aria-hidden="true"></span>
@@ -1625,6 +1664,12 @@
           </button>
           <button type="button" class="btn btn-default btn-block st-touch-target" ng-click="toggleMobileDrawer(false); setWorkspaceView('security')">
             <span class="fas fa-shield-alt" aria-hidden="true"></span>&nbsp;<span translate>Security &amp; Tools</span>
+          </button>
+          <button type="button" class="btn btn-default btn-block st-touch-target" ng-click="toggleMobileDrawer(false); setWorkspaceView('topology')">
+            <span class="fas fa-project-diagram" aria-hidden="true"></span>&nbsp;<span translate>Live Topology</span>
+          </button>
+          <button type="button" class="btn btn-default btn-block st-touch-target" ng-click="toggleMobileDrawer(false); openBundlesModal()">
+            <span class="fas fa-cubes" aria-hidden="true"></span>&nbsp;<span translate>Smart Folder Bundles</span>
           </button>
           <button type="button" class="btn btn-default btn-block st-touch-target" ng-click="toggleMobileDrawer(false); openNotificationCenter()">
             <span class="fas fa-bell" aria-hidden="true"></span>&nbsp;<span translate>Notifications Center</span>
@@ -1661,6 +1706,15 @@
         </div>
       </div>
     </aside>
+
+    <!-- Drag-and-Drop Folder Zone Overlay -->
+    <div class="st-dropzone-overlay" ng-if="dragDropActive" role="status" aria-live="polite">
+      <div class="st-dropzone-box">
+        <span class="fas fa-folder-plus fa-3x text-primary" aria-hidden="true"></span>
+        <h3 translate>Drop Folder to Start Syncing</h3>
+        <p class="text-muted" translate>Release to pick and inspect this folder in the Visual Folder Picker.</p>
+      </div>
+    </div>
   </div> <!-- /ng-cloak -->
 
   <ng-include src="'syncthing/core/networkErrorDialogView.html'"></ng-include>
@@ -1679,6 +1733,9 @@
   <ng-include src="'syncthing/core/analyticsModalView.html'"></ng-include>
   <ng-include src="'syncthing/core/auditTrailModalView.html'"></ng-include>
   <ng-include src="'syncthing/core/commandPaletteModalView.html'"></ng-include>
+  <ng-include src="'syncthing/core/benchmarkModalView.html'"></ng-include>
+  <ng-include src="'syncthing/syncds/folderPickerModalView.html'"></ng-include>
+  <ng-include src="'syncthing/syncds/bundlesModalView.html'"></ng-include>
   <ng-include src="'syncthing/core/quickLockOverlayView.html'"></ng-include>
   <ng-include src="'syncthing/folder/conflictManagerModalView.html'"></ng-include>
   <ng-include src="'syncthing/folder/editFolderModalView.html'"></ng-include>
@@ -1744,6 +1801,10 @@
   <script type="text/javascript" src="syncthing/syncds/persistenceController.js"></script>
   <script type="text/javascript" src="syncthing/syncds/fleetController.js"></script>
   <script type="text/javascript" src="syncthing/syncds/insightsController.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/tabProgressService.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/transfersController.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/topologyController.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/pairingService.js"></script>
   <script type="text/javascript" src="syncthing/core/syncthingController.js"></script>
   <script type="text/javascript" src="syncthing/core/tooltipDirective.js"></script>
   <script type="text/javascript" src="syncthing/core/lazyCollapseDirective.js"></script>

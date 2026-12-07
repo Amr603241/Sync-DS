@@ -1456,4 +1456,276 @@ body.st-density-compact .panel-body {
     padding: 8px 12px;
 }
 
+/* ==========================================================================
+   Sync DS v5: Live Topology, Quick Pair 6-Digit PIN, Visual Picker & Dropzone
+   ========================================================================== */
+
+.st-topology-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+    gap: 14px;
+    align-items: start;
+}
+
+@media (max-width: 991px) {
+    .st-topology-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.st-topology-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.st-legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-inline-end: 4px;
+}
+
+.st-legend-dot.is-lan { background: var(--st-success); }
+.st-legend-dot.is-wan { background: var(--st-accent); }
+.st-legend-dot.is-relay { background: var(--st-warning); }
+.st-legend-dot.is-offline { background: var(--st-text-muted); }
+
+.st-topology-svg-wrap {
+    width: 100%;
+    background: var(--st-bg-surface-alt);
+    border: 1px solid var(--st-border-subtle);
+    border-radius: var(--st-radius-md);
+    overflow: hidden;
+}
+
+.st-topology-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 280px;
+}
+
+.st-topo-edge {
+    stroke-width: 2.5;
+    stroke: var(--st-border-strong);
+    fill: none;
+    transition: stroke-width 0.15s ease;
+}
+
+.st-topo-edge.is-lan { stroke: var(--st-success); }
+.st-topo-edge.is-wan { stroke: var(--st-accent); }
+.st-topo-edge.is-relay {
+    stroke: var(--st-warning);
+    stroke-dasharray: 6 5;
+}
+.st-topo-edge.is-disconnected {
+    stroke: var(--st-border);
+    stroke-dasharray: 3 4;
+}
+.st-topo-edge.is-selected {
+    stroke-width: 4;
+}
+.st-topo-edge.is-flowing {
+    stroke-dasharray: 10 5;
+    animation: stTopoFlow 1.2s linear infinite;
+}
+
+@keyframes stTopoFlow {
+    to { stroke-dashoffset: -30; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .st-topo-edge.is-flowing {
+        animation: none;
+        stroke-dasharray: none;
+    }
+}
+
+.st-topo-pill-bg {
+    fill: var(--st-bg-surface);
+    stroke: var(--st-border);
+    stroke-width: 1;
+}
+
+.st-topo-pill-text {
+    font-size: 11px;
+    font-weight: 600;
+    fill: var(--st-text-primary);
+}
+
+.st-topo-hub-ring {
+    fill: var(--st-accent-soft);
+    stroke: var(--st-accent);
+    stroke-width: 2;
+}
+
+.st-topo-hub-core {
+    fill: var(--st-accent);
+}
+
+.st-topo-hub-label {
+    fill: var(--st-text-inverse);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.st-topo-hub-sub {
+    fill: var(--st-text-inverse);
+    font-size: 10px;
+    opacity: 0.9;
+}
+
+.st-topo-node {
+    cursor: pointer;
+}
+
+.st-topo-node:focus-visible {
+    outline: 2px solid var(--st-focus-ring);
+}
+
+.st-topo-node-bg {
+    fill: var(--st-bg-surface);
+}
+
+.st-topo-node-border {
+    fill: none;
+    stroke: var(--st-border-strong);
+    stroke-width: 2.2;
+}
+
+.st-topo-node.is-lan .st-topo-node-border { stroke: var(--st-success); }
+.st-topo-node.is-wan .st-topo-node-border { stroke: var(--st-accent); }
+.st-topo-node.is-relay .st-topo-node-border { stroke: var(--st-warning); }
+.st-topo-node.is-selected .st-topo-node-border { stroke-width: 3.8; }
+
+.st-topo-node-title {
+    fill: var(--st-text-primary);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.st-topo-node-meta {
+    fill: var(--st-text-secondary);
+    font-size: 10px;
+}
+
+.st-inspector-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.st-inspector-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* 6-Digit Quick Pair Card */
+.st-quick-pin-card {
+    background: var(--st-bg-surface-alt);
+    border: 1px solid var(--st-border);
+    border-radius: var(--st-radius-md);
+    padding: 12px 14px;
+    margin-bottom: 12px;
+}
+
+.st-quick-pin-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+@media (max-width: 767px) {
+    .st-quick-pin-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.st-quick-pin-code {
+    font-family: var(--st-font-mono);
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--st-accent);
+    margin: 4px 0;
+}
+
+/* Visual Folder Picker */
+.st-picker-bars {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.st-picker-list {
+    max-height: 240px;
+    overflow-y: auto;
+    border: 1px solid var(--st-border);
+    border-radius: var(--st-radius-sm);
+    background: var(--st-bg-surface);
+}
+
+.st-picker-entry {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    text-align: start;
+    padding: 8px 10px;
+    border: 0;
+    border-bottom: 1px solid var(--st-border-subtle);
+    background: transparent;
+    color: var(--st-text-primary);
+}
+
+.st-picker-entry:hover {
+    background: var(--st-bg-hover);
+}
+
+.st-picker-entry:focus-visible {
+    background: var(--st-bg-hover);
+    outline: 2px solid var(--st-focus-ring);
+    outline-offset: -2px;
+}
+
+.st-picker-entry-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Global Drag-and-Drop Folder Zone */
+.st-dropzone-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(15, 23, 42, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    pointer-events: none;
+}
+
+.st-dropzone-box {
+    background: var(--st-bg-surface);
+    color: var(--st-text-primary);
+    border: 2px dashed var(--st-accent);
+    border-radius: var(--st-radius-lg, 14px);
+    padding: 36px 42px;
+    max-width: 440px;
+    text-align: center;
+    box-shadow: var(--st-shadow-md);
+}
+
+
 

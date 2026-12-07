@@ -4197,6 +4197,9 @@ angular.module('syncthing.core')
         $controller('SyncDSPersistenceCtrl', { $scope: $scope, syncdsHost: syncdsHost });
         $controller('SyncDSFleetCtrl', { $scope: $scope, syncdsHost: syncdsHost });
         $controller('SyncDSInsightsCtrl', { $scope: $scope, syncdsHost: syncdsHost });
+        $controller('SyncDSTransfersCtrl', { $scope: $scope });
+        $controller('SyncDSTopologyCtrl', { $scope: $scope });
+        $controller('SyncDSPairingCtrl', { $scope: $scope });
     })
     .directive('shareTemplate', function (SyncDSSecurityService) {
         return {

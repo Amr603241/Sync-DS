@@ -34,7 +34,7 @@
 
 <br />
 
-<img src="docs/images/dashboard-overview-light.png" alt="Sync DS v4.1 Workspace Overview — Light Theme" width="100%" />
+<img src="docs/images/dashboard-overview-light.png" alt="Sync DS v5.0 Workspace Overview — Light Theme" width="100%" />
 
 </div>
 
@@ -44,7 +44,7 @@
 
 **Sync DS — فضاء البيانات (Data Space)** هو محرك مزامنة ملفات مستمر وخاص بين أجهزتك مباشرةً (**Peer-to-Peer**) عبر بروتوكول TLS مشفر دون وسيط سحابي مركزي أو حدود تخزين مفروضة.
 
-يركّز إصدار **v4.1** على **مساحة عمل حديثة نظيفة (`Workspace App Shell`)**: شريط جانبي ذكي قابل للطي، بحث وأوامر فورية عبر `Ctrl+K`، معالجات إضافة فائقة البساطة (`Quick Pairing` و`1-Step Add Folder`)، تعريب `RTL` متكامل، وأدوات أمان وموثوقية لنظام Windows والخوادم.
+يركّز إصدار **v5.0** على **خريطة الشبكة الحية والاتصال الذكي فائق السرعة**: خريطة تفاعلية للشبكة (`Live Topology`)، بث حي للملفات الجارية مع حلقة تقدم على أيقونة التبويب (`Favicon`)، تشخيص NAT وترقية التتابع للاتصال المباشر، موازنة تلقائية للتخزين (`NVMe/SSD/HDD`) وضغط `Smart Auto` التكيفي، اختبار السرعة والكمون `P2P Benchmark`، واقتران فوري برمز **6 أرقام**، ومستكشف مجلدات مرئي مع السحب والإفلات وحزم المجلدات الذكية.
 
 ---
 
@@ -77,17 +77,16 @@
 
 ## المميزات الرئيسية
 
-### 1. واجهة مساحة العمل الحديثة (`Workspace App Shell v4.1`)
-- **هيكل منظم بدون تشتيت:** شريط علوي موحّد يتضمن زر الإنشاء السريع **`+ إضافة جديد` (`Quick Create`)** والبحث الشامل **`Ctrl+K`** ومؤشرات الخدمة والثيم واللغة والقفل، مع شريط جانبي قابل للطي (**نظرة عامة**، **المجلدات**، **الأجهزة**، **الأدوات والأمان**).
-- **أربعة ثيمات متكاملة (`Design Tokens 2.0`):** `Auto` (يتبع النظام)، و`Light`، و`Dark`، و`Black OLED`، مع أرقام مجدولة (`tabular-nums`) واحترام إعداد `prefers-reduced-motion`.
-- **تعريب عربي `RTL` أصيل:** واجهة عربية متكاملة متزامنة في [lang-ar.json](gui/default/assets/lang/lang-ar.json) و[lang-en.json](gui/default/assets/lang/lang-en.json) مع عزل اتجاه المعرّفات ومسارات الملفات (`Bidi Isolation`).
-- **تجربة جوال كاملة:** تتحول اللوحة تلقائياً تحت عرض `768px` إلى بطاقات بعمود واحد مع شريط تنقل سفلي من 5 تبويبات (`Overview` / `Folders` / `Devices` / `Search` / `Menu`) ودرج سحب متوافق مع RTL/LTR.
-- **مبدّل كثافة اللوحة ولوحة الأسطول:** التبديل السريع بين `Compact` و`Standard` و`Operations Fleet` لعرض بطاقات الأسطول الحي (`LAN` / `WAN` / `Relay`) ونسب الإنجاز والتعارضات عبر `/rest/syncds/fleet/summary`.
+### 1. خريطة الشبكة الحية وواجهة مساحة العمل (`Workspace App Shell v5.0`)
+- **خريطة الشبكة التفاعلية (`Live Topology Map`):** تصور بصري تفاعلي يربط جهازك بالأقران المتصلين والمجلدات المشتركة مع نوع الرابط (`LAN` / `WAN` / `Relay`) والكمون والسرعة، وفاحص العقدة بزر **`Fix & Upgrade Direct`** واختبار **`P2P Speed & Latency Benchmark`** في الذاكرة دون كتابة على القرص.
+- **بث النقل الحي وتقدم التبويب (`Live Transfer Stream`):** عرض الملفات قيد النقل والانتظار مباشرة مع زر **`Boost Priority`** (`أولوية قصوى`)، ورسم حلقة تقدم ديناميكية على أيقونة التبويب (`Favicon`) وعنوان الصفحة أثناء المزامنة.
+- **هيكل منظم بدون تشتيت:** شريط علوي موحّد يتضمن زر الإنشاء السريع **`+ إضافة جديد`** والبحث الشامل **`Ctrl+K`** مع شريط جانبي قابل للطي (**نظرة عامة**، **الخريطة الحية**، **المجلدات**، **الأجهزة**، **الحزم الذكية**، **الأدوات والأمان**) وأربعة ثيمات (`Auto` / `Light` / `Dark` / `Black OLED`) وتعريب عربي `RTL` كامل وشريط جوال سفلي من 5 تبويبات.
 
-### 2. معالجات إضافة فائقة البساطة (`Zero-Friction Wizards`)
-- **إضافة جهاز في ثوانٍ:** استيراد ملف تعريف أو لصق رمز الدعوة **`STINV1-...`** للاقتران بنقرة واحدة، مع عرض رمز `QR` ورمز دعوة جهازك جنباً إلى جنب، ومشاركة المجلدات فوراً من نفس الشاشة مع طي الخيارات المتقدمة.
-- **إضافة مجلد بخطوة واحدة (`1-Step Add Folder`):** الاسم والمسار وقالب العمل (`أوراق عمل` / `نسخ احتياطي` / `مشاركة عامة`)، وقوالب أنماط التجاهل الجاهزة (`.stignore`)، والأجهزة المشاركة في شاشة واحدة نظيفة.
-- **زر فتح المجلد المحلي الآمن:** فتح مجلد المزامنة مباشرةً في مستكشف الملفات المحلي على سطح المكتب مع نسخ المسار تلقائياً كبديل عند الوصول من جهاز بعيد.
+### 2. الأداء التكيفي ومستكشف المجلدات والاقتران السريع (`Smart Engine & v5.0 Wizards`)
+- **اقتران فوري برمز 6 أرقام (`6-Digit Quick Pair PIN`):** توليد رمز مؤقت صالح لمدة 5 دقائق ببث محلي مملح آمن (`ALPN syncds-pair/1`) مع حماية من التخمين التلقائي، إلى جانب رمز الدعوة **`STINV1-...`** ورمز **`QR`** والأجهزة القريبة على الشبكة.
+- **مستكشف المجلدات المرئي والسحب والإفلات (`Visual Folder Picker & Dropzone`):** استعراض الأقراص والمجلدات بصرياً من المتصفح مع فحص استباقي للحجم واقتراح استبعادات ذكية (`.stignore` مثل `node_modules` و`target` و`.git`) ودعم إسقاط المجلد مباشرة في النافذة.
+- **حزم المجلدات الذكية (`Smart Folder Bundles`):** تجميع عدة مجلدات في حزمة واحدة ومشاركتها مع الأجهزة بنقرة واحدة، مع زر فتح المجلد المحلي الآمن.
+- **الضبط التلقائي للتخزين والشبكة (`Auto Storage & Network Tuning`):** كشف نوع القرص (`NVMe`/`SSD`/`HDD`) وملف الشبكة (`office_lan`/`home`/`metered`) لضبط التوازي والضغط التكيفي (`Smart Auto` باستخدام LZ4 للبيانات القابلة للضغط فقط).
 
 ### 3. الأمان المؤسسي، النسخ الاحتياطي، والتدقيق
 - **قفل اللوحة وصلاحيات `Admin / Viewer RBAC`:** قفل رقمي مشفر بـ `bcrypt` مع عدّاد خمول، وصلاحية **مشاهد للقراءة فقط (`Viewer`)** تمنع تعديل الإعدادات أو المجلدات (`403 Forbidden`) وتسجّل أي محاولة مرفوضة.
@@ -176,14 +175,15 @@ go run build.go build sync-ds
 
 ## English Overview
 
-**Sync DS (Data Space)** is a privacy-first, continuous peer-to-peer file synchronization platform built on the Syncthing engine. Version **v4.1** delivers a redesigned **Workspace App Shell**, full bilingual **Arabic RTL & English LTR** support, zero-friction onboarding wizards, enterprise security controls, and native Windows Service/Installer/Tray tooling.
+**Sync DS (Data Space)** is a privacy-first, continuous peer-to-peer file synchronization platform built on the Syncthing engine. Version **v5.0** introduces an **Interactive Live Network Topology Map**, **NAT Diagnosis & Direct Link Upgrade**, **In-Memory P2P Speed & Latency Benchmark**, **Hardware/Network-Adaptive Puller & `Smart Auto` Compression Tuning**, **6-Digit Quick Pair PIN (`syncds-pair/1`)**, a **Visual Folder Picker with Drag & Drop + Smart Auto-Ignore**, **Smart Folder Bundles**, **Live Transfer Stream (`Boost Priority`)**, and **Dynamic Favicon Progress**, alongside full **Arabic RTL & English LTR** support and native Windows tooling.
 
 ### Highlights
 
 | Area | Capabilities |
 | :--- | :--- |
-| **Workspace UI v4.1** | Collapsible Sidebar (`Overview`, `Folders`, `Devices`, `Security & Tools`), unified Top Command Bar (`+ Quick Create`, `Ctrl+K` Command Palette), 5-tab mobile dock + RTL/LTR drawer, 4 themes (`Auto`, `Light`, `Dark`, `Black OLED`), and synchronized `EN`/`AR` localization with Bidi isolation. |
-| **Zero-Friction Pairing** | 1-Step Add Folder (presets + `.stignore` templates + instant sharing), Zero-Friction Add Device (Nearby LAN + side-by-side `STINV1` token & QR code + collapsed Advanced options), Live Fleet Telemetry (`LAN`/`WAN`/`Relay`), and `.syncds-devices.json` roster portability. |
+| **Workspace UI v5.0** | Interactive SVG **Live Topology Map** (`LAN`/`WAN`/`Relay`, NAT advisor, `Fix & Upgrade Direct`, `Benchmark`), **Live Transfer Stream** with `Boost Priority`, dynamic Favicon progress ring, Collapsible Sidebar, `Ctrl+K` Command Palette, 5-tab mobile dock (`Overview`/`Topology`/`Folders`/`Devices`/`Menu`), 4 themes, and 100% `EN`/`AR` RTL localization. |
+| **Smart Connectivity & Speed** | Relay-to-Direct connection upgrader + NAT diagnostics, in-memory `P2P Speed & Latency Benchmark`, **Auto Network Profile Switcher** (`office_lan`/`home`/`metered` with 15s hysteresis), hardware-aware storage class tuning (`NVMe`/`SSD`/`HDD` pullers/concurrency), and adaptive **`Smart Auto` LZ4 compression** probing compressibility vs CPU overhead. |
+| **Zero-Effort Onboarding** | **6-Digit Quick Pair PIN** (`syncds-pair/1` ALPN + salted LAN beacon with 5-attempt brute-force lock), **Visual Folder Picker & Drag-and-Drop Zone** with **Smart Auto-Ignore** suggestions, **Smart Folder Bundles** (1-click multi-folder device sharing), `STINV1` invites + QR code, and `.syncds-devices.json` roster portability. |
 | **Security & Backups** | `bcrypt` PIN Quick Lock with **Admin / Read-Only Viewer RBAC** (`403 Forbidden`), tamper-evident **SHA-256 hash-chained `audit-syncds.jsonl`**, Zero-Trust **E2EE Wizard**, encrypted `.stbackup` bundles (`PBKDF2-SHA256` + `AES-256-GCM`), local snapshots, and scheduled backups. |
 | **Operations & Alerts** | Conflict Manager (`.sync-conflict-*` diff & resolve), 30-day SVG Sync Analytics, Smart Disk Guard Pruner, Weekly QoS Bandwidth Schedules (`Snooze 1h`), Port/Hyper-V Conflict Detector, and **Telegram / HMAC-SHA256 Webhook / SMTP** alerts. |
 | **Windows Native Tooling** | Pure-Go standalone `sync-ds-setup.exe` (`/SILENT`, `/VERYSILENT`, `/UNINSTALL`), persistent `SyncDS` Windows Service (NTFS ACLs + conflicting firewall `Block` cleanup + `HKLM` tray scope), Win32 `sync-ds tray`, `SyncDS-Deploy.ps1` fleet kit, `sync-ds doctor`, and lock-safe ECDSA self-upgrades. |

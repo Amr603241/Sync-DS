@@ -1,0 +1,190 @@
+<section ng-if="authenticated && config && workspaceView === 'topology'" aria-label="{{'Live Network Topology' | translate}}" role="region">
+  <div class="st-view-header">
+    <div class="st-view-title-group">
+      <h2><span class="fas fa-project-diagram text-primary" aria-hidden="true"></span>&nbsp;<span translate>Live Network Topology</span></h2>
+      <p class="st-view-subtitle" translate>Visualize active P2P links, direct upgrade diagnostics, bandwidth profiles, and live in-flight transfers.</p>
+    </div>
+    <div class="st-view-toolbar">
+      <button type="button" class="btn btn-sm" ng-class="netProfileState.autoEnabled ? 'btn-success' : 'btn-default'" ng-click="toggleAutoNetworkProfile()" ng-disabled="netProfileState.saving || quickLock.role === 'viewer'">
+        <span class="fas fa-wifi" aria-hidden="true"></span>&nbsp;
+        <span translate>Auto Network Profile</span>:
+        <strong ng-if="netProfileState.autoEnabled" translate>On</strong>
+        <strong ng-if="!netProfileState.autoEnabled" translate>Off</strong>
+        <span class="badge st-ltr-value" ng-if="netProfileState.category && netProfileState.category !== 'unknown'">{{netProfileState.category}}</span>
+      </button>
+      <button type="button" class="btn btn-sm btn-default" ng-click="refreshFleetSummary(); refreshLiveTransfers(true)">
+        <span class="fas fa-sync-alt" ng-class="{'fa-spin': fleetSummaryState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Refresh</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="st-topology-layout">
+    <!-- Interactive SVG Network Topology Map -->
+    <div class="st-surface-card st-topology-canvas-card">
+      <div class="st-surface-card-head">
+        <h3><span class="fas fa-sitemap" aria-hidden="true"></span>&nbsp;<span translate>Peer Mesh &amp; Transport Map</span></h3>
+        <div class="st-topology-legend small">
+          <span class="st-legend-dot is-lan"></span><span translate>Direct LAN</span>
+          <span class="st-legend-dot is-wan"></span><span translate>Direct WAN</span>
+          <span class="st-legend-dot is-relay"></span><span translate>Relay</span>
+          <span class="st-legend-dot is-offline"></span><span translate>Offline</span>
+        </div>
+      </div>
+
+      <div class="st-topology-svg-wrap">
+        <svg viewBox="0 0 900 480" class="st-topology-svg" role="img" aria-label="{{'Interactive P2P network topology map' | translate}}">
+          <!-- Links between local hub and remote peers -->
+          <g ng-repeat="node in topology.nodes track by node.deviceID">
+            <line x1="450" y1="240" ng-attr-x2="{{node.x}}" ng-attr-y2="{{node.y}}"
+                  class="st-topo-edge"
+                  ng-class="['is-' + node.linkClass, node.activeFlow ? 'is-flowing' : '', topology.selected && topology.selected.deviceID === node.deviceID ? 'is-selected' : '']" />
+            <!-- Latency & speed pill at midpoint -->
+            <g ng-if="node.connected" ng-attr-transform="translate({{node.mx}}, {{node.my}})">
+              <rect x="-48" y="-12" width="96" height="24" rx="12" class="st-topo-pill-bg"></rect>
+              <text x="0" y="4" text-anchor="middle" class="st-topo-pill-text st-ltr-value">
+                {{node.linkClass.toUpperCase()}} <tspan ng-if="node.rttMs > 0">&middot; {{node.rttMs | number:1}}ms</tspan>
+              </text>
+            </g>
+          </g>
+
+          <!-- Center Local Hub Node -->
+          <g transform="translate(450, 240)" class="st-topo-hub">
+            <circle r="44" class="st-topo-hub-ring"></circle>
+            <circle r="36" class="st-topo-hub-core"></circle>
+            <text x="0" y="-4" text-anchor="middle" class="st-topo-hub-label">{{thisDeviceName() | limitTo:14}}</text>
+            <text x="0" y="13" text-anchor="middle" class="st-topo-hub-sub st-ltr-value">{{connectionsTotal.inbps + connectionsTotal.outbps | binary}}B/s</text>
+          </g>
+
+          <!-- Remote Peer Nodes -->
+          <g ng-repeat="node in topology.nodes track by node.deviceID"
+             ng-attr-transform="translate({{node.x}}, {{node.y}})"
+             class="st-topo-node"
+             ng-class="['is-' + node.linkClass, topology.selected && topology.selected.deviceID === node.deviceID ? 'is-selected' : '']"
+             role="button"
+             tabindex="0"
+             aria-label="{{(node.name || node.shortID) + ' — ' + node.linkClass}}"
+             ng-click="selectTopologyNode(node)"
+             ng-keydown="($event.key === 'Enter' || $event.key === ' ') && ($event.preventDefault(), selectTopologyNode(node))">
+            <circle r="30" class="st-topo-node-bg"></circle>
+            <circle r="30" class="st-topo-node-border"></circle>
+            <text x="0" y="-2" text-anchor="middle" class="st-topo-node-title">{{(node.name || node.shortID) | limitTo:13}}</text>
+            <text x="0" y="13" text-anchor="middle" class="st-topo-node-meta st-ltr-value">
+              <tspan ng-if="node.measuredMbps > 0">{{node.measuredMbps | number:0}} Mbps</tspan>
+              <tspan ng-if="!node.measuredMbps && node.connected">{{node.completionPct | number:0}}%</tspan>
+              <tspan ng-if="!node.connected" translate>Offline</tspan>
+            </text>
+          </g>
+        </svg>
+      </div>
+
+      <p class="text-muted small text-center" ng-if="topology.nodes.length === 0" translate>
+        No paired remote devices yet. Add a device with 6-Digit PIN or Quick Invite to see live topology.
+      </p>
+    </div>
+
+    <!-- Node Diagnostics & Link Inspector -->
+    <div class="st-surface-card st-topology-inspector">
+      <div class="st-surface-card-head">
+        <h3><span class="fas fa-microscope text-info" aria-hidden="true"></span>&nbsp;<span translate>Node &amp; Link Inspector</span></h3>
+      </div>
+
+      <div ng-if="topology.selected">
+        <div class="st-inspector-title">
+          <strong>{{topology.selected.name || topology.selected.shortID}}</strong>
+          <span class="label" ng-class="topology.selected.connected ? (topology.selected.linkClass === 'relay' ? 'label-warning' : 'label-success') : 'label-default'">
+            {{topology.selected.linkClass.toUpperCase()}}
+          </span>
+        </div>
+        <div class="small text-muted text-monospace st-ltr-value" style="margin-bottom: 10px; word-break: break-all;">{{topology.selected.deviceID}}</div>
+
+        <table class="table table-condensed table-striped small">
+          <tbody>
+            <tr><th translate>Transport</th><td class="st-ltr-value">{{topology.selected.transportType || '—'}}</td></tr>
+            <tr><th translate>Address</th><td class="st-ltr-value" style="word-break: break-all;">{{topology.selected.activeAddress || '—'}}</td></tr>
+            <tr><th translate>Latency (RTT)</th><td class="st-ltr-value st-tabular">{{topology.selected.rttMs > 0 ? (topology.selected.rttMs + ' ms') : '—'}}</td></tr>
+            <tr><th translate>Measured Speed</th><td class="st-ltr-value st-tabular">{{topology.selected.measuredMbps > 0 ? (topology.selected.measuredMbps + ' Mbps') : '—'}}</td></tr>
+            <tr><th translate>Completion</th><td class="st-ltr-value st-tabular">{{topology.selected.completionPct | number:1}}%</td></tr>
+            <tr ng-if="topology.selected.sharedFolders.length > 0">
+              <th translate>Shared Folders</th>
+              <td>{{topology.selected.sharedFolders.join(', ')}}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="alert alert-warning small" ng-if="topology.selected.directBlockReason && (topology.selected.linkClass === 'relay' || !topology.selected.connected)">
+          <strong translate>Direct Link Diagnosis:</strong>
+          <div class="st-ltr-value"><code>{{topology.selected.directBlockReason}}</code></div>
+          <div ng-if="topology.selected.detail" style="margin-top: 4px;">{{topology.selected.detail}}</div>
+        </div>
+
+        <div class="alert alert-success small" ng-if="topology.upgradeMsg" role="status">{{topology.upgradeMsg}}</div>
+        <div class="alert alert-danger small" ng-if="topology.upgradeErr" role="alert">{{topology.upgradeErr}}</div>
+
+        <div class="st-inspector-actions">
+          <button type="button" class="btn btn-sm btn-primary btn-block"
+                  ng-if="topology.selected.linkClass === 'relay' || !topology.selected.connected"
+                  ng-disabled="topology.upgrading[topology.selected.deviceID] || quickLock.role === 'viewer'"
+                  ng-click="upgradeDeviceDirectLink(topology.selected.deviceID)">
+            <span class="fas fa-bolt" aria-hidden="true"></span>&nbsp;<span translate>Fix &amp; Upgrade Direct</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-default btn-block"
+                  ng-disabled="!topology.selected.connected || quickLock.role === 'viewer'"
+                  ng-click="openDeviceBenchmark(topology.selected.deviceID, topology.selected.name)">
+            <span class="fas fa-tachometer-alt" aria-hidden="true"></span>&nbsp;<span translate>Run Speed &amp; Latency Test</span>
+          </button>
+        </div>
+      </div>
+
+      <p class="text-muted small" ng-if="!topology.selected" translate>
+        Select any device on the map to inspect link latency, NAT blockers, and run P2P speed tests.
+      </p>
+    </div>
+  </div>
+
+  <!-- Live In-Flight Transfer Stream & Queue Priority Boost -->
+  <div class="st-surface-card" style="margin-top: 14px;">
+    <div class="st-surface-card-head">
+      <h3><span class="fas fa-stream text-primary" aria-hidden="true"></span>&nbsp;<span translate>Live Transfer Stream &amp; Queue</span></h3>
+      <span class="badge st-tabular">{{liveTransfers.inFlight.length}} <span translate>active</span> &middot; {{liveTransfers.queued.length}} <span translate>queued</span></span>
+    </div>
+
+    <div class="table-responsive" ng-if="liveTransfers.inFlight.length > 0 || liveTransfers.queued.length > 0">
+      <table class="table table-condensed table-striped small">
+        <thead>
+          <tr>
+            <th translate>State</th>
+            <th translate>Folder</th>
+            <th translate>File</th>
+            <th class="text-right" translate>Size</th>
+            <th class="text-right" translate>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr ng-repeat="item in liveTransfers.inFlight track by (item.folder + '|' + item.name)">
+            <td><span class="label label-primary" translate>Transferring</span></td>
+            <td>{{item.folderLabel}}</td>
+            <td class="st-ltr-value text-monospace">{{item.name}}</td>
+            <td class="text-right st-ltr-value st-tabular">{{item.size | binary}}B</td>
+            <td class="text-right text-muted" translate>In Progress</td>
+          </tr>
+          <tr ng-repeat="item in liveTransfers.queued track by (item.folder + '|' + item.name)">
+            <td><span class="label label-default" translate>Queued</span></td>
+            <td>{{item.folderLabel}}</td>
+            <td class="st-ltr-value text-monospace">{{item.name}}</td>
+            <td class="text-right st-ltr-value st-tabular">{{item.size | binary}}B</td>
+            <td class="text-right">
+              <button type="button" class="btn btn-xs btn-warning"
+                      ng-disabled="liveTransfers.boosting[item.folder + '|' + item.name] || quickLock.role === 'viewer'"
+                      ng-click="boostTransferPriority(item)">
+                <span class="fas fa-arrow-up" aria-hidden="true"></span>&nbsp;<span translate>Boost Priority</span>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-muted small" ng-if="liveTransfers.inFlight.length === 0 && liveTransfers.queued.length === 0" translate>
+      No files currently queued or transferring. All shared folders are synchronized.
+    </p>
+  </div>
+</section>

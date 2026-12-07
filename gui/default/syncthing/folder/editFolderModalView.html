@@ -80,7 +80,14 @@
             <div class="col-md-6">
               <div class="form-group" ng-class="{'has-error': folderEditor.folderPath.$invalid && folderEditor.folderPath.$dirty && !editingFolderDefaults()}">
                 <label translate for="folderPath">Folder Path</label>
-                <input name="folderPath" ng-readonly="editingFolderExisting()" id="folderPath" class="form-control text-monospace st-ltr-value" type="text" ng-model="currentFolder.path" list="directory-list" ng-required="!editingFolderDefaults()" ng-aria-required="!editingFolderDefaults()" path-is-sub-dir spellcheck="false" autocomplete="off" />
+                <div class="input-group">
+                  <input name="folderPath" ng-readonly="editingFolderExisting()" id="folderPath" class="form-control text-monospace st-ltr-value" type="text" ng-model="currentFolder.path" list="directory-list" ng-required="!editingFolderDefaults()" ng-aria-required="!editingFolderDefaults()" path-is-sub-dir spellcheck="false" autocomplete="off" />
+                  <span class="input-group-btn" ng-if="!editingFolderExisting() && !editingFolderDefaults()">
+                    <button type="button" class="btn btn-default" ng-click="openVisualFolderPicker(currentFolder.path)">
+                      <span class="fas fa-folder-open" aria-hidden="true"></span>&nbsp;<span translate>Browse Visually</span>
+                    </button>
+                  </span>
+                </div>
                 <datalist id="directory-list">
                   <option ng-repeat="directory in directoryList" value="{{ directory }}" />
                 </datalist>
@@ -511,6 +518,14 @@
               </label>
               <p translate class="help-block">
                 Maintain an index of all blocks in the folder, enabling reuse of blocks from other files when syncing changes. Disable to reduce database size at the cost of not being able to reuse blocks across files.
+              </p>
+            </div>
+            <div class="col-md-6 form-group">
+              <label>
+                <input type="checkbox" ng-model="currentFolder.autoTunePuller" /> <span translate>Auto Storage &amp; Network Tuning</span>
+              </label>
+              <p translate class="help-block">
+                Automatically tune parallel block pullers and write concurrency based on NVMe/SSD/HDD hardware and link latency.
               </p>
             </div>
           </div>
