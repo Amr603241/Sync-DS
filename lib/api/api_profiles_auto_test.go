@@ -7,7 +7,10 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
@@ -63,5 +66,48 @@ func TestAutoNetworkProfileSwitcherHysteresis(t *testing.T) {
 	waiter.Wait()
 	if srv.applyAutoNetworkProfile(osutil.NetworkSnapshot{Category: osutil.NetHome, PrivateLAN: true}, t0.Add(60*time.Second), stab) {
 		t.Fatal("expected no switch when AutoNetworkProfileEnabled is false")
+	}
+}
+
+func TestSyncDSTurboTransferMode(t *testing.T) {
+	t.Parallel()
+	srv, cfg, _, _ := newTestBackupService(t)
+
+	_, err := cfg.Modify(func(c *config.Configuration) {
+		f := c.Defaults.Folder.Copy()
+		f.ID = "turbo-folder"
+		f.Path = t.TempDir()
+		c.Folders = append(c.Folders, f)
+		d := c.Defaults.Device.Copy()
+		d.DeviceID = protocol.DeviceID{1, 2, 3}
+		c.Devices = append(c.Devices, d)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Viewer -> 403
+	viewerReq := httptest.NewRequest(http.MethodPost, "/rest/syncds/turbo-mode", bytes.NewReader([]byte(`{"mode":"turbo"}`)))
+	viewerReq = viewerReq.WithContext(context.WithValue(viewerReq.Context(), quickLockRoleCtxKey, roleViewer))
+	viewerRec := httptest.NewRecorder()
+	srv.postSyncDSTurboMode(viewerRec, viewerReq)
+	if viewerRec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for viewer, got %d", viewerRec.Code)
+	}
+
+	// Admin -> turbo mode enables AutoTunePuller, 6 connections, unlimited folder concurrency
+	rec := httptest.NewRecorder()
+	srv.postSyncDSTurboMode(rec, httptest.NewRequest(http.MethodPost, "/rest/syncds/turbo-mode", bytes.NewReader([]byte(`{"mode":"turbo"}`))))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("postSyncDSTurboMode failed: %d %s", rec.Code, rec.Body.String())
+	}
+	if cfg.Options().TurboTransferMode != "turbo" || cfg.Options().RawMaxFolderConcurrency != -1 {
+		t.Fatalf("unexpected turbo options: %+v", cfg.Options())
+	}
+	if f, ok := cfg.Folder("turbo-folder"); !ok || !f.AutoTunePuller {
+		t.Fatalf("expected AutoTunePuller enabled on folder, got %+v", f)
+	}
+	if d, ok := cfg.Device(protocol.DeviceID{1, 2, 3}); !ok || d.RawNumConnections != 6 || d.Compression != config.CompressionMetadata {
+		t.Fatalf("expected 6 connections & metadata compression on device, got %+v", d)
 	}
 }

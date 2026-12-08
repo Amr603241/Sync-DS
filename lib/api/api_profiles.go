@@ -425,3 +425,97 @@ func (s *service) runBandwidthScheduleLoop(ctx context.Context) {
 		}
 	}
 }
+
+type turboTransferState struct {
+	Mode                 string `json:"mode"`
+	MaxSendKbps          int    `json:"maxSendKbps"`
+	MaxRecvKbps          int    `json:"maxRecvKbps"`
+	MaxFolderConcurrency int    `json:"maxFolderConcurrency"`
+	SetLowPriority       bool   `json:"setLowPriority"`
+}
+
+func (s *service) currentTurboState() turboTransferState {
+	opts := s.cfg.Options()
+	mode := strings.ToLower(strings.TrimSpace(opts.TurboTransferMode))
+	if mode != "turbo" && mode != "low_power" {
+		mode = "balanced"
+	}
+	return turboTransferState{
+		Mode:                 mode,
+		MaxSendKbps:          opts.MaxSendKbps,
+		MaxRecvKbps:          opts.MaxRecvKbps,
+		MaxFolderConcurrency: opts.RawMaxFolderConcurrency,
+		SetLowPriority:       opts.SetLowPriority,
+	}
+}
+
+func (s *service) getSyncDSTurboMode(w http.ResponseWriter, _ *http.Request) {
+	sendJSON(w, s.currentTurboState())
+}
+
+func (s *service) postSyncDSTurboMode(w http.ResponseWriter, r *http.Request) {
+	if isViewerContext(r.Context()) {
+		http.Error(w, "viewer role is read-only", http.StatusForbidden)
+		return
+	}
+	var req struct {
+		Mode string `json:"mode"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	mode := strings.ToLower(strings.TrimSpace(req.Mode))
+	switch mode {
+	case "turbo", "balanced", "low_power":
+	default:
+		http.Error(w, "invalid mode (expected turbo, balanced, or low_power)", http.StatusBadRequest)
+		return
+	}
+
+	waiter, err := s.cfg.Modify(func(c *config.Configuration) {
+		c.Options.TurboTransferMode = mode
+		switch mode {
+		case "turbo":
+			c.Options.BandwidthProfile = "unlimited"
+			c.Options.MaxSendKbps = 0
+			c.Options.MaxRecvKbps = 0
+			c.Options.RawMaxFolderConcurrency = -1
+			c.Options.SetLowPriority = false
+			for i := range c.Folders {
+				c.Folders[i].AutoTunePuller = true
+			}
+			for i := range c.Devices {
+				c.Devices[i].Compression = config.CompressionMetadata
+				c.Devices[i].RawNumConnections = 6
+			}
+		case "low_power":
+			c.Options.BandwidthProfile = "eco"
+			c.Options.MaxSendKbps = 512
+			c.Options.MaxRecvKbps = 512
+			c.Options.RawMaxFolderConcurrency = 1
+			c.Options.SetLowPriority = true
+			for i := range c.Devices {
+				c.Devices[i].RawNumConnections = 1
+			}
+		default: // balanced
+			c.Options.BandwidthProfile = "unlimited"
+			c.Options.MaxSendKbps = 0
+			c.Options.MaxRecvKbps = 0
+			c.Options.RawMaxFolderConcurrency = 0
+			c.Options.SetLowPriority = true
+			for i := range c.Devices {
+				c.Devices[i].Compression = config.CompressionMetadata
+				c.Devices[i].RawNumConnections = 3
+			}
+		}
+	})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	waiter.Wait()
+	_ = s.cfg.Save()
+	s.recordAudit("admin", roleAdmin, "turbo_mode_set", mode, r.Method, "success", "applied performance preset")
+	sendJSON(w, s.currentTurboState())
+}

@@ -1880,12 +1880,33 @@ angular.module('syncthing.core')
 
         $scope.settingsPageSection = 'general';
         $scope.upgradeBusy = false;
+        $scope.turboModeState = { mode: 'balanced', busy: false, error: '' };
+
+        $scope.setTurboMode = function (mode) {
+            if ($scope.turboModeState.busy) {
+                return;
+            }
+            $scope.turboModeState.busy = true;
+            $scope.turboModeState.error = '';
+            $http.post(urlbase + '/syncds/turbo-mode', { mode: mode }).success(function (data) {
+                $scope.turboModeState.busy = false;
+                $scope.turboModeState.mode = (data && data.mode) || mode;
+                if ($scope.tmpOptions) {
+                    $scope.tmpOptions.turboTransferMode = $scope.turboModeState.mode;
+                }
+                refreshConfig();
+            }).error(function (err) {
+                $scope.turboModeState.busy = false;
+                $scope.turboModeState.error = err ? String(err) : 'Failed to update mode';
+            });
+        };
 
         $scope.initSettingsWorkingCopy = function () {
             if (!$scope.config) {
                 return;
             }
             $scope.tmpOptions = angular.copy($scope.config.options);
+            $scope.turboModeState.mode = $scope.tmpOptions.turboTransferMode || 'balanced';
             $scope.tmpOptions.deviceName = $scope.thisDevice().name;
             $scope.tmpOptions.upgrades = "none";
             if ($scope.tmpOptions.autoUpgradeIntervalH > 0) {
@@ -3126,6 +3147,97 @@ angular.module('syncthing.core')
                 $scope.editFolderExisting(folderCfg, "#folder-sharing");
                 $scope.currentSharing.selected[device] = true;
             }
+        };
+
+        $scope.folderWizard = {
+            step: 1,
+            id: '',
+            label: '',
+            path: '',
+            type: 'sendreceive',
+            ignorePreset: 'none',
+            sensitiveVault: false,
+            selectedDevices: {},
+            busy: false,
+            error: ''
+        };
+
+        $scope.openFolderWizard = function () {
+            $scope.folderWizard = {
+                step: 1,
+                id: '',
+                label: '',
+                path: '',
+                type: 'sendreceive',
+                ignorePreset: 'none',
+                sensitiveVault: false,
+                selectedDevices: {},
+                busy: false,
+                error: ''
+            };
+            $http.get(urlbase + '/syncds/fs/suggest-path?name=SyncFolder').success(function (data) {
+                if (data && data.suggestedPath && !$scope.folderWizard.path) {
+                    $scope.folderWizard.path = data.suggestedPath;
+                }
+            });
+            showModal('#folderWizardModal');
+        };
+
+        $scope.onWizardLabelChange = function () {
+            var lbl = ($scope.folderWizard.label || '').trim();
+            if (!lbl) {
+                return;
+            }
+            $scope.folderWizard.id = lbl.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('folder-' + Date.now());
+        };
+
+        $scope.browseWizardFolderPath = function () {
+            if (typeof $scope.openVisualFolderPicker === 'function') {
+                $scope.openVisualFolderPicker($scope.folderWizard.path, function (picked) {
+                    if (picked) {
+                        $scope.folderWizard.path = picked;
+                    }
+                });
+            }
+        };
+
+        $scope.createFolderFromWizard = function () {
+            if ($scope.folderWizard.busy || !$scope.folderWizard.path) {
+                return;
+            }
+            $scope.folderWizard.busy = true;
+            $scope.folderWizard.error = '';
+            var folderCfg = angular.copy($scope.config.defaults.folder);
+            folderCfg.id = ($scope.folderWizard.id || '').trim() || ('folder-' + Date.now());
+            folderCfg.label = ($scope.folderWizard.label || '').trim() || folderCfg.id;
+            folderCfg.path = $scope.folderWizard.path.trim();
+            folderCfg.type = $scope.folderWizard.type || 'sendreceive';
+            folderCfg.sensitiveVault = !!$scope.folderWizard.sensitiveVault;
+            folderCfg.autoTunePuller = true;
+            folderCfg.devices = [{ deviceID: $scope.myID }];
+            angular.forEach($scope.folderWizard.selectedDevices, function (checked, devID) {
+                if (checked && devID !== $scope.myID) {
+                    folderCfg.devices.push({ deviceID: devID });
+                }
+            });
+
+            $scope.config.folders.push(folderCfg);
+            $scope.saveConfig().then(function () {
+                var presetMap = {
+                    dev: ['node_modules', '.git', 'dist', 'build', '*.log'],
+                    docs: ['~$*', 'Thumbs.db', '.DS_Store'],
+                    media: ['*.tmp', '*.part', '*.crdownload']
+                };
+                var lines = presetMap[$scope.folderWizard.ignorePreset];
+                if (lines && lines.length > 0) {
+                    $http.post(urlbase + '/db/ignores?folder=' + encodeURIComponent(folderCfg.id), { ignore: lines });
+                }
+                $scope.folderWizard.busy = false;
+                hideModal('#folderWizardModal');
+            }, function (err) {
+                $scope.folderWizard.busy = false;
+                $scope.folderWizard.error = err ? String(err) : 'Failed to create folder';
+            });
         };
 
         $scope.archiveOldFolderFiles = function (folder) {

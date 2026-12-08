@@ -1,0 +1,117 @@
+<modal id="unifiedPairingModal" status="info" icon="fas fa-link" heading="{{'Unified Instant Pair' | translate}}" large="yes" closeable="yes">
+  <div class="modal-body">
+    <div class="st-segmented-tabs" role="tablist" style="margin-bottom: 14px;">
+      <button type="button" class="st-seg-tab" ng-class="{'is-active': pairModalTab === 'pin'}" ng-click="pairModalTab = 'pin'">
+        <span class="fas fa-key" aria-hidden="true"></span>&nbsp;<span translate>6-Digit PIN</span>
+      </button>
+      <button type="button" class="st-seg-tab" ng-class="{'is-active': pairModalTab === 'lan'}" ng-click="pairModalTab = 'lan'">
+        <span class="fas fa-broadcast-tower" aria-hidden="true"></span>&nbsp;<span translate>LAN Discovery</span>
+      </button>
+      <button type="button" class="st-seg-tab" ng-class="{'is-active': pairModalTab === 'invite'}" ng-click="pairModalTab = 'invite'">
+        <span class="fas fa-qrcode" aria-hidden="true"></span>&nbsp;<span translate>Smart Invite &amp; QR</span>
+      </button>
+    </div>
+
+    <!-- Tab 1: 6-Digit PIN -->
+    <div ng-if="pairModalTab === 'pin'" class="row">
+      <div class="col-sm-6" style="margin-bottom: 12px;">
+        <div class="st-persistence-card">
+          <strong translate>Share This Device (Host PIN)</strong>
+          <p class="small text-muted" translate>Generate a temporary 6-digit PIN for LAN or WAN Relay pairing without typing long Device IDs.</p>
+          <div ng-if="quickPinState.active" style="margin: 12px 0; text-align: center;">
+            <div class="st-tabular st-ltr-value" style="font-size: 28px; font-weight: 700; letter-spacing: 6px; color: var(--st-accent);">{{quickPinState.pin}}</div>
+            <div class="small text-muted st-tabular" ng-if="quickPinState.ttlSeconds > 0">{{quickPinState.ttlSeconds}}s</div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary btn-sm" ng-click="generateQuickPairPIN()" ng-disabled="quickPinState.busy">
+              <span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Generate PIN</span>
+            </button>
+            <button type="button" class="btn btn-default btn-sm" ng-if="quickPinState.active" ng-click="revokeQuickPairPIN()" ng-disabled="quickPinState.busy">
+              <span translate>Revoke</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-sm-6">
+        <div class="st-persistence-card">
+          <strong translate>Join Remote Device</strong>
+          <p class="small text-muted" translate>Enter the 6-digit PIN shown on the other device.</p>
+          <div class="form-group">
+            <label for="v6JoinPinInput" translate>6-Digit PIN</label>
+            <input id="v6JoinPinInput" type="text" maxlength="6" class="form-control input-sm st-ltr-value st-tabular" ng-model="quickPinState.joinPin" placeholder="123456" />
+          </div>
+          <div class="form-group">
+            <label for="v6JoinHostHint" translate>Optional LAN IP / Host (auto-discovered if empty)</label>
+            <input id="v6JoinHostHint" type="text" class="form-control input-sm st-ltr-value" ng-model="quickPinState.joinHostHint" placeholder="192.168.1.50" />
+          </div>
+          <button type="button" class="btn btn-success btn-sm" ng-click="joinWithQuickPairPIN()" ng-disabled="quickPinState.busy || !quickPinState.joinPin">
+            <span class="fas fa-plug" aria-hidden="true"></span>&nbsp;<span translate>Connect Now</span>
+          </button>
+          <p class="help-block text-success" ng-if="quickPinState.message">{{quickPinState.message}}</p>
+          <p class="help-block text-danger" ng-if="quickPinState.error">{{quickPinState.error}}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: LAN Auto-Discovery -->
+    <div ng-if="pairModalTab === 'lan'">
+      <div class="st-persistence-card">
+        <strong translate>Discovered Local Network Devices</strong>
+        <p class="small text-muted" translate>Devices announcing on your local subnet appear below for 1-click pairing.</p>
+        <div class="table-responsive" ng-if="discovery && (discovery | json) !== '{}'">
+          <table class="table table-condensed table-striped">
+            <tbody>
+              <tr ng-repeat="(devID, addrs) in discovery track by devID">
+                <td class="st-ltr-value st-tabular" style="word-break: break-all;">{{devID}}</td>
+                <td class="text-right">
+                  <button type="button" class="btn btn-primary btn-xs" ng-click="$dismiss(); addDevice(devID)">
+                    <span class="fas fa-plus" aria-hidden="true"></span>&nbsp;<span translate>Connect Now</span>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div ng-if="!discovery || (discovery | json) === '{}'" class="text-muted small" style="padding: 12px 0;">
+          <span translate>No unconfigured local devices detected right now. Use 6-Digit PIN or Add Remote Device.</span>
+        </div>
+        <button type="button" class="btn btn-default btn-sm" style="margin-top: 8px;" ng-click="$dismiss(); addDevice()">
+          <span class="fas fa-keyboard" aria-hidden="true"></span>&nbsp;<span translate>Enter Device ID Manually</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Tab 3: Smart Invite & QR -->
+    <div ng-if="pairModalTab === 'invite'">
+      <div class="st-persistence-card">
+        <div class="row">
+          <div class="col-sm-7">
+            <strong translate>Smart Invite Card (STINV1)</strong>
+            <p class="small text-muted" translate>Copy this encrypted invite token to another Sync DS instance or scan the QR code.</p>
+            <div class="form-group">
+              <textarea class="form-control input-sm st-ltr-value" rows="3" readonly ng-model="localInvite.inviteToken"></textarea>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-primary btn-sm" ng-click="copyLocalInvite($event)" ng-disabled="!localInvite.inviteToken">
+                <span class="fas fa-copy" aria-hidden="true"></span>&nbsp;<span translate>Copy Invite</span>
+              </button>
+              <button type="button" class="btn btn-default btn-sm" ng-click="shareLocalInvite()" ng-disabled="!localInvite.inviteToken">
+                <span class="fas fa-share-alt" aria-hidden="true"></span>&nbsp;<span translate>Share</span>
+              </button>
+            </div>
+          </div>
+          <div class="col-sm-5 text-center">
+            <img ng-if="myID" class="img-thumbnail" ng-src="qr/?text={{myID}}" alt="QR Code" style="max-width: 150px;" />
+            <div class="small text-muted st-ltr-value st-tabular" style="margin-top: 6px; word-break: break-all;">{{myID}}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+      <span class="fas fa-times" aria-hidden="true"></span>&nbsp;<span translate>Close</span>
+    </button>
+  </div>
+</modal>

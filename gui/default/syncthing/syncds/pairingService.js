@@ -84,6 +84,16 @@ angular.module('syncthing.syncds')
             return pin.substring(0, 3) + ' · ' + pin.substring(3, 6);
         };
 
+        $scope.pairModalTab = 'pin';
+
+        $scope.openUnifiedPairingModal = function (tab) {
+            $scope.pairModalTab = tab || 'pin';
+            if (typeof $scope.refreshLocalInvite === 'function') {
+                $scope.refreshLocalInvite();
+            }
+            $('#unifiedPairingModal').modal('show');
+        };
+
         $scope.generateQuickPairPIN = function () {
             if ($scope.quickLock && $scope.quickLock.role === 'viewer') {
                 return;

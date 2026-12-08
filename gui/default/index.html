@@ -111,7 +111,9 @@
               <span class="fas fa-plus" aria-hidden="true"></span>&nbsp;<span class="hidden-xs" translate>Quick Create</span>&nbsp;<span class="caret" aria-hidden="true"></span>
             </button>
             <ul class="dropdown-menu dropdown-menu-right" aria-labelledby="quickCreateMenuBtn">
+              <li><a href="" ng-click="openFolderWizard()"><span class="fas fa-fw fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Smart Folder Wizard</span></a></li>
               <li><a href="" ng-click="addFolder()"><span class="fas fa-fw fa-folder-plus" aria-hidden="true"></span>&nbsp;<span translate>Add Folder</span></a></li>
+              <li><a href="" ng-click="openUnifiedPairingModal('pin')"><span class="fas fa-fw fa-link" aria-hidden="true"></span>&nbsp;<span translate>Unified Instant Pair</span></a></li>
               <li><a href="" ng-click="addDevice()"><span class="fas fa-fw fa-laptop-medical" aria-hidden="true"></span>&nbsp;<span translate>Add Remote Device</span></a></li>
               <li class="divider" aria-hidden="true"></li>
               <li><a href="" ng-click="showSettings('#settings-backup')"><span class="fas fa-fw fa-rocket" aria-hidden="true"></span>&nbsp;<span translate>Deploy Kit &amp; Restore</span></a></li>
@@ -924,7 +926,7 @@
                 <span class="fas fa-list" aria-hidden="true"></span>
               </button>
             </div>
-            <button type="button" class="btn btn-sm btn-primary" ng-click="addFolder()" ng-disabled="quickLock.role === 'viewer'">
+            <button type="button" class="btn btn-sm btn-primary" ng-click="openFolderWizard()" ng-disabled="quickLock.role === 'viewer'">
               <span class="fas fa-plus" aria-hidden="true"></span>&nbsp;<span translate>Add Folder</span>
             </button>
           </div>
@@ -1338,6 +1340,9 @@
             </button>
             <button type="button" class="btn btn-sm" ng-class="devicesShowTopology ? 'btn-info' : 'btn-default'" ng-click="devicesShowTopology = !devicesShowTopology">
               <span class="fas fa-project-diagram" aria-hidden="true"></span>&nbsp;<span translate>Live Topology</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-success" ng-click="openUnifiedPairingModal('pin')" ng-disabled="quickLock.role === 'viewer'">
+              <span class="fas fa-link" aria-hidden="true"></span>&nbsp;<span translate>Instant Pair</span>
             </button>
             <button type="button" class="btn btn-sm btn-primary" ng-click="addDevice()" ng-disabled="quickLock.role === 'viewer'">
               <span class="fas fa-plus" aria-hidden="true"></span>&nbsp;<span translate>Add Remote Device</span>
@@ -1946,6 +1951,11 @@
           <div class="st-persistence-card">
             <div class="st-toolbar-row" style="margin-bottom: 10px;">
               <strong><span class="fas fa-hdd text-primary" aria-hidden="true"></span>&nbsp;<span translate>Storage Bench</span></strong>
+              <div class="btn-group btn-group-xs">
+                <button type="button" class="btn" ng-class="turboModeState.mode === 'balanced' ? 'btn-primary' : 'btn-default'" ng-click="setTurboMode('balanced')" ng-disabled="turboModeState.busy || quickLock.role === 'viewer'" translate>Balanced</button>
+                <button type="button" class="btn" ng-class="turboModeState.mode === 'turbo' ? 'btn-primary' : 'btn-default'" ng-click="setTurboMode('turbo')" ng-disabled="turboModeState.busy || quickLock.role === 'viewer'" translate>Turbo</button>
+                <button type="button" class="btn" ng-class="turboModeState.mode === 'low_power' ? 'btn-primary' : 'btn-default'" ng-click="setTurboMode('low_power')" ng-disabled="turboModeState.busy || quickLock.role === 'viewer'" translate>Low-Power</button>
+              </div>
             </div>
             <div class="form-group">
               <label for="pageLabFolder" translate>Target Folder</label>
@@ -2159,10 +2169,12 @@
   <ng-include src="'syncthing/syncds/folderPickerModalView.html'"></ng-include>
   <ng-include src="'syncthing/syncds/bundlesModalView.html'"></ng-include>
   <ng-include src="'syncthing/syncds/networkLabModalView.html'"></ng-include>
+  <ng-include src="'syncthing/syncds/pairingModalView.html'"></ng-include>
   <ng-include src="'syncthing/core/quickLockOverlayView.html'"></ng-include>
   <ng-include src="'syncthing/folder/conflictManagerModalView.html'"></ng-include>
   <ng-include src="'syncthing/folder/versionTimelineModalView.html'"></ng-include>
   <ng-include src="'syncthing/folder/editFolderModalView.html'"></ng-include>
+  <ng-include src="'syncthing/folder/folderWizardModalView.html'"></ng-include>
   <ng-include src="'syncthing/folder/restoreVersionsModalView.html'"></ng-include>
   <ng-include src="'syncthing/folder/restoreVersionsConfirmation.html'"></ng-include>
   <ng-include src="'syncthing/settings/settingsModalView.html'"></ng-include>

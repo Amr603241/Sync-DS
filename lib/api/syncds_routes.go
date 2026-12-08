@@ -42,6 +42,7 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/health/score", s.getSyncDSHealthScore)           // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/notes", s.getSyncDSNotes)                        // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/reports/digest", s.getSyncDSReportsDigest)       // [period]
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/turbo-mode", s.getSyncDSTurboMode)             // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/lock", s.getNoAuthLockStatus)                    // -
 
 	// POST handlers
@@ -82,6 +83,7 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/notes/send", s.postSyncDSNotesSend)                      // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/reports/digest/send", s.postSyncDSReportsDigestSend)     // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/lab/storage-bench", s.postSyncDSLabStorageBench)         // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/turbo-mode", s.postSyncDSTurboMode)                      // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/folders/override-schedule", s.postSyncDSFolderOverrideSchedule) // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock", s.postNoAuthUnlock)                               // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock/reset-pin", s.postNoAuthUnlockResetPIN)             // -

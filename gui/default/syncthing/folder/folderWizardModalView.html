@@ -1,0 +1,109 @@
+<modal id="folderWizardModal" status="info" icon="fas fa-folder-plus" heading="{{'Smart Folder Wizard' | translate}}" large="yes" closeable="yes">
+  <div class="modal-body">
+    <div class="st-segmented-tabs" role="tablist" style="margin-bottom: 14px;">
+      <button type="button" class="st-seg-tab" ng-class="{'is-active': folderWizard.step === 1}" ng-click="folderWizard.step = 1">
+        <span class="st-tabular">1.</span>&nbsp;<span translate>Folder &amp; Smart Defaults</span>
+      </button>
+      <button type="button" class="st-seg-tab" ng-class="{'is-active': folderWizard.step === 2}" ng-click="folderWizard.step = 2" ng-disabled="!folderWizard.label && !folderWizard.path">
+        <span class="st-tabular">2.</span>&nbsp;<span translate>Devices &amp; Sync Mode</span>
+      </button>
+    </div>
+
+    <!-- Step 1 -->
+    <div ng-if="folderWizard.step === 1">
+      <div class="row">
+        <div class="col-sm-6 form-group">
+          <label for="wizFolderLabel" translate>Folder Label</label>
+          <input id="wizFolderLabel" type="text" class="form-control" ng-model="folderWizard.label" ng-change="onWizardLabelChange()" placeholder="{{'e.g. Work Documents' | translate}}" />
+        </div>
+        <div class="col-sm-6 form-group">
+          <label for="wizFolderId" translate>Folder ID</label>
+          <input id="wizFolderId" type="text" class="form-control st-ltr-value" ng-model="folderWizard.id" placeholder="work-docs" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="wizFolderPath" translate>Folder Path</label>
+        <div class="input-group">
+          <input id="wizFolderPath" type="text" class="form-control st-ltr-value" ng-model="folderWizard.path" placeholder="C:\Users\...\Sync\Work" />
+          <span class="input-group-btn">
+            <button type="button" class="btn btn-default" ng-click="browseWizardFolderPath()" title="{{'Browse Folder' | translate}}">
+              <span class="fas fa-folder-open" aria-hidden="true"></span>&nbsp;<span translate>Browse</span>
+            </button>
+          </span>
+        </div>
+      </div>
+      <div class="row">
+        <div class="col-sm-6 form-group">
+          <label for="wizIgnorePreset" translate>Smart Ignore Preset</label>
+          <select id="wizIgnorePreset" class="form-control" ng-model="folderWizard.ignorePreset">
+            <option value="none" translate>None (sync all files)</option>
+            <option value="dev" translate>Developer (skip node_modules, .git, build/)</option>
+            <option value="docs" translate>Documents (skip ~$*, Thumbs.db, .DS_Store)</option>
+            <option value="media" translate>Media (skip *.tmp, *.part)</option>
+          </select>
+        </div>
+        <div class="col-sm-6 form-group" style="display: flex; align-items: flex-end;">
+          <label style="margin-bottom: 8px;">
+            <input type="checkbox" ng-model="folderWizard.sensitiveVault" /> <span class="fas fa-lock text-warning" aria-hidden="true"></span>&nbsp;<span translate>Sensitive Folder Vault Guard</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div ng-if="folderWizard.step === 2">
+      <div class="form-group">
+        <label translate>Sync Mode</label>
+        <div class="row">
+          <div class="col-sm-4" style="margin-bottom: 8px;">
+            <label class="st-persistence-card" style="display: block; cursor: pointer;">
+              <input type="radio" ng-model="folderWizard.type" value="sendreceive" /> <strong translate>Send &amp; Receive</strong>
+              <div class="small text-muted" translate>Standard two-way sync across peers.</div>
+            </label>
+          </div>
+          <div class="col-sm-4" style="margin-bottom: 8px;">
+            <label class="st-persistence-card" style="display: block; cursor: pointer;">
+              <input type="radio" ng-model="folderWizard.type" value="sendonly" /> <strong translate>Send Only</strong>
+              <div class="small text-muted" translate>Master backup source; never overwritten.</div>
+            </label>
+          </div>
+          <div class="col-sm-4" style="margin-bottom: 8px;">
+            <label class="st-persistence-card" style="display: block; cursor: pointer;">
+              <input type="radio" ng-model="folderWizard.type" value="receiveencrypted" /> <strong translate>Receive Encrypted</strong>
+              <div class="small text-muted" translate>Zero-knowledge E2EE remote storage.</div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label translate>Share With Devices</label>
+        <div class="st-persistence-card" style="max-height: 180px; overflow-y: auto;">
+          <div class="checkbox" ng-repeat="dev in otherDevices() track by dev.deviceID">
+            <label>
+              <input type="checkbox" ng-model="folderWizard.selectedDevices[dev.deviceID]" />
+              <span>{{deviceName(dev)}}</span>
+              <span class="small text-muted st-ltr-value">({{dev.deviceID.substring(0, 7)}})</span>
+            </label>
+          </div>
+          <div class="text-muted small" ng-if="otherDevices().length === 0" translate>No remote devices configured yet. You can share later.</div>
+        </div>
+      </div>
+      <p class="help-block text-danger" ng-if="folderWizard.error">{{folderWizard.error}}</p>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-default btn-sm" ng-if="folderWizard.step === 2" ng-click="folderWizard.step = 1">
+      <span translate>Back</span>
+    </button>
+    <button type="button" class="btn btn-primary btn-sm" ng-if="folderWizard.step === 1" ng-click="folderWizard.step = 2" ng-disabled="!folderWizard.path">
+      <span translate>Next</span>&nbsp;<span class="fas fa-arrow-right" aria-hidden="true"></span>
+    </button>
+    <button type="button" class="btn btn-success btn-sm" ng-if="folderWizard.step === 2" ng-click="createFolderFromWizard()" ng-disabled="folderWizard.busy || !folderWizard.path">
+      <span class="fas fa-check" aria-hidden="true"></span>&nbsp;<span translate>Create Folder</span>
+    </button>
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+      <span translate>Cancel</span>
+    </button>
+  </div>
+</modal>
