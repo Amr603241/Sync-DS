@@ -1067,6 +1067,9 @@
                     <button type="button" class="btn btn-xs btn-default" ng-click="openOrCopyFolderPath(folder, $event)" tooltip data-original-title="{{'Open local folder (or copy path when remote)' | translate}}">
                       <span class="fas fa-folder-open" aria-hidden="true"></span>&nbsp;<span translate>Open Folder</span>
                     </button>
+                    <button type="button" class="btn btn-xs" ng-class="virtualModeMap[folder.id] ? 'btn-primary' : 'btn-default'" ng-click="toggleFolderVirtualMode(folder)" ng-disabled="quickLock.role === 'viewer'">
+                      <span class="fas fa-cloud" aria-hidden="true"></span>&nbsp;<span translate>On-Demand</span>
+                    </button>
                     <div class="btn-group">
                       <button type="button" class="btn btn-xs btn-default dropdown-toggle" data-toggle="dropdown" aria-expanded="false" aria-label="{{'More actions' | translate}}">
                         <span class="fas fa-ellipsis-h" aria-hidden="true"></span>

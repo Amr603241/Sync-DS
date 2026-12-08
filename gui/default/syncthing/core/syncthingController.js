@@ -4007,6 +4007,30 @@ angular.module('syncthing.core')
             $http.post(urlbase + "/db/scan?folder=" + encodeURIComponent(folder));
         };
 
+        $scope.virtualModeMap = {};
+        $scope.toggleFolderVirtualMode = function (folder) {
+            if (!folder || !folder.id) { return; }
+            var cur = !!$scope.virtualModeMap[folder.id];
+            $http.post(urlbase + "/syncds/folders/virtual-mode", {
+                folderID: folder.id,
+                enabled: !cur,
+                dehydrateAfterDays: 14
+            }).then(function (resp) {
+                if (resp && resp.data) {
+                    $scope.virtualModeMap[folder.id] = !!resp.data.enabled;
+                }
+            });
+        };
+
+        $scope.shieldState = { quarantinedFolders: [], incidents: [] };
+        $scope.runRansomwareShieldScan = function () {
+            $http.post(urlbase + "/syncds/security/shield/scan").then(function (resp) {
+                if (resp && resp.data && resp.data.status) {
+                    $scope.shieldState = resp.data.status;
+                }
+            });
+        };
+
         $scope.setAllFoldersPause = function (pause) {
             var folderListCache = $scope.folderList();
 

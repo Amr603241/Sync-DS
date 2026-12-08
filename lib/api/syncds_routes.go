@@ -45,6 +45,7 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/turbo-mode", s.getSyncDSTurboMode)             // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/monitor/qr", s.getSyncDSMonitorQR)             // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/security/shield", s.getSyncDSSecurityShield)   // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/folders/virtual-mode", s.getSyncDSFolderVirtualMode) // [folderID]
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/fs/download", s.getSyncDSFSDownload)           // [folder, path]
 	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/share/", s.getNoAuthShareDownload)             // /{token}
 	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/lock", s.getNoAuthLockStatus)                    // -
@@ -85,6 +86,9 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/devices/punch", s.postSyncDSDevicePunch)                   // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/security/shield/scan", s.postSyncDSSecurityShieldScan)     // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/security/shield/restore", s.postSyncDSSecurityShieldRestore) // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/folders/virtual-mode", s.postSyncDSFolderVirtualMode)        // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/files/hydrate", s.postSyncDSFileHydrate)                     // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/files/dehydrate", s.postSyncDSFileDehydrate)                 // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/diagnostics/auto-fix", s.postSyncDSDiagnosticsAutoFix)     // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/health/fix-all", s.postSyncDSHealthFixAll)                 // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/notes/send", s.postSyncDSNotesSend)                      // -
