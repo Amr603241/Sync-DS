@@ -2109,3 +2109,159 @@ body.st-density-compact .panel-body {
     min-width: 0;
     overflow: hidden;
 }
+
+/* ==========================================================================
+   Sync DS v6.0 — Design Tokens 3.0 & Multi-Page App Shell
+   ========================================================================== */
+html,
+body {
+    overflow-x: clip;
+    max-width: 100%;
+}
+
+.st-app-shell,
+.st-main-content {
+    min-width: 0;
+    overflow-x: clip;
+}
+
+.st-v6-upgrade-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--st-accent-soft);
+    border: 1px solid var(--st-accent);
+    color: var(--st-accent);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    max-width: 100%;
+    white-space: nowrap;
+}
+
+.st-v6-upgrade-pill:hover {
+    background: var(--st-accent);
+    color: var(--st-text-inverse);
+}
+
+.st-v6-view-switch {
+    display: inline-flex;
+    border: 1px solid var(--st-border);
+    border-radius: var(--st-radius-md);
+    overflow: hidden;
+    background: var(--st-bg-surface);
+}
+
+.st-v6-view-switch .btn {
+    border: 0;
+    border-radius: 0;
+}
+
+.st-v6-folder-table {
+    background: var(--st-bg-surface);
+    border: 1px solid var(--st-border-subtle);
+    border-radius: var(--st-radius-lg);
+    overflow-x: auto;
+    min-width: 0;
+}
+
+.st-v6-folder-table .table {
+    margin-bottom: 0;
+}
+
+.st-v6-folder-table td,
+.st-v6-folder-table th {
+    vertical-align: middle !important;
+}
+
+.st-v6-lab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+    min-width: 0;
+}
+
+.st-v6-settings-layout {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+    min-width: 0;
+}
+
+.st-v6-settings-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px;
+    background: var(--st-bg-surface);
+    border: 1px solid var(--st-border-subtle);
+    border-radius: var(--st-radius-lg);
+    position: sticky;
+    top: 68px;
+}
+
+.st-v6-settings-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: var(--st-radius-md);
+    background: transparent;
+    color: var(--st-text-secondary);
+    text-align: start;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    min-width: 0;
+}
+
+.st-v6-settings-item:hover {
+    background: var(--st-bg-hover);
+    color: var(--st-text-primary);
+}
+
+.st-v6-settings-item.is-active {
+    background: var(--st-accent-soft);
+    color: var(--st-accent);
+    font-weight: 600;
+}
+
+.st-v6-settings-panel {
+    background: var(--st-bg-surface);
+    border: 1px solid var(--st-border-subtle);
+    border-radius: var(--st-radius-lg);
+    padding: 18px;
+    min-width: 0;
+}
+
+.st-v6-dropdown-menu {
+    min-width: 180px;
+}
+
+[dir="rtl"] .st-v6-dropdown-menu.dropdown-menu-right {
+    right: auto;
+    left: 0;
+}
+
+@media (max-width: 900px) {
+    .st-v6-settings-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .st-v6-settings-nav {
+        position: static;
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .st-v6-settings-item {
+        width: auto;
+        flex: 1 1 auto;
+    }
+}
+

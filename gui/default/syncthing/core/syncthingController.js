@@ -1878,8 +1878,13 @@ angular.module('syncthing.core')
             hideModal('#settings');
         };
 
-        $scope.showSettings = function (initialTab) {
-            // Make a working copy
+        $scope.settingsPageSection = 'general';
+        $scope.upgradeBusy = false;
+
+        $scope.initSettingsWorkingCopy = function () {
+            if (!$scope.config) {
+                return;
+            }
             $scope.tmpOptions = angular.copy($scope.config.options);
             $scope.tmpOptions.deviceName = $scope.thisDevice().name;
             $scope.tmpOptions.upgrades = "none";
@@ -1897,6 +1902,39 @@ angular.module('syncthing.core')
             $scope.initSettingsFleet();
             $scope.initSettingsInsights();
             $scope.refreshBandwidthProfile();
+        };
+
+        $scope.openSettingsPage = function (section) {
+            $scope.settingsPageSection = section || 'general';
+            $scope.initSettingsWorkingCopy();
+            $scope.setWorkspaceView('settings');
+        };
+
+        $scope.oneClickUpgrade = function () {
+            if ($scope.upgradeBusy) {
+                return;
+            }
+            $scope.upgradeBusy = true;
+            $scope.upgradeError = '';
+            $http.post(urlbase + '/system/upgrade').success(function (data) {
+                $scope.upgradeBusy = false;
+                if (data && data.ok === 'restarting') {
+                    restarting = true;
+                    showModal('#restarting');
+                } else {
+                    $scope.upgradeInfo = null;
+                    if ($scope.checkUpgradeNow) {
+                        $scope.checkUpgradeNow();
+                    }
+                }
+            }).error(function (err) {
+                $scope.upgradeBusy = false;
+                $scope.upgradeError = err ? String(err) : 'Upgrade failed';
+            });
+        };
+
+        $scope.showSettings = function (initialTab) {
+            $scope.initSettingsWorkingCopy();
 
             var targetTab = initialTab || '#settings-general';
             $('#settings').one('shown.bs.modal', function () {

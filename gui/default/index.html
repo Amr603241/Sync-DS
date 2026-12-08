@@ -118,15 +118,9 @@
             </ul>
           </div>
         <ul class="nav navbar-nav navbar-right">
-          <li ng-if="upgradeInfo && upgradeInfo.newer" class="upgrade-newer">
-            <button type="button" class="btn navbar-btn btn-primary btn-sm" data-toggle="modal" data-target="#upgrade">
-              <span class="fas fa-arrow-circle-up"></span>
-              <span class="hidden-xs" translate translate-value-version="{{upgradeInfo.latest}}">Upgrade To {%version%}</span>
-            </button>
-          </li>
-          <li ng-if="upgradeInfo && upgradeInfo.majorNewer" class="upgrade-newer-major">
-            <button type="button" class="btn navbar-btn btn-danger btn-sm" data-toggle="modal" data-target="#majorUpgrade">
-              <span class="fas fa-arrow-circle-up"></span>
+          <li ng-if="upgradeInfo && (upgradeInfo.newer || upgradeInfo.majorNewer)" ng-class="{'upgrade-newer': upgradeInfo.newer, 'upgrade-newer-major': upgradeInfo.majorNewer}">
+            <button type="button" class="btn navbar-btn btn-sm" ng-class="upgradeInfo.majorNewer ? 'btn-danger' : 'btn-primary'" ng-click="oneClickUpgrade()" ng-disabled="upgradeBusy || quickLock.role === 'viewer'" title="{{'1-Click Auto-Update' | translate}}">
+              <span class="fas" ng-class="upgradeBusy ? 'fa-spinner fa-spin' : 'fa-arrow-circle-up'" aria-hidden="true"></span>
               <span class="hidden-xs" translate translate-value-version="{{upgradeInfo.latest}}">Upgrade To {%version%}</span>
             </button>
           </li>
@@ -270,8 +264,12 @@
             </button>
             <button type="button" class="st-nav-item" ng-class="{'is-active': workspaceView === 'security'}" ng-click="setWorkspaceView('security')" role="tab" aria-selected="{{workspaceView === 'security'}}" title="{{'Security & Tools' | translate}}">
               <span class="st-nav-icon"><span class="fas fa-shield-alt" aria-hidden="true"></span></span>
-              <span class="st-nav-text" translate>Security &amp; Tools</span>
+              <span class="st-nav-text" translate>Security &amp; Vault</span>
               <span class="st-nav-badge st-tabular is-warn" ng-if="conflictsState.items && conflictsState.items.length > 0">{{conflictsState.items.length}}</span>
+            </button>
+            <button type="button" class="st-nav-item" ng-class="{'is-active': workspaceView === 'lab'}" ng-click="setWorkspaceView('lab')" role="tab" aria-selected="{{workspaceView === 'lab'}}" title="{{'Network & Storage Lab' | translate}}">
+              <span class="st-nav-icon"><span class="fas fa-flask" aria-hidden="true"></span></span>
+              <span class="st-nav-text" translate>Network &amp; Storage Lab</span>
             </button>
           </div>
 
@@ -304,7 +302,7 @@
 
         <div class="st-sidebar-group">
           <div class="st-sidebar-divider"></div>
-          <button type="button" class="st-nav-item" ng-click="showSettings()" title="{{'Settings' | translate}}">
+          <button type="button" class="st-nav-item" ng-class="{'is-active': workspaceView === 'settings'}" ng-click="openSettingsPage('general')" title="{{'Settings' | translate}}">
             <span class="st-nav-icon"><span class="fas fa-cog" aria-hidden="true"></span></span>
             <span class="st-nav-text" translate>Settings</span>
           </button>
@@ -918,6 +916,14 @@
             <button type="button" class="btn btn-sm btn-default" ng-click="openBundlesModal()" ng-disabled="quickLock.role === 'viewer'">
               <span class="fas fa-cubes" aria-hidden="true"></span>&nbsp;<span translate>Smart Bundles</span>
             </button>
+            <div class="st-v6-view-switch" ng-if="folderList().length > 0" role="group" aria-label="{{'View Mode' | translate}}">
+              <button type="button" class="btn btn-sm" ng-class="folderViewMode === 'grid' ? 'btn-primary' : 'btn-default'" ng-click="setFolderViewMode('grid')" title="{{'Grid View' | translate}}">
+                <span class="fas fa-th-large" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="btn btn-sm" ng-class="folderViewMode === 'table' ? 'btn-primary' : 'btn-default'" ng-click="setFolderViewMode('table')" title="{{'Table View' | translate}}">
+                <span class="fas fa-list" aria-hidden="true"></span>
+              </button>
+            </div>
             <button type="button" class="btn btn-sm btn-primary" ng-click="addFolder()" ng-disabled="quickLock.role === 'viewer'">
               <span class="fas fa-plus" aria-hidden="true"></span>&nbsp;<span translate>Add Folder</span>
             </button>
@@ -934,7 +940,45 @@
           <h4 ng-if="folderGroupName !== ''">{{ folderGroupName }}
             <span ng-if="groupedFolders.length > 1 && folderGroupName.length > 0"> ({{groupedFolders.length}})</span>
           </h4>
-          <div class="st-entity-grid" id="folders-{{ $index }}">
+          <div class="st-v6-folder-table" ng-if="folderViewMode === 'table'">
+            <table class="table table-striped table-hover">
+              <thead>
+                <tr>
+                  <th translate>Folder</th>
+                  <th class="hidden-xs" translate>Folder Path</th>
+                  <th translate>Status</th>
+                  <th class="hidden-xs" translate>Size</th>
+                  <th class="text-right" translate>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr ng-repeat="folder in groupedFolders" ng-show="matchesFolderFilter(folder)">
+                  <td>
+                    <strong>{{folder.label.length != 0 ? folder.label : folder.id}}</strong>
+                    <span class="label label-warning" ng-if="folder.sensitiveVault" style="margin-inline-start: 4px; font-size: 10px;"><span class="fas fa-lock" aria-hidden="true"></span></span>
+                  </td>
+                  <td class="hidden-xs st-ltr-value text-muted small" style="max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{folder.path}}">{{folder.path}}</td>
+                  <td><span class="label" ng-class="'label-' + folderClass(folder)">{{folderStatusText(folder)}}</span></td>
+                  <td class="hidden-xs st-tabular st-ltr-value">{{model[folder.id].localBytes | binary}}B</td>
+                  <td class="text-right" style="white-space: nowrap;">
+                    <button ng-if="!folder.paused" type="button" class="btn btn-xs btn-default" ng-click="setFolderPause(folder.id, true)" title="{{'Pause' | translate}}">
+                      <span class="fas fa-pause" aria-hidden="true"></span>
+                    </button>
+                    <button ng-if="folder.paused" type="button" class="btn btn-xs btn-default" ng-click="setFolderPause(folder.id, false)" title="{{'Resume' | translate}}">
+                      <span class="fas fa-play" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" class="btn btn-xs btn-default" ng-click="rescanFolder(folder.id)" title="{{'Rescan' | translate}}">
+                      <span class="fas fa-refresh" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" class="btn btn-xs btn-default" ng-click="editFolderExisting(folder)" title="{{'Edit' | translate}}">
+                      <span class="fas fa-pencil-alt" aria-hidden="true"></span>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="st-entity-grid" id="folders-{{ $index }}" ng-if="folderViewMode !== 'table'">
             <div class="st-entity-card st-folder-card" ng-repeat="folder in groupedFolders" ng-show="matchesFolderFilter(folder)">
               <div class="st-entity-progress-line">
                 <div class="st-entity-progress-fill"
@@ -975,30 +1019,29 @@
 
                 <div class="st-entity-actions">
                   <div class="st-entity-actions-group">
-                    <button type="button" class="btn btn-xs btn-default" ng-click="rescanFolder(folder.id)" ng-disabled="['idle', 'stopped', 'unshared', 'outofsync', 'faileditems', 'localadditions'].indexOf(folderStatus(folder)) < 0">
-                      <span class="fas fa-refresh" aria-hidden="true"></span>&nbsp;<span translate>Rescan</span>
-                    </button>
-                    <button type="button" class="btn btn-xs btn-default" ng-click="openOrCopyFolderPath(folder, $event)" tooltip data-original-title="{{'Open local folder (or copy path when remote)' | translate}}">
-                      <span class="fas fa-folder-open" aria-hidden="true"></span>&nbsp;<span translate>Open Folder</span>
-                    </button>
-                    <button type="button" class="btn btn-xs btn-default" ng-click="openConflictManager(folder.id)">
-                      <span class="fas fa-clone" aria-hidden="true"></span>&nbsp;<span translate>Conflicts</span>
-                    </button>
-                    <button type="button" class="btn btn-xs btn-default" ng-click="openVersionTimeline(folder)">
-                      <span class="fas fa-history" aria-hidden="true"></span>&nbsp;<span translate>Versions Timeline</span>
-                    </button>
                     <button ng-if="!folder.paused" type="button" class="btn btn-xs btn-default" ng-click="setFolderPause(folder.id, true)">
                       <span class="fas fa-pause" aria-hidden="true"></span>&nbsp;<span translate>Pause</span>
                     </button>
                     <button ng-if="folder.paused" type="button" class="btn btn-xs btn-default" ng-click="setFolderPause(folder.id, false)">
                       <span class="fas fa-play" aria-hidden="true"></span>&nbsp;<span translate>Resume</span>
                     </button>
-                    <button type="button" class="btn btn-xs btn-default" ng-if="quickLock.role !== 'viewer'" ng-click="cloneExistingFolder(folder)">
-                      <span class="fas fa-copy" aria-hidden="true"></span>&nbsp;<span translate>Clone</span>
+                    <button type="button" class="btn btn-xs btn-default" ng-click="rescanFolder(folder.id)" ng-disabled="['idle', 'stopped', 'unshared', 'outofsync', 'faileditems', 'localadditions'].indexOf(folderStatus(folder)) < 0">
+                      <span class="fas fa-refresh" aria-hidden="true"></span>&nbsp;<span translate>Rescan</span>
                     </button>
-                    <button type="button" class="btn btn-xs btn-default" ng-click="editFolderExisting(folder)">
-                      <span class="fas fa-pencil-alt" aria-hidden="true"></span>&nbsp;<span translate>Edit</span>
+                    <button type="button" class="btn btn-xs btn-default" ng-click="openOrCopyFolderPath(folder, $event)" tooltip data-original-title="{{'Open local folder (or copy path when remote)' | translate}}">
+                      <span class="fas fa-folder-open" aria-hidden="true"></span>&nbsp;<span translate>Open Folder</span>
                     </button>
+                    <div class="btn-group">
+                      <button type="button" class="btn btn-xs btn-default dropdown-toggle" data-toggle="dropdown" aria-expanded="false" aria-label="{{'More actions' | translate}}">
+                        <span class="fas fa-ellipsis-h" aria-hidden="true"></span>
+                      </button>
+                      <ul class="dropdown-menu dropdown-menu-right st-v6-dropdown-menu">
+                        <li><a href="" ng-click="editFolderExisting(folder)"><span class="fas fa-fw fa-pencil-alt" aria-hidden="true"></span>&nbsp;<span translate>Edit</span></a></li>
+                        <li><a href="" ng-click="openVersionTimeline(folder)"><span class="fas fa-fw fa-history" aria-hidden="true"></span>&nbsp;<span translate>Versions Timeline</span></a></li>
+                        <li><a href="" ng-click="openConflictManager(folder.id)"><span class="fas fa-fw fa-clone" aria-hidden="true"></span>&nbsp;<span translate>Conflicts</span></a></li>
+                        <li ng-if="quickLock.role !== 'viewer'"><a href="" ng-click="cloneExistingFolder(folder)"><span class="fas fa-fw fa-copy" aria-hidden="true"></span>&nbsp;<span translate>Clone</span></a></li>
+                      </ul>
+                    </div>
                   </div>
                   <button type="button" class="btn btn-xs btn-link" data-toggle="collapse" data-target="#folder-{{$parent.$index}}-{{$index}}" aria-expanded="false">
                     <span translate>Details</span>&nbsp;<span class="fas fa-chevron-down" aria-hidden="true"></span>
@@ -1293,10 +1336,17 @@
             <button type="button" class="btn btn-sm btn-default" ng-click="globalChanges()">
               <span class="fas fa-info-circle" aria-hidden="true"></span>&nbsp;<span translate>Recent Changes</span>
             </button>
+            <button type="button" class="btn btn-sm" ng-class="devicesShowTopology ? 'btn-info' : 'btn-default'" ng-click="devicesShowTopology = !devicesShowTopology">
+              <span class="fas fa-project-diagram" aria-hidden="true"></span>&nbsp;<span translate>Live Topology</span>
+            </button>
             <button type="button" class="btn btn-sm btn-primary" ng-click="addDevice()" ng-disabled="quickLock.role === 'viewer'">
               <span class="fas fa-plus" aria-hidden="true"></span>&nbsp;<span translate>Add Remote Device</span>
             </button>
           </div>
+        </div>
+
+        <div ng-if="devicesShowTopology" style="margin-bottom: 16px;">
+          <ng-include src="'syncthing/syncds/topologyView.html'"></ng-include>
         </div>
 
         <div class="st-filter-chips" ng-if="otherDevices().length > 0" role="group" aria-label="{{'Filter devices by status' | translate}}">
@@ -1875,6 +1925,117 @@
           <strong>{{ w.title }}</strong> &mdash; <span class="text-muted">{{ w.detail }}</span>
         </div>
       </div>
+
+      <section ng-if="authenticated && config && workspaceView === 'lab'" aria-label="{{'Network & Storage Lab' | translate}}" role="region">
+        <div class="st-view-header">
+          <div class="st-view-title-group">
+            <h2 translate>Network &amp; Storage Lab</h2>
+            <p class="st-view-subtitle" translate>Disk throughput bench, P2P speed test, port diagnostics, activity log, and fleet digest.</p>
+          </div>
+          <div class="st-view-toolbar">
+            <button type="button" class="btn btn-sm btn-default" ng-click="openActivityModal()">
+              <span class="fas fa-stream" aria-hidden="true"></span>&nbsp;<span translate>Activity Log</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-default" ng-click="openSettingsPage('alerts')">
+              <span class="fas fa-bell" aria-hidden="true"></span>&nbsp;<span translate>Remote Alerts</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="st-v6-lab-grid">
+          <div class="st-persistence-card">
+            <div class="st-toolbar-row" style="margin-bottom: 10px;">
+              <strong><span class="fas fa-hdd text-primary" aria-hidden="true"></span>&nbsp;<span translate>Storage Bench</span></strong>
+            </div>
+            <div class="form-group">
+              <label for="pageLabFolder" translate>Target Folder</label>
+              <select id="pageLabFolder" class="form-control input-sm" ng-model="networkLab.folder">
+                <option value="" translate>Default Config Storage</option>
+                <option ng-repeat="f in config.folders track by f.id" value="{{f.id}}">{{f.label || f.id}}</option>
+              </select>
+            </div>
+            <div class="row">
+              <div class="col-xs-6 form-group">
+                <label for="pageLabSize" translate>Test Payload (MB)</label>
+                <select id="pageLabSize" class="form-control input-sm st-tabular" ng-model="networkLab.sizeMB">
+                  <option ng-value="4">4 MB</option>
+                  <option ng-value="16">16 MB</option>
+                  <option ng-value="32">32 MB</option>
+                  <option ng-value="64">64 MB</option>
+                </select>
+              </div>
+              <div class="col-xs-6 form-group" style="display: flex; align-items: flex-end;">
+                <button type="button" class="btn btn-primary btn-sm btn-block" ng-click="runLabStorageBench()" ng-disabled="networkLab.storageBusy">
+                  <span class="fas fa-tachometer-alt" aria-hidden="true"></span>&nbsp;<span translate>Run Benchmark</span>
+                </button>
+              </div>
+            </div>
+            <p class="help-block text-danger" ng-if="networkLab.storageError">{{networkLab.storageError}}</p>
+            <div ng-if="networkLab.storageResult" class="row" style="margin-top: 8px;">
+              <div class="col-xs-4">
+                <div class="small text-muted" translate>Storage Class</div>
+                <strong class="st-ltr-value">{{networkLab.storageResult.storageClass || 'unknown'}}</strong>
+              </div>
+              <div class="col-xs-4">
+                <div class="small text-muted" translate>Sequential Write</div>
+                <strong class="st-tabular text-primary">{{networkLab.storageResult.writeMBps | number:1}} MB/s</strong>
+              </div>
+              <div class="col-xs-4">
+                <div class="small text-muted" translate>Sequential Read</div>
+                <strong class="st-tabular text-success">{{networkLab.storageResult.readMBps | number:1}} MB/s</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="st-persistence-card">
+            <div class="st-toolbar-row" style="margin-bottom: 10px;">
+              <strong><span class="fas fa-network-wired text-primary" aria-hidden="true"></span>&nbsp;<span translate>Ports &amp; P2P</span></strong>
+              <div style="display: flex; gap: 6px;">
+                <button type="button" class="btn btn-default btn-xs" ng-click="refreshLabPorts()" ng-disabled="networkLab.portsBusy">
+                  <span class="fas fa-sync" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="btn btn-primary btn-xs" ng-click="openBenchmarkModal()">
+                  <span class="fas fa-tachometer-alt" aria-hidden="true"></span>&nbsp;<span translate>P2P Speed Test</span>
+                </button>
+              </div>
+            </div>
+            <div ng-if="networkLab.portsState" class="table-responsive">
+              <table class="table table-condensed table-striped">
+                <tbody>
+                  <tr ng-repeat="p in (networkLab.portsState.checks || []) track by $index">
+                    <td>{{p.name || p.service}}</td>
+                    <td class="st-ltr-value st-tabular">{{p.address || p.port}}</td>
+                    <td><span class="label" ng-class="p.ok || p.healthy ? 'label-success' : 'label-warning'">{{(p.ok || p.healthy) ? ('OK' | translate) : ('Issue' | translate)}}</span></td>
+                  </tr>
+                  <tr ng-if="!networkLab.portsState.checks || networkLab.portsState.checks.length === 0">
+                    <td colspan="3" class="text-muted" translate>All listeners verified.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="st-persistence-card">
+            <div class="st-toolbar-row" style="margin-bottom: 10px;">
+              <strong><span class="fas fa-file-alt text-primary" aria-hidden="true"></span>&nbsp;<span translate>Fleet Digest</span></strong>
+              <button type="button" class="btn btn-success btn-xs" ng-click="sendFleetDigest()" ng-disabled="networkLab.digestSendBusy">
+                <span class="fas fa-paper-plane" aria-hidden="true"></span>&nbsp;<span translate>Send Digest Now</span>
+              </button>
+            </div>
+            <div style="display: flex; gap: 6px; margin-bottom: 10px;">
+              <button type="button" class="btn btn-xs" ng-class="networkLab.digestPeriod === 'daily' ? 'btn-primary' : 'btn-default'" ng-click="loadFleetDigest('daily')" translate>Daily</button>
+              <button type="button" class="btn btn-xs" ng-class="networkLab.digestPeriod === 'weekly' ? 'btn-primary' : 'btn-default'" ng-click="loadFleetDigest('weekly')" translate>Weekly</button>
+            </div>
+            <p class="small text-muted st-ltr-value" ng-if="networkLab.digest">{{networkLab.digest.summary}}</p>
+            <p class="help-block text-success" ng-if="networkLab.digestSendResult && networkLab.digestSendResult.sent" translate>Fleet digest dispatched to configured alert channels.</p>
+            <p class="help-block text-info" ng-if="networkLab.digestSendResult && !networkLab.digestSendResult.sent" translate>Digest generated (configure Telegram, Email, or Webhook in Settings to deliver remotely).</p>
+          </div>
+        </div>
+      </section>
+
+      <section ng-if="authenticated && config && workspaceView === 'settings'" aria-label="{{'Settings' | translate}}" role="region">
+        <ng-include src="'syncthing/settings/settingsPageView.html'"></ng-include>
+      </section>
 
         </div>
       </main>

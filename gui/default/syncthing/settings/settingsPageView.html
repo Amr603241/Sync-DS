@@ -1,0 +1,175 @@
+<div class="st-view-header">
+  <div class="st-view-title-group">
+    <h2 translate>Settings</h2>
+    <p class="st-view-subtitle" translate>Configure device behavior, connections, themes, alerts, backups, and automatic updates.</p>
+  </div>
+  <div class="st-view-toolbar">
+    <button type="button" class="btn btn-sm btn-default" ng-click="showSettings()">
+      <span class="fas fa-sliders-h" aria-hidden="true"></span>&nbsp;<span translate>Advanced Modal</span>
+    </button>
+    <button type="button" class="btn btn-sm btn-primary" ng-click="saveSettings()" ng-disabled="quickLock.role === 'viewer'">
+      <span class="fas fa-check" aria-hidden="true"></span>&nbsp;<span translate>Save</span>
+    </button>
+  </div>
+</div>
+
+<div class="st-v6-settings-layout">
+  <nav class="st-v6-settings-nav" aria-label="{{'Settings Sections' | translate}}">
+    <button type="button" class="st-v6-settings-item" ng-class="{'is-active': settingsPageSection === 'general'}" ng-click="settingsPageSection = 'general'">
+      <span class="fas fa-cog" aria-hidden="true"></span><span translate>General</span>
+    </button>
+    <button type="button" class="st-v6-settings-item" ng-class="{'is-active': settingsPageSection === 'connections'}" ng-click="settingsPageSection = 'connections'">
+      <span class="fas fa-tachometer-alt" aria-hidden="true"></span><span translate>Connections &amp; Turbo</span>
+    </button>
+    <button type="button" class="st-v6-settings-item" ng-class="{'is-active': settingsPageSection === 'gui'}" ng-click="settingsPageSection = 'gui'">
+      <span class="fas fa-palette" aria-hidden="true"></span><span translate>GUI &amp; Themes</span>
+    </button>
+    <button type="button" class="st-v6-settings-item" ng-class="{'is-active': settingsPageSection === 'alerts'}" ng-click="settingsPageSection = 'alerts'">
+      <span class="fas fa-bell" aria-hidden="true"></span><span translate>Alerts &amp; Digest</span>
+    </button>
+    <button type="button" class="st-v6-settings-item" ng-class="{'is-active': settingsPageSection === 'backup'}" ng-click="settingsPageSection = 'backup'">
+      <span class="fas fa-archive" aria-hidden="true"></span><span translate>Backup &amp; Export</span>
+    </button>
+    <button type="button" class="st-v6-settings-item" ng-class="{'is-active': settingsPageSection === 'updates'}" ng-click="settingsPageSection = 'updates'">
+      <span class="fas fa-cloud-download-alt" aria-hidden="true"></span><span translate>Updates &amp; About</span>
+    </button>
+  </nav>
+
+  <div class="st-v6-settings-panel">
+    <!-- General -->
+    <div ng-if="settingsPageSection === 'general'">
+      <h4 style="margin-top: 0;" translate>General</h4>
+      <div class="row">
+        <div class="col-sm-6 form-group">
+          <label for="v6DeviceName" translate>Device Name</label>
+          <input id="v6DeviceName" type="text" class="form-control" ng-model="tmpOptions.deviceName" />
+        </div>
+        <div class="col-sm-6 form-group">
+          <label for="v6MinHomeDiskFree" translate>Minimum Free Disk Space</label>
+          <div class="input-group">
+            <input id="v6MinHomeDiskFree" type="number" min="0" step="0.1" class="form-control st-tabular" ng-model="tmpOptions.minHomeDiskFree.value" />
+            <span class="input-group-addon st-ltr-value">{{tmpOptions.minHomeDiskFree.unit || '%'}}</span>
+          </div>
+        </div>
+      </div>
+      <div class="checkbox">
+        <label><input type="checkbox" ng-model="tmpOptions.startBrowser" /> <span translate>Start Browser</span></label>
+      </div>
+      <div class="checkbox">
+        <label><input type="checkbox" ng-model="tmpOptions.urAccepted" ng-true-value="3" ng-false-value="-1" /> <span translate>Anonymous Usage Reporting</span></label>
+      </div>
+    </div>
+
+    <!-- Connections & Turbo -->
+    <div ng-if="settingsPageSection === 'connections'">
+      <h4 style="margin-top: 0;" translate>Connections &amp; Turbo</h4>
+      <div class="row">
+        <div class="col-sm-6 form-group">
+          <label for="v6MaxRecv" translate>Incoming Rate Limit (KiB/s)</label>
+          <input id="v6MaxRecv" type="number" min="0" class="form-control st-tabular" ng-model="tmpOptions.maxRecvKbps" />
+        </div>
+        <div class="col-sm-6 form-group">
+          <label for="v6MaxSend" translate>Outgoing Rate Limit (KiB/s)</label>
+          <input id="v6MaxSend" type="number" min="0" class="form-control st-tabular" ng-model="tmpOptions.maxSendKbps" />
+        </div>
+      </div>
+      <div class="checkbox">
+        <label><input type="checkbox" ng-model="tmpOptions.natEnabled" /> <span translate>Enable NAT traversal</span></label>
+      </div>
+      <div class="checkbox">
+        <label><input type="checkbox" ng-model="tmpOptions.localAnnounceEnabled" /> <span translate>Local Discovery</span></label>
+      </div>
+      <div class="checkbox">
+        <label><input type="checkbox" ng-model="tmpOptions.globalAnnounceEnabled" /> <span translate>Global Discovery</span></label>
+      </div>
+      <div class="checkbox">
+        <label><input type="checkbox" ng-model="tmpOptions.relaysEnabled" /> <span translate>Enable Relaying</span></label>
+      </div>
+      <div style="margin-top: 12px;">
+        <button type="button" class="btn btn-default btn-sm" ng-click="showSettings('#settings-bandwidth')">
+          <span class="fas fa-bolt" aria-hidden="true"></span>&nbsp;<span translate>Bandwidth &amp; Schedule Rules</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- GUI & Themes -->
+    <div ng-if="settingsPageSection === 'gui'">
+      <h4 style="margin-top: 0;" translate>GUI &amp; Themes</h4>
+      <div class="row">
+        <div class="col-sm-6 form-group">
+          <label for="v6Theme" translate>Theme</label>
+          <select id="v6Theme" class="form-control" ng-model="tmpGUI.theme" ng-options="theme as (themeNames[theme] | translate) for theme in themes"></select>
+        </div>
+        <div class="col-sm-6 form-group">
+          <label for="v6GuiAddr" translate>GUI Listen Address</label>
+          <input id="v6GuiAddr" type="text" class="form-control st-ltr-value" ng-model="tmpGUI.address" />
+        </div>
+      </div>
+      <div class="checkbox">
+        <label><input type="checkbox" ng-model="tmpGUI.useTLS" /> <span translate>Use HTTPS for GUI</span></label>
+      </div>
+    </div>
+
+    <!-- Alerts & Digest -->
+    <div ng-if="settingsPageSection === 'alerts'">
+      <h4 style="margin-top: 0;" translate>Alerts &amp; Digest</h4>
+      <p class="text-muted" translate>Configure Telegram, Email, or Webhook notifications and daily/weekly fleet health digests.</p>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-primary btn-sm" ng-click="showSettings('#settings-alerts')">
+          <span class="fas fa-bell" aria-hidden="true"></span>&nbsp;<span translate>Configure Alert Channels</span>
+        </button>
+        <button type="button" class="btn btn-default btn-sm" ng-click="setWorkspaceView('lab')">
+          <span class="fas fa-file-alt" aria-hidden="true"></span>&nbsp;<span translate>Open Fleet Digest</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Backup & Export -->
+    <div ng-if="settingsPageSection === 'backup'">
+      <h4 style="margin-top: 0;" translate>Backup &amp; Export</h4>
+      <p class="text-muted" translate>Manage automated encrypted .stbackup snapshots, dry-run restore previews, and config exports.</p>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-primary btn-sm" ng-click="showSettings('#settings-backup')">
+          <span class="fas fa-archive" aria-hidden="true"></span>&nbsp;<span translate>Open Backup Manager</span>
+        </button>
+        <button type="button" class="btn btn-default btn-sm" ng-click="setWorkspaceView('security')">
+          <span class="fas fa-shield-alt" aria-hidden="true"></span>&nbsp;<span translate>Security &amp; Vault</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Updates & About -->
+    <div ng-if="settingsPageSection === 'updates'">
+      <h4 style="margin-top: 0;" translate>Updates &amp; About</h4>
+      <div class="st-persistence-card" style="margin-bottom: 12px;">
+        <div class="st-toolbar-row">
+          <div>
+            <div class="small text-muted" translate>Running Version</div>
+            <strong class="st-ltr-value st-tabular">{{version.version || upgradeInfo.running}}</strong>
+          </div>
+          <div ng-if="upgradeInfo">
+            <div class="small text-muted" translate>Latest on GitHub</div>
+            <strong class="st-ltr-value st-tabular">{{upgradeInfo.latest}}</strong>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-default btn-sm" ng-click="checkUpgradeNow && checkUpgradeNow()">
+              <span class="fas fa-sync" aria-hidden="true"></span>&nbsp;<span translate>Check Now</span>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" ng-if="upgradeInfo && (upgradeInfo.newer || upgradeInfo.majorNewer)" ng-click="oneClickUpgrade()" ng-disabled="upgradeBusy || quickLock.role === 'viewer'">
+              <span class="fas fa-cloud-download-alt" aria-hidden="true"></span>&nbsp;<span translate>1-Click Auto-Update</span>
+            </button>
+          </div>
+        </div>
+        <p class="help-block text-danger" ng-if="upgradeError">{{upgradeError}}</p>
+      </div>
+      <div class="form-group">
+        <label translate>Automatic Upgrades</label>
+        <select class="form-control" ng-model="tmpOptions.upgrades">
+          <option value="none" translate>No automatic upgrades</option>
+          <option value="stable" translate>Stable releases</option>
+          <option value="candidate" translate>Stable and release candidates</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</div>

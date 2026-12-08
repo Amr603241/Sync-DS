@@ -13,18 +13,32 @@ angular.module('syncthing.syncds')
         $scope.commandPalette = { query: '', all: [], filtered: [], selectedIndex: 0 };
         $scope.folderActionToast = {};
 
-        var validViews = ['overview', 'topology', 'folders', 'devices', 'security'];
+        var validViews = ['overview', 'topology', 'folders', 'devices', 'security', 'lab', 'settings'];
         var savedView = 'overview';
         var savedCollapsed = false;
+        var savedFolderViewMode = 'grid';
         try {
             savedView = $window.localStorage.getItem('syncdsWorkspaceView') || 'overview';
             savedCollapsed = $window.localStorage.getItem('syncdsSidebarCollapsed') === '1';
+            savedFolderViewMode = $window.localStorage.getItem('syncdsFolderViewMode') || 'grid';
         } catch (e) { /* ignore storage restrictions */ }
         if (validViews.indexOf(savedView) === -1) {
             savedView = 'overview';
         }
+        if (savedFolderViewMode !== 'table') {
+            savedFolderViewMode = 'grid';
+        }
         $scope.workspaceView = savedView;
         $scope.sidebarCollapsed = savedCollapsed;
+        $scope.folderViewMode = savedFolderViewMode;
+        $scope.devicesShowTopology = true;
+
+        $scope.setFolderViewMode = function (mode) {
+            $scope.folderViewMode = mode === 'table' ? 'table' : 'grid';
+            try {
+                $window.localStorage.setItem('syncdsFolderViewMode', $scope.folderViewMode);
+            } catch (e) { /* ignore */ }
+        };
 
         $scope.setWorkspaceView = function (view) {
             if (validViews.indexOf(view) === -1) {
@@ -37,6 +51,17 @@ angular.module('syncthing.syncds')
             } catch (e) { /* ignore */ }
             if (view === 'overview' || view === 'devices') {
                 $scope.refreshFleetSummary();
+            } else if (view === 'lab') {
+                if (typeof $scope.refreshLabPorts === 'function') {
+                    $scope.refreshLabPorts();
+                }
+                if (typeof $scope.loadFleetDigest === 'function' && $scope.networkLab) {
+                    $scope.loadFleetDigest($scope.networkLab.digestPeriod || 'daily');
+                }
+            } else if (view === 'settings') {
+                if (typeof $scope.initSettingsWorkingCopy === 'function') {
+                    $scope.initSettingsWorkingCopy();
+                }
             } else if (view === 'security') {
                 if (typeof $scope.refreshConflicts === 'function') {
                     $scope.refreshConflicts();
