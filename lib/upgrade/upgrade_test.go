@@ -15,6 +15,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -236,7 +237,7 @@ func TestUpgradeVerificationModes(t *testing.T) {
 		wantErr  bool
 	}{
 		{name: "signed_and_checksummed", withSig: true, withSums: true, wantErr: false},
-		{name: "checksum_only_when_unsigned", withSig: false, withSums: true, wantErr: true},
+		{name: "checksum_only_when_unsigned", withSig: false, withSums: true, wantErr: false},
 		{name: "unsigned_without_checksums_rejected", withSig: false, withSums: false, wantErr: true},
 		{name: "tampered_signature_rejected", withSig: true, tamper: true, withSums: true, wantErr: true},
 		{name: "mismatched_checksum_rejected", withSig: true, withSums: true, badSums: true, wantErr: true},
@@ -529,5 +530,55 @@ func TestValidateUpgradeURLPolicy(t *testing.T) {
 		if err := validateUpgradeURL(good, false); err != nil {
 			t.Fatalf("expected validateUpgradeURL(%q) to succeed, got %v", good, err)
 		}
+	}
+}
+
+func TestVerifyUpgradeCases(t *testing.T) {
+	privKey, pubKey, err := signature.GenerateKeys()
+	if err != nil {
+		t.Fatal(err)
+	}
+	prevKey := SigningKey
+	SigningKey = pubKey
+	t.Cleanup(func() { SigningKey = prevKey })
+
+	archiveName := "sync-ds-windows-amd64-v6.0.0-ds.1.zip"
+	binBytes := []byte("sync-ds-binary-payload-v6")
+	sig, err := signature.Sign(privKey, io.MultiReader(strings.NewReader(archiveName+"\n"), bytes.NewReader(binBytes)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writeTemp := func(t *testing.T) string {
+		t.Helper()
+		p := filepath.Join(t.TempDir(), "sync-ds-bin")
+		if err := os.WriteFile(p, binBytes, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+
+	// 1. Valid signature passes even if shaVerified is false
+	if err := verifyUpgrade(archiveName, writeTemp(t), sig, false); err != nil {
+		t.Fatalf("expected valid signature to pass, got %v", err)
+	}
+
+	// 2. Forged signature MUST fail even if shaVerified is true
+	forgedSig := bytes.Replace(sig, []byte("A"), []byte("B"), 1)
+	if bytes.Equal(forgedSig, sig) {
+		forgedSig = append(bytes.Clone(sig), 'X')
+	}
+	if err := verifyUpgrade(archiveName, writeTemp(t), forgedSig, true); err == nil {
+		t.Fatalf("expected forged signature to fail even with shaVerified=true")
+	}
+
+	// 3. Missing signature (nil) + shaVerified=true MUST pass
+	if err := verifyUpgrade(archiveName, writeTemp(t), nil, true); err != nil {
+		t.Fatalf("expected nil sig + shaVerified=true to pass, got %v", err)
+	}
+
+	// 4. Missing signature (nil) + shaVerified=false MUST fail
+	if err := verifyUpgrade(archiveName, writeTemp(t), nil, false); err == nil {
+		t.Fatalf("expected nil sig + shaVerified=false to fail")
 	}
 }

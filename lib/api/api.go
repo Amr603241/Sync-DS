@@ -1668,6 +1668,10 @@ func (*service) getLang(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *service) postSystemUpgrade(w http.ResponseWriter, _ *http.Request) {
+	if s.noUpgrade {
+		http.Error(w, upgrade.ErrUpgradeUnsupported.Error(), http.StatusNotImplemented)
+		return
+	}
 	opts := s.cfg.Options()
 	rel, err := upgrade.LatestRelease(opts.ReleasesURL, build.Version, opts.UpgradeToPreReleases)
 	if err != nil {
@@ -1688,7 +1692,13 @@ func (s *service) postSystemUpgrade(w http.ResponseWriter, _ *http.Request) {
 			Err:    errors.New("exit after upgrade initiated by rest API"),
 			Status: svcutil.ExitUpgrade,
 		})
+		return
 	}
+	sendJSON(w, map[string]any{
+		"ok":      "up-to-date",
+		"running": build.Version,
+		"latest":  rel.Tag,
+	})
 }
 
 func (s *service) makeDevicePauseHandler(paused bool) http.HandlerFunc {

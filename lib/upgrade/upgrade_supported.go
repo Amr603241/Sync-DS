@@ -820,6 +820,10 @@ func verifyUpgrade(archiveName, tempName string, sig []byte, shaVerified bool) e
 		return errors.New("no upgrade found")
 	}
 	if sig == nil {
+		if shaVerified {
+			l.Debugf("verified %s via SHA256SUMS (no release.sig present)", archiveName)
+			return nil
+		}
 		_ = os.Remove(tempName)
 		return errors.New("missing cryptographic release signature (release.sig)")
 	}

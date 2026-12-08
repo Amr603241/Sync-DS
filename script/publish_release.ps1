@@ -76,8 +76,11 @@ try {
         $tempKeyFile = Join-Path ([System.IO.Path]::GetTempPath()) ("syncds-sign-" + [Guid]::NewGuid().ToString("N") + ".pem")
         [System.IO.File]::WriteAllText($tempKeyFile, $env:SYNC_DS_SIGNING_KEY.Trim() + "`n", [System.Text.UTF8Encoding]::new($false))
         $resolvedKey = $tempKeyFile
+    } elseif (Test-Path (Join-Path $env:USERPROFILE ".syncds-signing-key.pem")) {
+        $resolvedKey = (Resolve-Path (Join-Path $env:USERPROFILE ".syncds-signing-key.pem")).Path
+        Write-Host "==> Using local Sync DS signing key: $resolvedKey" -ForegroundColor Cyan
     } else {
-        throw "Provide -KeyPath or set SYNC_DS_SIGNING_KEY environment variable."
+        throw "Provide -KeyPath, set SYNC_DS_SIGNING_KEY, or place key at $env:USERPROFILE\.syncds-signing-key.pem."
     }
 
     if (Test-Path $stagingDir) {
