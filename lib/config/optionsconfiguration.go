@@ -42,7 +42,7 @@ type OptionsConfiguration struct {
 	ScheduledBackupPassphrase   string   `json:"scheduledBackupPassphrase" xml:"scheduledBackupPassphrase"`
 	ScheduledBackupRetention    int      `json:"scheduledBackupRetention" xml:"scheduledBackupRetention" default:"7"`
 	BandwidthProfile            string                  `json:"bandwidthProfile" xml:"bandwidthProfile"`
-	TurboTransferMode           string                  `json:"turboTransferMode" xml:"turboTransferMode" default:"balanced"`
+	TurboTransferMode           string                  `json:"turboTransferMode" xml:"turboTransferMode"`
 	AutoNetworkProfileEnabled   bool                    `json:"autoNetworkProfileEnabled" xml:"autoNetworkProfileEnabled"`
 	OfficeLANProfile            string                  `json:"officeLANProfile,omitempty" xml:"officeLANProfile,omitempty"`
 	HomeNetworkProfile          string                  `json:"homeNetworkProfile,omitempty" xml:"homeNetworkProfile,omitempty"`

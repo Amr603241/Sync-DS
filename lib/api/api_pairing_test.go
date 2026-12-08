@@ -19,6 +19,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -57,12 +58,22 @@ func TestPairingEndpointsAndMutualExchange(t *testing.T) {
 	certA, idA := mustPairTestCert(t, "NodeA")
 	certB, idB := mustPairTestCert(t, "NodeB")
 
+	dirA, err := os.MkdirTemp("", "syncds-pair-a-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dirA) })
 	cfgA := config.New(idA)
-	wA := config.Wrap(filepath.Join(t.TempDir(), "a.xml"), cfgA, idA, events.NoopLogger)
+	wA := config.Wrap(filepath.Join(dirA, "a.xml"), cfgA, idA, events.NoopLogger)
 	go wA.Serve(ctx)
 
+	dirB, err := os.MkdirTemp("", "syncds-pair-b-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dirB) })
 	cfgB := config.New(idB)
-	wB := config.Wrap(filepath.Join(t.TempDir(), "b.xml"), cfgB, idB, events.NoopLogger)
+	wB := config.Wrap(filepath.Join(dirB, "b.xml"), cfgB, idB, events.NoopLogger)
 	go wB.Serve(ctx)
 
 	srvA := &service{
