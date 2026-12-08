@@ -2413,3 +2413,65 @@ body {
     }
 }
 
+/* ==========================================================================
+   Sync DS v6.1 — RTL, Height Consistency & Bootstrap 3 Hardening
+   ========================================================================== */
+[dir="rtl"] .fa-arrow-right::before,
+[dir="rtl"] .fa-angle-double-right::before,
+[dir="rtl"] .fa-angle-double-left::before {
+    display: inline-block;
+    transform: scaleX(-1);
+}
+
+.st-v6-folder-table .text-right,
+.st-entity-details .text-right,
+.table .text-right {
+    text-align: end;
+}
+
+.st-view-toolbar .btn-sm,
+.st-v6-view-switch .btn-sm {
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.st-view-toolbar .form-control,
+.st-filter-bar .form-control {
+    height: 34px;
+    padding-block: 6px;
+}
+
+.st-v6-hero-deck,
+.st-v6-bento-row,
+.st-v6-lab-grid,
+.st-v6-settings-layout {
+    gap: 16px;
+}
+
+.st-v6-hero-deck,
+.st-v6-bento-row {
+    margin-bottom: 16px;
+}
+
+.btn-default {
+    color: var(--st-text-primary);
+    background-color: var(--st-bg-surface);
+    border-color: var(--st-border);
+}
+
+.btn-default:hover,
+.btn-default:focus {
+    color: var(--st-text-primary);
+    background-color: var(--st-bg-hover);
+    border-color: var(--st-border-strong);
+}
+
+.form-control::placeholder {
+    color: var(--st-text-disabled);
+    opacity: 1;
+}
+
