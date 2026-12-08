@@ -1320,5 +1320,7 @@
   "Zero-knowledge E2EE remote storage.": "تخزين مشفر بالكامل E2EE دون كشف المحتوى.",
   "Share With Devices": "مشاركة مع الأجهزة",
   "No remote devices configured yet. You can share later.": "لا توجد أجهزة بعيدة مضافة بعد. يمكنك المشاركة لاحقاً.",
-  "Create Folder": "إنشاء المجلد"
+  "Create Folder": "إنشاء المجلد",
+  "Cluster Metrics": "مؤشرات الشبكة",
+  "Engine & Mode": "المحرك والوضع"
 }

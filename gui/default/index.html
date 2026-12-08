@@ -611,67 +611,89 @@
         </div>
       </div>
 
-      <section class="st-telemetry-strip" aria-label="{{'Cluster Summary' | translate}}">
-        <div class="st-telemetry-card" ng-click="toggleHealthDigest()" style="cursor: pointer;" ng-class="{'is-warn': attentionFoldersCount() > 0, 'is-active': attentionFoldersCount() === 0 && syncingFoldersCount() > 0, 'is-ok': attentionFoldersCount() === 0 && syncingFoldersCount() === 0}">
-          <div class="st-telemetry-label">
-            <span class="fas fa-heartbeat" aria-hidden="true"></span>
-            <span translate>Sync Health</span>
-            <span class="label st-ltr-value st-tabular" ng-if="healthState.report" ng-class="healthState.report.score >= 85 ? 'label-success' : (healthState.report.score >= 65 ? 'label-warning' : 'label-danger')" style="margin-inline-start: auto;">{{ healthState.report.score }}%</span>
+      <div class="st-v6-hero-deck" aria-label="{{'Cluster Summary' | translate}}">
+        <div class="st-v6-hero-node">
+          <div class="st-v6-hero-node-head">
+            <div style="min-width: 0;">
+              <h3 class="st-v6-node-title">
+                <span class="st-v6-pulse-dot" ng-class="{'is-warn': attentionFoldersCount() > 0, 'is-syncing': attentionFoldersCount() === 0 && syncingFoldersCount() > 0}"></span>
+                <span class="st-ltr-value">{{thisDeviceName()}}</span>
+              </h3>
+              <div class="small text-muted" style="margin-top: 4px;">
+                <span ng-if="attentionFoldersCount() > 0" class="text-warning">{{attentionFoldersCount()}} <span translate>Attention Needed</span></span>
+                <span ng-if="attentionFoldersCount() === 0 && syncingFoldersCount() > 0" class="text-primary">{{syncingFoldersCount()}} <span translate>Active Transfers</span></span>
+                <span ng-if="attentionFoldersCount() === 0 && syncingFoldersCount() === 0" class="text-success" translate>All Up to Date</span>
+                &middot; <span class="st-tabular">{{folderList().length}}</span> <span translate>Folders</span>
+                <span ng-if="turboModeState.mode === 'turbo'"> &middot; <span class="label label-info" translate>Turbo</span></span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-xs btn-default" ng-click="toggleHealthDigest()" title="{{'Sync Health' | translate}}">
+              <span class="fas fa-heartbeat text-primary" aria-hidden="true"></span>&nbsp;<span translate>Sync Health</span>
+              <span class="label st-ltr-value st-tabular" ng-if="healthState.report" ng-class="healthState.report.score >= 85 ? 'label-success' : (healthState.report.score >= 65 ? 'label-warning' : 'label-danger')" style="margin-inline-start: 4px;">{{ healthState.report.score }}%</span>
+            </button>
           </div>
-          <div class="st-telemetry-value">
-            <span ng-if="attentionFoldersCount() > 0" class="text-warning">
-              {{attentionFoldersCount()}} <span translate>Attention Needed</span>
-            </span>
-            <span ng-if="attentionFoldersCount() === 0 && syncingFoldersCount() > 0" class="text-primary">
-              {{syncingFoldersCount()}} <span translate>Active Transfers</span>
-            </span>
-            <span ng-if="attentionFoldersCount() === 0 && syncingFoldersCount() === 0" class="text-success" translate>
-              All Up to Date
-            </span>
-          </div>
-          <div class="st-telemetry-meta">
-            <span>{{folderList().length}}</span>&nbsp;<span translate>Folders</span>
-            <span ng-if="healthState.report && healthState.report.autoFixableCount > 0 && quickLock.role !== 'viewer'">
-              &middot; <button type="button" class="st-telemetry-inline-btn" ng-click="fixAllHealthIssues(); $event.stopPropagation()" ng-disabled="healthState.fixing" translate>Fix All Automatically</button>
-            </span>
+
+          <div class="st-v6-hero-actions">
+            <button type="button" class="btn btn-sm btn-primary" ng-click="openFolderWizard()" ng-disabled="quickLock.role === 'viewer'">
+              <span class="fas fa-folder-plus" aria-hidden="true"></span>&nbsp;<span translate>Smart Folder Wizard</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-success" ng-click="openUnifiedPairingModal('pin')" ng-disabled="quickLock.role === 'viewer'">
+              <span class="fas fa-link" aria-hidden="true"></span>&nbsp;<span translate>Instant Pair</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-default" ng-click="setWorkspaceView('lab')">
+              <span class="fas fa-flask" aria-hidden="true"></span>&nbsp;<span translate>Network &amp; Storage Lab</span>
+            </button>
+            <button type="button" class="btn btn-xs btn-warning" ng-if="healthState.report && healthState.report.autoFixableCount > 0 && quickLock.role !== 'viewer'" ng-click="fixAllHealthIssues()" ng-disabled="healthState.fixing">
+              <span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Fix All Automatically</span>
+            </button>
           </div>
         </div>
 
-        <div class="st-telemetry-card" ng-click="toggleUnits()" style="cursor: pointer;">
-          <div class="st-telemetry-label">
-            <span class="fas fa-exchange-alt" aria-hidden="true"></span>
-            <span translate>Transfer Rate</span>
+        <div class="st-v6-hero-rate">
+          <div class="st-toolbar-row">
+            <span class="small text-muted"><span class="fas fa-exchange-alt" aria-hidden="true"></span>&nbsp;<span translate>Transfer Rate</span></span>
+            <button type="button" class="btn btn-xs btn-default" ng-click="openAnalyticsModal()">
+              <span class="fas fa-chart-bar" aria-hidden="true"></span>&nbsp;<span translate>Analytics</span>
+            </button>
           </div>
-          <button type="button" class="st-telemetry-inline-btn st-telemetry-value st-ltr-value st-tabular" style="color: var(--st-text-primary); text-decoration: none;" ng-click="toggleUnits(); $event.stopPropagation()" aria-label="{{'Transfer Rate' | translate}}">
-            <span class="fas fa-arrow-down text-success" aria-hidden="true"></span>
-            <span ng-if="!metricRates">{{connectionsTotal.inbps | binary}}B/s</span>
-            <span ng-if="metricRates">{{connectionsTotal.inbps*8 | metric}}bps</span>
-            &ensp;
-            <span class="fas fa-arrow-up text-primary" aria-hidden="true"></span>
-            <span ng-if="!metricRates">{{connectionsTotal.outbps | binary}}B/s</span>
-            <span ng-if="metricRates">{{connectionsTotal.outbps*8 | metric}}bps</span>
-          </button>
-          <div class="st-telemetry-meta st-ltr-value st-tabular">
-            &darr; {{connectionsTotal.inBytesTotal | binary}}B &ensp; &uarr; {{connectionsTotal.outBytesTotal | binary}}B
-            &middot; <button type="button" class="st-telemetry-inline-btn" ng-click="openAnalyticsModal(); $event.stopPropagation()" translate>Analytics</button>
+          <div class="st-v6-rate-grid" ng-click="toggleUnits()" style="cursor: pointer;">
+            <div class="st-v6-rate-metric">
+              <div class="small text-muted"><span class="fas fa-arrow-down text-success" aria-hidden="true"></span>&nbsp;<span translate>Download</span></div>
+              <div class="st-v6-rate-num st-ltr-value st-tabular">
+                <span ng-if="!metricRates">{{connectionsTotal.inbps | binary}}B/s</span>
+                <span ng-if="metricRates">{{connectionsTotal.inbps*8 | metric}}bps</span>
+              </div>
+            </div>
+            <div class="st-v6-rate-metric">
+              <div class="small text-muted"><span class="fas fa-arrow-up text-primary" aria-hidden="true"></span>&nbsp;<span translate>Upload</span></div>
+              <div class="st-v6-rate-num st-ltr-value st-tabular">
+                <span ng-if="!metricRates">{{connectionsTotal.outbps | binary}}B/s</span>
+                <span ng-if="metricRates">{{connectionsTotal.outbps*8 | metric}}bps</span>
+              </div>
+            </div>
+          </div>
+          <div class="small text-muted st-ltr-value st-tabular">
+            &darr; {{connectionsTotal.inBytesTotal | binary}}B &ensp;&middot;&ensp; &uarr; {{connectionsTotal.outBytesTotal | binary}}B
           </div>
         </div>
+      </div>
 
-        <button type="button" class="st-telemetry-card" ng-click="openDeviceDiagnostics()" aria-label="{{'Connected Devices' | translate}}">
+      <section class="st-v6-bento-row" aria-label="{{'Cluster Metrics' | translate}}">
+        <button type="button" class="st-telemetry-card" ng-click="setWorkspaceView('devices')" aria-label="{{'Connected Devices' | translate}}">
           <div class="st-telemetry-label">
             <span class="fas fa-laptop" aria-hidden="true"></span>
             <span translate>Connected Devices</span>
           </div>
           <div class="st-telemetry-value">
-            <span class="st-ltr-value">{{connectedDevicesCount()}} / {{otherDevices().length}}</span>
+            <span class="st-ltr-value st-tabular">{{connectedDevicesCount()}} / {{otherDevices().length}}</span>
             <span class="st-telemetry-sub" translate>Online</span>
           </div>
           <div class="st-telemetry-meta">
-            <span translate>Uptime</span>: <span class="st-ltr-value">{{system.uptime | duration:"m"}}</span>
+            <span translate>Uptime</span>: <span class="st-ltr-value st-tabular">{{system.uptime | duration:"m"}}</span>
           </div>
         </button>
 
-        <button type="button" class="st-telemetry-card" ng-click="showSettings('#settings-background')" aria-label="{{'Local Storage' | translate}}">
+        <button type="button" class="st-telemetry-card" ng-click="setWorkspaceView('folders')" aria-label="{{'Local Storage' | translate}}">
           <div class="st-telemetry-label">
             <span class="far fa-hdd" aria-hidden="true"></span>
             <span translate>Local Storage</span>
@@ -681,12 +703,23 @@
           </div>
           <div class="st-telemetry-meta">
             <span class="st-ltr-value st-tabular">{{localStateTotal.files | alwaysNumber | localeNumber}}</span>&nbsp;<span translate>files</span>
-            <span ng-if="daemonStatus.mode">
-              &middot;
-              <span ng-if="daemonStatus.mode === 'service'" class="text-success" translate>Windows Service</span>
-              <span ng-if="daemonStatus.mode === 'watchdog'" class="text-primary" translate>Always-On Watchdog</span>
-              <span ng-if="daemonStatus.mode === 'standard'" translate>Standard Session</span>
-            </span>
+          </div>
+        </button>
+
+        <button type="button" class="st-telemetry-card" ng-click="openSettingsPage('connections')" aria-label="{{'Engine & Mode' | translate}}">
+          <div class="st-telemetry-label">
+            <span class="fas fa-bolt" aria-hidden="true"></span>
+            <span translate>Turbo Transfer Mode</span>
+          </div>
+          <div class="st-telemetry-value">
+            <span ng-if="turboModeState.mode === 'turbo'" class="text-primary" translate>Turbo</span>
+            <span ng-if="turboModeState.mode === 'low_power'" class="text-warning" translate>Low-Power</span>
+            <span ng-if="turboModeState.mode !== 'turbo' && turboModeState.mode !== 'low_power'" translate>Balanced</span>
+          </div>
+          <div class="st-telemetry-meta">
+            <span ng-if="daemonStatus.mode === 'service'" class="text-success" translate>Windows Service</span>
+            <span ng-if="daemonStatus.mode === 'watchdog'" class="text-primary" translate>Always-On Watchdog</span>
+            <span ng-if="!daemonStatus.mode || daemonStatus.mode === 'standard'" translate>Standard Session</span>
           </div>
         </button>
       </section>
