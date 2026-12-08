@@ -64,7 +64,7 @@
              tabindex="0"
              aria-label="{{(node.name || node.shortID) + ' — ' + node.linkClass}}"
              ng-click="selectTopologyNode(node)"
-             ng-keydown="($event.key === 'Enter' || $event.key === ' ') && ($event.preventDefault(), selectTopologyNode(node))">
+             ng-keydown="onTopologyNodeKeydown($event, node)">
             <circle r="30" class="st-topo-node-bg"></circle>
             <circle r="30" class="st-topo-node-border"></circle>
             <text x="0" y="-2" text-anchor="middle" class="st-topo-node-title">{{(node.name || node.shortID) | limitTo:13}}</text>

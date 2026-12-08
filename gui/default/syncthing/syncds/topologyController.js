@@ -160,6 +160,13 @@ angular.module('syncthing.syncds')
             });
         };
 
+        $scope.onTopologyNodeKeydown = function ($event, node) {
+            if ($event && ($event.key === 'Enter' || $event.key === ' ')) {
+                $event.preventDefault();
+                $scope.selectTopologyNode(node);
+            }
+        };
+
         $scope.openDeviceBenchmark = function (deviceID, deviceName) {
             if (!deviceID) {
                 return;

@@ -49,8 +49,11 @@ angular.module('syncthing.syncds')
             try {
                 $window.localStorage.setItem('syncdsWorkspaceView', view);
             } catch (e) { /* ignore */ }
-            if (view === 'overview' || view === 'devices') {
+            if (view === 'overview' || view === 'devices' || view === 'topology') {
                 $scope.refreshFleetSummary();
+                $timeout(function () {
+                    $window.dispatchEvent(new Event('resize'));
+                }, 60);
             } else if (view === 'lab') {
                 if (typeof $scope.refreshLabPorts === 'function') {
                     $scope.refreshLabPorts();

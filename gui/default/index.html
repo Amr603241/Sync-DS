@@ -1317,10 +1317,12 @@
               </div>
             </div>
           </div>
+        <div class="st-persistence-card" ng-if="folderList().length === 0" style="padding: 28px 20px; text-align: center;">
+          <p class="text-muted" style="margin-bottom: 12px;" translate>No sync folders configured yet. Click Quick Create to add your first folder.</p>
+          <button type="button" class="btn btn-sm btn-primary" ng-click="openFolderWizard()" ng-disabled="quickLock.role === 'viewer'">
+            <span class="fas fa-folder-plus" aria-hidden="true"></span>&nbsp;<span translate>Smart Folder Wizard</span>
+          </button>
         </div>
-        <p class="text-muted" ng-if="folderList().length === 0" translate>
-          No sync folders configured yet. Click Quick Create to add your first folder.
-        </p>
       </section>
 
       <div class="st-surface-card" ng-if="healthState.expanded && healthState.report" style="margin-bottom: 14px;">
@@ -1786,10 +1788,12 @@
                 </div>
               </div>
             </div>
-          </div>
-        <p class="text-muted" ng-if="otherDevices().length === 0" translate>
-          No remote devices paired yet. Use Quick Invite or Add Remote Device to grow your fleet.
-        </p>
+        <div class="st-persistence-card" ng-if="otherDevices().length === 0" style="padding: 28px 20px; text-align: center;">
+          <p class="text-muted" style="margin-bottom: 12px;" translate>No remote devices paired yet. Use Quick Invite or Add Remote Device to grow your fleet.</p>
+          <button type="button" class="btn btn-sm btn-success" ng-click="openUnifiedPairingModal('pin')" ng-disabled="quickLock.role === 'viewer'">
+            <span class="fas fa-link" aria-hidden="true"></span>&nbsp;<span translate>Instant Pair</span>
+          </button>
+        </div>
       </section>
 
       <div class="st-surface-card" ng-if="healthState.expanded && healthState.report" style="margin-bottom: 14px;">
