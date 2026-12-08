@@ -33,16 +33,32 @@ const (
 
 // ScheduleStatus captures current configuration and last execution outcome of Scheduled Auto-Backup.
 type ScheduleStatus struct {
-	Enabled       bool      `json:"enabled"`
-	Interval      string    `json:"interval"`
-	TargetDir     string    `json:"targetDir"`
-	Retention     int       `json:"retention"`
-	HasPassphrase bool      `json:"hasPassphrase"`
-	LastRunAt     time.Time `json:"lastRunAt,omitzero"`
-	NextRunAt     time.Time `json:"nextRunAt,omitzero"`
-	LastFile      string    `json:"lastFile,omitempty"`
-	LastError     string    `json:"lastError,omitempty"`
-	LastEncrypted bool      `json:"lastEncrypted"`
+	Enabled          bool      `json:"enabled"`
+	Interval         string    `json:"interval"`
+	TargetDir        string    `json:"targetDir"`
+	DefaultTargetDir string    `json:"defaultTargetDir"`
+	Retention        int       `json:"retention"`
+	HasPassphrase    bool      `json:"hasPassphrase"`
+	LastRunAt        time.Time `json:"lastRunAt,omitzero"`
+	NextRunAt        time.Time `json:"nextRunAt,omitzero"`
+	LastFile         string    `json:"lastFile,omitempty"`
+	LastError        string    `json:"lastError,omitempty"`
+	LastEncrypted    bool      `json:"lastEncrypted"`
+}
+
+var defaultScheduledBackupDirFn = func(paths ConfigPaths) string {
+	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+		return filepath.Join(home, "SyncDS-Backups")
+	}
+	if paths.ConfigFile != "" {
+		return filepath.Join(filepath.Dir(paths.ConfigFile), "auto-backups")
+	}
+	return filepath.Join(os.TempDir(), "SyncDS-Backups")
+}
+
+// DefaultScheduledBackupDir returns the OS default directory for scheduled auto-backups.
+func DefaultScheduledBackupDir(paths ConfigPaths) string {
+	return defaultScheduledBackupDirFn(paths)
 }
 
 type persistedScheduleState struct {
@@ -107,11 +123,20 @@ func (s *Scheduler) Serve(ctx context.Context) error {
 
 func (s *Scheduler) intervalDuration(raw string) (string, time.Duration) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "6h", "6hours":
+		return "6h", 6 * time.Hour
 	case "weekly":
 		return "weekly", 7 * 24 * time.Hour
 	default:
 		return "daily", 24 * time.Hour
 	}
+}
+
+func (s *Scheduler) resolveTargetDir(opts config.OptionsConfiguration) string {
+	if d := strings.TrimSpace(opts.ScheduledBackupDir); d != "" {
+		return d
+	}
+	return defaultScheduledBackupDirFn(s.paths)
 }
 
 func (s *Scheduler) loadStateLocked() persistedScheduleState {
@@ -155,8 +180,14 @@ func (s *Scheduler) Status() ScheduleStatus {
 	st := s.loadStateLocked()
 	s.mu.Unlock()
 
+	defaultDir := defaultScheduledBackupDirFn(s.paths)
+	targetDir := strings.TrimSpace(opts.ScheduledBackupDir)
+	if targetDir == "" {
+		targetDir = defaultDir
+	}
+
 	var nextRun time.Time
-	if opts.ScheduledBackupEnabled && strings.TrimSpace(opts.ScheduledBackupDir) != "" {
+	if opts.ScheduledBackupEnabled && targetDir != "" {
 		if st.LastRunAt.IsZero() {
 			nextRun = time.Now().UTC()
 		} else {
@@ -165,16 +196,17 @@ func (s *Scheduler) Status() ScheduleStatus {
 	}
 
 	return ScheduleStatus{
-		Enabled:       opts.ScheduledBackupEnabled,
-		Interval:      intervalName,
-		TargetDir:     strings.TrimSpace(opts.ScheduledBackupDir),
-		Retention:     retention,
-		HasPassphrase: opts.ScheduledBackupPassphrase != "",
-		LastRunAt:     st.LastRunAt,
-		NextRunAt:     nextRun,
-		LastFile:      st.LastFile,
-		LastError:     st.LastError,
-		LastEncrypted: st.LastEncrypted,
+		Enabled:          opts.ScheduledBackupEnabled,
+		Interval:         intervalName,
+		TargetDir:        targetDir,
+		DefaultTargetDir: defaultDir,
+		Retention:        retention,
+		HasPassphrase:    opts.ScheduledBackupPassphrase != "",
+		LastRunAt:        st.LastRunAt,
+		NextRunAt:        nextRun,
+		LastFile:         st.LastFile,
+		LastError:        st.LastError,
+		LastEncrypted:    st.LastEncrypted,
 	}
 }
 
@@ -184,7 +216,7 @@ func (s *Scheduler) MaybeRunDue(ctx context.Context) (bool, ScheduleStatus, erro
 		return false, s.Status(), err
 	}
 	opts := s.cfg.Options()
-	if !opts.ScheduledBackupEnabled || strings.TrimSpace(opts.ScheduledBackupDir) == "" {
+	if !opts.ScheduledBackupEnabled {
 		return false, s.Status(), nil
 	}
 
@@ -208,7 +240,7 @@ func (s *Scheduler) RunNow(ctx context.Context) (ScheduleStatus, error) {
 	}
 
 	opts := s.cfg.Options()
-	targetDir := strings.TrimSpace(opts.ScheduledBackupDir)
+	targetDir := s.resolveTargetDir(opts)
 	if targetDir == "" {
 		err := fmt.Errorf("scheduled backup target directory is not configured")
 		s.mu.Lock()

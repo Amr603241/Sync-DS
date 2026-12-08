@@ -22,6 +22,7 @@ import (
 	"github.com/syncthing/syncthing/internal/slogutil"
 	"github.com/syncthing/syncthing/lib/backup"
 	"github.com/syncthing/syncthing/lib/build"
+	"github.com/syncthing/syncthing/lib/config"
 	"github.com/syncthing/syncthing/lib/svcutil"
 )
 
@@ -130,12 +131,89 @@ func (s *service) getSystemBackupSchedule(w http.ResponseWriter, _ *http.Request
 }
 
 func (s *service) postSystemBackupScheduleRun(w http.ResponseWriter, r *http.Request) {
+	if isViewerContext(r.Context()) {
+		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required"))
+		return
+	}
 	st, err := s.resolveBackupScheduler().RunNow(r.Context())
 	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, err)
 		return
 	}
 	sendJSON(w, st)
+}
+
+type backupScheduleEnableRequest struct {
+	Interval   string `json:"interval,omitempty"`
+	TargetDir  string `json:"targetDir,omitempty"`
+	Retention  int    `json:"retention,omitempty"`
+	Passphrase string `json:"passphrase,omitempty"`
+	RunNow     *bool  `json:"runNow,omitempty"`
+}
+
+func (s *service) postSystemBackupScheduleEnable(w http.ResponseWriter, r *http.Request) {
+	if isViewerContext(r.Context()) {
+		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required"))
+		return
+	}
+	defer r.Body.Close()
+
+	var req backupScheduleEnableRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	paths := s.resolveBackupPaths()
+	interval := strings.ToLower(strings.TrimSpace(req.Interval))
+	if interval != "6h" && interval != "daily" && interval != "weekly" {
+		interval = "daily"
+	}
+	targetDir := strings.TrimSpace(req.TargetDir)
+	if targetDir == "" {
+		targetDir = strings.TrimSpace(s.cfg.Options().ScheduledBackupDir)
+	}
+	if targetDir == "" {
+		targetDir = backup.DefaultScheduledBackupDir(paths)
+	}
+	retention := req.Retention
+	if retention <= 0 {
+		retention = s.cfg.Options().ScheduledBackupRetention
+	}
+	if retention <= 0 {
+		retention = 7
+	}
+
+	waiter, err := s.cfg.Modify(func(c *config.Configuration) {
+		c.Options.ScheduledBackupEnabled = true
+		c.Options.ScheduledBackupInterval = interval
+		c.Options.ScheduledBackupDir = targetDir
+		c.Options.ScheduledBackupRetention = retention
+		if req.Passphrase != "" {
+			c.Options.ScheduledBackupPassphrase = req.Passphrase
+		}
+	})
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err)
+		return
+	}
+	waiter.Wait()
+	_ = s.cfg.Save()
+
+	sched := s.resolveBackupScheduler()
+	runNow := req.RunNow == nil || *req.RunNow
+	if runNow {
+		st, runErr := sched.RunNow(r.Context())
+		if runErr != nil {
+			writeJSONError(w, http.StatusBadRequest, runErr)
+			return
+		}
+		s.recordAudit("admin", roleAdmin, "backup_schedule_enable", "/rest/system/backup/schedule/enable", http.MethodPost, "success", targetDir)
+		sendJSON(w, st)
+		return
+	}
+	s.recordAudit("admin", roleAdmin, "backup_schedule_enable", "/rest/system/backup/schedule/enable", http.MethodPost, "success", targetDir)
+	sendJSON(w, sched.Status())
 }
 
 func (s *service) postSystemBackupExport(w http.ResponseWriter, r *http.Request) {

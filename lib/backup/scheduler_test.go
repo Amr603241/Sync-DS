@@ -83,3 +83,42 @@ func TestScheduledBackupRunAndRetention(t *testing.T) {
 		t.Fatalf("expected 2 retained scheduled backups, got %d", len(entries))
 	}
 }
+
+func TestScheduledBackup6hAndDefaultDirFallback(t *testing.T) {
+	paths, devID := createTestConfigDir(t, false)
+	cfg := config.New(devID)
+	cfg.Options.ScheduledBackupEnabled = true
+	cfg.Options.ScheduledBackupInterval = "6h"
+	cfg.Options.ScheduledBackupDir = "" // Should auto-fallback to DefaultScheduledBackupDir
+
+	w := config.Wrap(paths.ConfigFile, cfg, devID, events.NoopLogger)
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		_ = w.Serve(ctx)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-stopped
+	})
+
+	fallbackBase := filepath.Join(t.TempDir(), "DefaultAutoBackups")
+	prevDefault := defaultScheduledBackupDirFn
+	defaultScheduledBackupDirFn = func(ConfigPaths) string { return fallbackBase }
+	defer func() { defaultScheduledBackupDirFn = prevDefault }()
+
+	sched := NewScheduler(w, paths, nil, events.NoopLogger, "v5.1.0-test")
+	st := sched.Status()
+	if st.DefaultTargetDir != fallbackBase || st.TargetDir != fallbackBase || st.Interval != "6h" {
+		t.Fatalf("expected 6h and default fallback dir %q, got %+v", fallbackBase, st)
+	}
+
+	ran, res, err := sched.MaybeRunDue(context.Background())
+	if err != nil || !ran {
+		t.Fatalf("expected fallback MaybeRunDue to succeed, ran=%v err=%v", ran, err)
+	}
+	if !strings.HasPrefix(res.LastFile, fallbackBase) {
+		t.Fatalf("expected backup written inside %q, got %q", fallbackBase, res.LastFile)
+	}
+}

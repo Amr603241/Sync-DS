@@ -717,23 +717,35 @@
           </div>
 
           <div class="st-persistence-card">
-            <h5><span class="fas fa-calendar-check" aria-hidden="true"></span>&nbsp;<span translate>Scheduled Automatic Cloud / External Backup</span></h5>
+            <div class="st-toolbar-row" style="margin-bottom: 6px;">
+              <h5 style="margin: 0;"><span class="fas fa-calendar-check" aria-hidden="true"></span>&nbsp;<span translate>Scheduled Automatic Cloud / External Backup</span></h5>
+              <div class="st-entity-actions-group">
+                <span class="label" ng-class="(tmpOptions.scheduledBackupEnabled || (backupScheduleStatus && backupScheduleStatus.enabled)) ? 'label-success' : 'label-default'">
+                  {{ (tmpOptions.scheduledBackupEnabled || (backupScheduleStatus && backupScheduleStatus.enabled)) ? ('Auto-Backup Active' | translate) : ('Auto-Backup Off' | translate) }}
+                </span>
+                <span class="label label-info st-ltr-value" ng-if="backupScheduleStatus && backupScheduleStatus.hasPassphrase">AES-256</span>
+              </div>
+            </div>
             <p class="help-block" translate>
               Periodically save encrypted (.stbackup) configuration and identity bundles to a chosen synced folder, external drive, or Google Drive local folder.
             </p>
-            <div class="form-group">
-              <div class="checkbox">
+            <div class="st-toolbar-row" style="margin-bottom: 10px;">
+              <div class="checkbox" style="margin: 0;">
                 <label>
                   <input id="ScheduledBackupEnabled" type="checkbox" ng-model="tmpOptions.scheduledBackupEnabled" />
                   <span translate>Enable scheduled automatic backup</span>
                 </label>
               </div>
+              <button type="button" class="btn btn-sm btn-primary" ng-if="quickLock.role !== 'viewer'" ng-disabled="backupState.busy" ng-click="enableSmartAutoBackup()">
+                <span class="fas fa-bolt" aria-hidden="true"></span>&nbsp;<span translate>Enable Smart Auto-Backup (1-Click)</span>
+              </button>
             </div>
             <div class="row">
               <div class="col-md-6">
                 <div class="form-group">
                   <label translate for="ScheduledBackupInterval">Backup Frequency</label>
                   <select id="ScheduledBackupInterval" class="form-control" ng-model="tmpOptions.scheduledBackupInterval">
+                    <option value="6h" translate>Every 6 hours</option>
                     <option value="daily" translate>Daily (Every 24 hours)</option>
                     <option value="weekly" translate>Weekly (Every 7 days)</option>
                   </select>
@@ -750,25 +762,45 @@
               <div class="col-md-6">
                 <div class="form-group">
                   <label translate for="ScheduledBackupDir">Target Backup Folder Path</label>
-                  <input id="ScheduledBackupDir" class="form-control st-ltr-value" type="text" ng-model="tmpOptions.scheduledBackupDir" placeholder="D:\Backups\SyncDS" spellcheck="false" autocomplete="off" />
+                  <div class="input-group">
+                    <input id="ScheduledBackupDir" class="form-control st-ltr-value" type="text" ng-model="tmpOptions.scheduledBackupDir" placeholder="{{ (backupScheduleStatus && backupScheduleStatus.defaultTargetDir) || 'SyncDS-Backups' }}" spellcheck="false" autocomplete="off" />
+                    <span class="input-group-btn">
+                      <button type="button" class="btn btn-default" ng-click="useDefaultBackupDir()" title="{{'Use Default Folder' | translate}}">
+                        <span class="fas fa-magic" aria-hidden="true"></span>&nbsp;<span translate>Default</span>
+                      </button>
+                    </span>
+                  </div>
                 </div>
               </div>
               <div class="col-md-6">
                 <div class="form-group">
                   <label translate for="ScheduledBackupPassphrase">Scheduled Backup Passphrase (Recommended)</label>
-                  <input id="ScheduledBackupPassphrase" class="form-control" type="password" ng-model="tmpOptions.scheduledBackupPassphrase" autocomplete="new-password" placeholder="{{ 'Leave empty for .zip' | translate }}" />
+                  <div class="input-group">
+                    <input id="ScheduledBackupPassphrase" class="form-control" type="{{ showScheduledPassphrase ? 'text' : 'password' }}" ng-model="tmpOptions.scheduledBackupPassphrase" autocomplete="new-password" placeholder="{{ 'Leave empty for .zip' | translate }}" />
+                    <span class="input-group-btn">
+                      <button type="button" class="btn btn-default" ng-click="showScheduledPassphrase = !showScheduledPassphrase" aria-label="{{'Toggle visibility' | translate}}">
+                        <span class="fas" ng-class="showScheduledPassphrase ? 'fa-eye-slash' : 'fa-eye'" aria-hidden="true"></span>
+                      </button>
+                      <button type="button" class="btn btn-default" ng-click="generateScheduledBackupPassphrase()" title="{{'Generate Strong Key' | translate}}">
+                        <span class="fas fa-key" aria-hidden="true"></span>&nbsp;<span translate>Generate</span>
+                      </button>
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
             <div class="st-backup-toolbar">
-              <button type="button" class="btn btn-sm btn-default" ng-disabled="backupState.busy || !tmpOptions.scheduledBackupDir" ng-click="runScheduledBackupNow()">
+              <button type="button" class="btn btn-sm btn-default" ng-disabled="backupState.busy" ng-click="runScheduledBackupNow()">
                 <span class="fas fa-play" aria-hidden="true"></span>&nbsp;<span translate>Run Scheduled Backup Now</span>
               </button>
             </div>
-            <div class="st-schedule-status" ng-if="backupScheduleStatus && (backupScheduleStatus.lastRunAt || backupScheduleStatus.lastError)">
+            <div class="st-schedule-status" ng-if="backupScheduleStatus && (backupScheduleStatus.lastRunAt || backupScheduleStatus.nextRunAt || backupScheduleStatus.lastError)">
               <div class="text-success" ng-if="!backupScheduleStatus.lastError && backupScheduleStatus.lastRunAt">
                 <span translate>Last backup:</span> <span class="st-ltr-value">{{ backupScheduleStatus.lastRunAt | date:"yyyy-MM-dd HH:mm" }}</span>
                 &middot; <code class="st-ltr-value">{{ backupScheduleStatus.lastFile }}</code>
+              </div>
+              <div class="small text-muted" ng-if="backupScheduleStatus.enabled && backupScheduleStatus.nextRunAt">
+                <span translate>Next scheduled backup:</span> <span class="st-ltr-value">{{ backupScheduleStatus.nextRunAt | date:"yyyy-MM-dd HH:mm" }}</span>
               </div>
               <div class="text-danger" ng-if="backupScheduleStatus.lastError">
                 <span translate>Last scheduled backup failed:</span> <span class="st-ltr-value">{{ backupScheduleStatus.lastError }}</span>

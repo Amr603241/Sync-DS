@@ -65,6 +65,12 @@ angular.module('syncthing.syncds')
                 });
             },
 
+            enableSmartSchedule: function (opts) {
+                return $http.post(urlbase + '/system/backup/schedule/enable', opts || {}).then(function (resp) {
+                    return resp.data || null;
+                });
+            },
+
             exportDeviceRoster: function () {
                 return $http.get(urlbase + '/system/backup/devices', { responseType: 'arraybuffer' }).then(function (resp) {
                     var filename = resp.headers('X-Roster-Filename') || 'sync-ds-devices.syncds-devices.json';

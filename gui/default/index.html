@@ -1755,7 +1755,9 @@
           <button type="button" class="st-tool-card" ng-click="showSettings('#settings-backup')">
             <div class="st-tool-card-head">
               <span class="st-tool-card-icon"><span class="fas fa-archive" aria-hidden="true"></span></span>
-              <span class="label label-default st-ltr-value">.stbackup</span>
+              <span class="label" ng-class="(backupScheduleStatus && backupScheduleStatus.enabled) ? 'label-success' : 'label-default'">
+                {{ (backupScheduleStatus && backupScheduleStatus.enabled) ? ('Auto-Backup Active' | translate) : '.stbackup' }}
+              </span>
             </div>
             <div class="st-tool-card-body">
               <strong translate>Backup &amp; Recovery</strong>

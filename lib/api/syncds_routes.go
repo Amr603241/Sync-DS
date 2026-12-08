@@ -51,6 +51,7 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/snapshots", s.postSystemBackupSnapshot)             // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/snapshots/restore", s.postSystemBackupSnapshotRestore) // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/schedule/run", s.postSystemBackupScheduleRun)       // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/schedule/enable", s.postSystemBackupScheduleEnable) // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/backup/devices/import", s.postSystemBackupDevicesImport)   // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/backup/deploy-kit", s.postBackupDeployKit)                       // [download]
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/invite/parse", s.postSystemInviteParse)                    // -

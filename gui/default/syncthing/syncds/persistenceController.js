@@ -1,5 +1,5 @@
 angular.module('syncthing.syncds')
-    .controller('SyncDSPersistenceCtrl', function ($scope, $http, $timeout, $translate, SyncDSUtils, SyncDSPersistenceService, SyncDSBackupService, syncdsHost) {
+    .controller('SyncDSPersistenceCtrl', function ($scope, $http, $timeout, $translate, SyncDSUtils, SyncDSPersistenceService, SyncDSBackupService, SyncDSSecurityService, syncdsHost) {
         'use strict';
 
         var extractHttpErrorMessage = SyncDSUtils.extractHttpErrorMessage;
@@ -379,6 +379,51 @@ angular.module('syncthing.syncds')
         $scope.refreshBackupScheduleStatus = function () {
             return SyncDSBackupService.getScheduleStatus().then(function (data) {
                 $scope.backupScheduleStatus = data;
+            });
+        };
+
+        $scope.showScheduledPassphrase = false;
+
+        $scope.useDefaultBackupDir = function () {
+            if ($scope.tmpOptions && $scope.backupScheduleStatus && $scope.backupScheduleStatus.defaultTargetDir) {
+                $scope.tmpOptions.scheduledBackupDir = $scope.backupScheduleStatus.defaultTargetDir;
+            }
+        };
+
+        $scope.generateScheduledBackupPassphrase = function () {
+            if ($scope.tmpOptions) {
+                $scope.tmpOptions.scheduledBackupPassphrase = SyncDSSecurityService.generateStrongKey(20);
+                $scope.showScheduledPassphrase = true;
+            }
+        };
+
+        $scope.enableSmartAutoBackup = function () {
+            if ($scope.quickLock && $scope.quickLock.role === 'viewer') {
+                return;
+            }
+            $scope.backupState.busy = true;
+            $scope.backupState.message = '';
+            $scope.backupState.error = '';
+            var opts = $scope.tmpOptions || {};
+            SyncDSBackupService.enableSmartSchedule({
+                interval: opts.scheduledBackupInterval || 'daily',
+                targetDir: opts.scheduledBackupDir || '',
+                retention: opts.scheduledBackupRetention || 7,
+                passphrase: opts.scheduledBackupPassphrase || '',
+                runNow: true
+            }).then(function (data) {
+                $scope.backupScheduleStatus = data || $scope.backupScheduleStatus;
+                if ($scope.tmpOptions && data) {
+                    $scope.tmpOptions.scheduledBackupEnabled = true;
+                    $scope.tmpOptions.scheduledBackupInterval = data.interval || 'daily';
+                    $scope.tmpOptions.scheduledBackupDir = data.targetDir || $scope.tmpOptions.scheduledBackupDir;
+                    $scope.tmpOptions.scheduledBackupRetention = data.retention || 7;
+                }
+                $scope.backupState.message = $translate.instant('Automatic backup enabled and first snapshot saved.');
+            }, function (err) {
+                $scope.backupState.error = extractHttpErrorMessage(err);
+            }).finally(function () {
+                $scope.backupState.busy = false;
             });
         };
 
