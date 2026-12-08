@@ -505,12 +505,39 @@ func allowMonitorPairAttempt(remoteAddr string, now time.Time) bool {
 }
 
 func isLoopbackHost(host string) bool {
-	h := strings.ToLower(strings.TrimSpace(host))
-	if idx := strings.LastIndex(h, ":"); idx > 0 && !strings.Contains(h, "]") {
-		h = h[:idx]
-	}
-	h = strings.Trim(h, "[]")
+	h := extractBareHost(host)
 	return h == "localhost" || h == "127.0.0.1" || h == "::1" || h == ""
+}
+
+func extractBareHost(host string) string {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if strings.Contains(h, "://") {
+		if u, err := url.Parse(h); err == nil && u.Host != "" {
+			h = strings.ToLower(u.Hostname())
+		}
+	}
+	if strings.HasPrefix(h, "[") {
+		if end := strings.Index(h, "]"); end > 0 {
+			return h[1:end]
+		}
+	}
+	if strings.Count(h, ":") == 1 {
+		if hostPart, _, err := net.SplitHostPort(h); err == nil {
+			h = hostPart
+		}
+	}
+	return strings.Trim(h, "[]")
+}
+
+func isUnroutableHost(host string) bool {
+	h := extractBareHost(host)
+	if h == "" || h == "localhost" || h == "0.0.0.0" || h == "::" || h == "::1" || strings.HasPrefix(h, "127.") || strings.HasPrefix(h, "169.254.") {
+		return true
+	}
+	if ip := net.ParseIP(h); ip != nil {
+		return ip.IsUnspecified() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast()
+	}
+	return false
 }
 
 func isTailscaleCGNAT(ip net.IP) bool {
@@ -560,7 +587,7 @@ func resolveMonitorEndpoints(r *http.Request, scheme, port string, externalAddrs
 				continue
 			}
 			ip4 := ipNet.IP.To4()
-			if ip4 == nil {
+			if ip4 == nil || ip4.IsUnspecified() || ip4.IsLoopback() || ip4.IsLinkLocalUnicast() {
 				continue
 			}
 			s := ip4.String()
@@ -606,7 +633,7 @@ func resolveMonitorEndpoints(r *http.Request, scheme, port string, externalAddrs
 			reqHost = strings.TrimSpace(r.Host)
 		}
 	}
-	if reqHost != "" && !isLoopbackHost(reqHost) {
+	if reqHost != "" && !isUnroutableHost(reqHost) {
 		hostOnly := reqHost
 		if h, _, err := net.SplitHostPort(reqHost); err == nil {
 			hostOnly = h
@@ -647,12 +674,18 @@ func resolveMonitorEndpoints(r *http.Request, scheme, port string, externalAddrs
 		for _, raw := range externalAddrs {
 			if u, err := url.Parse(strings.TrimSpace(raw)); err == nil {
 				h := u.Hostname()
-				if ip := net.ParseIP(h); ip != nil && !ip.IsPrivate() && !ip.IsLoopback() {
+				if ip := net.ParseIP(h); ip != nil && !ip.IsPrivate() && !ip.IsLoopback() && !ip.IsUnspecified() {
 					wanURL = fmt.Sprintf("%s://%s:%s", scheme, h, port)
 					break
 				}
 			}
 		}
+	}
+	if isUnroutableHost(lanURL) {
+		lanURL = ""
+	}
+	if isUnroutableHost(wanURL) {
+		wanURL = ""
 	}
 	return lanURL, wanURL
 }

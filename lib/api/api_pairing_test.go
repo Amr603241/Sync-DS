@@ -217,3 +217,19 @@ func TestResolveMonitorEndpointsForwardedAndTailscale(t *testing.T) {
 		t.Fatal("did not expect 192.168.1.10 to match Tailscale CGNAT")
 	}
 }
+
+func TestResolveMonitorEndpointsNeverReturnsWildcardHost(t *testing.T) {
+	for _, host := range []string{"0.0.0.0:8384", "[::]:8384", "127.0.0.1:8384", "localhost:8384"} {
+		req := httptest.NewRequest(http.MethodGet, "/rest/syncds/monitor/qr", nil)
+		req.Host = host
+		lan, wan := resolveMonitorEndpoints(req, "http", "8384", nil)
+		for _, out := range []string{lan, wan} {
+			if out == "" {
+				continue
+			}
+			if isUnroutableHost(out) {
+				t.Fatalf("for Host=%q, expected routable URL, got unroutable %q", host, out)
+			}
+		}
+	}
+}
