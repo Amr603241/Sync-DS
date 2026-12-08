@@ -83,7 +83,7 @@ Get-NetFirewallRule -DisplayName 'SyncDS*' -ErrorAction SilentlyContinue | Remov
 New-NetFirewallRule -DisplayName 'SyncDS Sync TCP (22000)' -Group 'Sync DS' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 22000 -Program $exe -Profile Any | Out-Null
 New-NetFirewallRule -DisplayName 'SyncDS QUIC UDP (22000)' -Group 'Sync DS' -Direction Inbound -Action Allow -Protocol UDP -LocalPort 22000 -Program $exe -Profile Any | Out-Null
 New-NetFirewallRule -DisplayName 'SyncDS Local Discovery (21027)' -Group 'Sync DS' -Direction Inbound -Action Allow -Protocol UDP -LocalPort 21027 -Program $exe -Profile Any | Out-Null
-New-NetFirewallRule -DisplayName 'SyncDS Web GUI (8384)' -Group 'Sync DS' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8384 -Program $exe -Profile Domain,Private | Out-Null
+New-NetFirewallRule -DisplayName 'SyncDS Web GUI (8384)' -Group 'Sync DS' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8384 -Program $exe -Profile Any | Out-Null
 `, escaped)
 	return script, nil
 }

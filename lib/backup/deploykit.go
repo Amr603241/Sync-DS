@@ -233,7 +233,7 @@ if ($ConfigureFirewall) {
     & netsh advfirewall firewall add rule name="SyncDS Sync TCP (22000)" dir=in action=allow program="$TargetExe" protocol=TCP localport=22000 profile=any | Out-Null
     & netsh advfirewall firewall add rule name="SyncDS QUIC UDP (22000)" dir=in action=allow program="$TargetExe" protocol=UDP localport=22000 profile=any | Out-Null
     & netsh advfirewall firewall add rule name="SyncDS Local Discovery (21027)" dir=in action=allow program="$TargetExe" protocol=UDP localport=21027 profile=any | Out-Null
-    & netsh advfirewall firewall add rule name="SyncDS Web GUI (8384)" dir=in action=allow program="$TargetExe" protocol=TCP localport=8384 profile=domain,private | Out-Null
+    & netsh advfirewall firewall add rule name="SyncDS Web GUI (8384)" dir=in action=allow program="$TargetExe" protocol=TCP localport=8384 profile=any | Out-Null
 }
 
 if ($InstallService) {

@@ -17,6 +17,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -191,5 +192,28 @@ func TestMonitorBundleIncludesWanUrlAndInviteToken(t *testing.T) {
 	}
 	if out.QRURI == "" {
 		t.Fatal("expected non-empty qrUri")
+	}
+}
+
+func TestResolveMonitorEndpointsForwardedAndTailscale(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/rest/syncds/monitor/qr", nil)
+	req.Header.Set("X-Forwarded-Host", "sync.example.com")
+	req.Header.Set("X-Forwarded-Proto", "https")
+	_, wan := resolveMonitorEndpoints(req, "http", "8384", nil)
+	if wan != "https://sync.example.com" {
+		t.Fatalf("expected X-Forwarded-Host wanUrl, got %q", wan)
+	}
+
+	reqOverride := httptest.NewRequest(http.MethodGet, "/rest/syncds/monitor/qr?wanUrl=https://abc.trycloudflare.com/", nil)
+	_, wanOverride := resolveMonitorEndpoints(reqOverride, "http", "8384", nil)
+	if wanOverride != "https://abc.trycloudflare.com" {
+		t.Fatalf("expected ?wanUrl override, got %q", wanOverride)
+	}
+
+	if !isTailscaleCGNAT(net.ParseIP("100.64.0.1")) || !isTailscaleCGNAT(net.ParseIP("100.127.255.254")) {
+		t.Fatal("expected Tailscale CGNAT range 100.64.0.0/10 to match")
+	}
+	if isTailscaleCGNAT(net.ParseIP("192.168.1.10")) {
+		t.Fatal("did not expect 192.168.1.10 to match Tailscale CGNAT")
 	}
 }

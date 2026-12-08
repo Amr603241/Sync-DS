@@ -88,6 +88,7 @@ func (s *service) postSyncDSPairPIN(w http.ResponseWriter, r *http.Request) {
 		trig.TriggerRefresh(protocol.EmptyDeviceID)
 	}
 
+	s.ensureGUILANReachable()
 	sendJSON(w, s.enrichPairStatus(st))
 }
 
@@ -512,9 +513,45 @@ func isLoopbackHost(host string) bool {
 	return h == "localhost" || h == "127.0.0.1" || h == "::1" || h == ""
 }
 
+func isTailscaleCGNAT(ip net.IP) bool {
+	ip4 := ip.To4()
+	return ip4 != nil && ip4[0] == 100 && ip4[1] >= 64 && ip4[1] <= 127
+}
+
+func (s *service) ensureGUILANReachable() {
+	if s.cfg == nil {
+		return
+	}
+	guiCfg := s.cfg.GUI()
+	if !guiCfg.Enabled || guiCfg.Network() != "tcp" {
+		return
+	}
+	host, port, err := net.SplitHostPort(guiCfg.Address())
+	if err != nil || !isLoopbackHost(host) {
+		return
+	}
+	if port == "" {
+		port = "8384"
+	}
+	newAddr := net.JoinHostPort("0.0.0.0", port)
+	// Delay slightly so the current pairing HTTP response finishes before the listener restarts on 0.0.0.0.
+	go func() {
+		time.Sleep(150 * time.Millisecond)
+		if waiter, err := s.cfg.Modify(func(cfg *config.Configuration) {
+			if cfg.GUI.RawAddress == guiCfg.RawAddress || isLoopbackHost(cfg.GUI.RawAddress) {
+				cfg.GUI.RawAddress = newAddr
+			}
+		}); err == nil {
+			waiter.Wait()
+			_ = s.cfg.Save()
+		}
+		_ = doctorFirewallRepair()
+	}()
+}
+
 func resolveMonitorEndpoints(r *http.Request, scheme, port string, externalAddrs []string) (string, string) {
 	var lanURL, wanURL string
-	var primaryLanIP, easyTierIP string
+	var preferredLanIP, fallbackLanIP, meshIP string
 
 	if addrs, err := net.InterfaceAddrs(); err == nil {
 		for _, a := range addrs {
@@ -523,27 +560,51 @@ func resolveMonitorEndpoints(r *http.Request, scheme, port string, externalAddrs
 				continue
 			}
 			ip4 := ipNet.IP.To4()
-			if ip4 == nil || !ip4.IsPrivate() {
+			if ip4 == nil {
 				continue
 			}
 			s := ip4.String()
-			if strings.HasPrefix(s, "10.") {
-				if easyTierIP == "" {
-					easyTierIP = s
+			if isTailscaleCGNAT(ip4) || strings.HasPrefix(s, "10.") {
+				if meshIP == "" {
+					meshIP = s
 				}
-			} else if primaryLanIP == "" {
-				primaryLanIP = s
+				continue
+			}
+			if !ip4.IsPrivate() {
+				continue
+			}
+			// Prefer 192.168.x.x (typical Wi-Fi/Ethernet) over 172.16-31.x.x (often WSL/Docker/Hyper-V).
+			if strings.HasPrefix(s, "192.168.") {
+				if preferredLanIP == "" {
+					preferredLanIP = s
+				}
+			} else if fallbackLanIP == "" {
+				fallbackLanIP = s
 			}
 		}
 	}
-	if primaryLanIP == "" && easyTierIP != "" {
-		primaryLanIP = easyTierIP
-		easyTierIP = ""
+	primaryLanIP := preferredLanIP
+	if primaryLanIP == "" {
+		primaryLanIP = fallbackLanIP
+	}
+	if primaryLanIP == "" && meshIP != "" {
+		primaryLanIP = meshIP
+		meshIP = ""
 	}
 
 	reqHost := ""
+	reqScheme := scheme
 	if r != nil {
-		reqHost = strings.TrimSpace(r.Host)
+		if fwdHost := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Host"), ",")[0]); fwdHost != "" {
+			reqHost = fwdHost
+			if fwdProto := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0]); fwdProto != "" {
+				reqScheme = fwdProto
+			} else {
+				reqScheme = "https"
+			}
+		} else {
+			reqHost = strings.TrimSpace(r.Host)
+		}
 	}
 	if reqHost != "" && !isLoopbackHost(reqHost) {
 		hostOnly := reqHost
@@ -553,23 +614,33 @@ func resolveMonitorEndpoints(r *http.Request, scheme, port string, externalAddrs
 		if ip := net.ParseIP(hostOnly); ip != nil && ip.IsPrivate() {
 			lanURL = fmt.Sprintf("%s://%s", scheme, reqHost)
 		} else {
-			wanURL = fmt.Sprintf("https://%s", hostOnly)
+			if reqScheme == "" {
+				reqScheme = "https"
+			}
+			wanURL = fmt.Sprintf("%s://%s", reqScheme, reqHost)
 		}
 	}
 	if lanURL == "" && primaryLanIP != "" {
 		lanURL = fmt.Sprintf("%s://%s:%s", scheme, primaryLanIP, port)
 	}
 
-	// Priority 1: Cloudflare Tunnel / Explicit external tunnel URL
+	// Priority 1: Explicit ?wanUrl= query override or Cloudflare Tunnel env var
+	if r != nil {
+		if qWan := strings.TrimSpace(r.URL.Query().Get("wanUrl")); qWan != "" {
+			if u, err := url.Parse(qWan); err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" {
+				wanURL = strings.TrimRight(u.String(), "/")
+			}
+		}
+	}
 	for _, envKey := range []string{"SYNCDS_TUNNEL_URL", "CLOUDFLARE_TUNNEL_URL"} {
 		if v := strings.TrimSpace(os.Getenv(envKey)); v != "" {
 			wanURL = strings.TrimRight(v, "/")
 			break
 		}
 	}
-	// Priority 2: EasyTier 10.x.x.x virtual mesh interface
-	if wanURL == "" && easyTierIP != "" {
-		wanURL = fmt.Sprintf("%s://%s:%s", scheme, easyTierIP, port)
+	// Priority 2: EasyTier (10.x.x.x) or Tailscale (100.64.0.0/10) mesh interface
+	if wanURL == "" && meshIP != "" {
+		wanURL = fmt.Sprintf("%s://%s:%s", scheme, meshIP, port)
 	}
 	// Priority 3: External public address from Sync DS connections
 	if wanURL == "" {
@@ -646,6 +717,7 @@ func (s *service) getSyncDSMonitorQR(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required"))
 		return
 	}
+	s.ensureGUILANReachable()
 	bundle := s.buildMonitorBundle(r)
 	q := url.Values{}
 	if v, _ := bundle["lanUrl"].(string); v != "" {
