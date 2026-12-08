@@ -260,6 +260,21 @@ func deleteUninstallRegistry() {
 	}
 }
 
+// SyncDisplayVersionIfInstalled updates the Windows Add/Remove Programs
+// DisplayVersion after an in-app upgrade when the installer key exists.
+func SyncDisplayVersionIfInstalled(version string) {
+	v := strings.TrimPrefix(strings.TrimSpace(version), "v")
+	if v == "" {
+		return
+	}
+	key, err := registry.OpenKey(registry.LOCAL_MACHINE, uninstallRegistryKeyPath, registry.SET_VALUE)
+	if err != nil {
+		return
+	}
+	defer key.Close()
+	_ = key.SetStringValue("DisplayVersion", v)
+}
+
 func encodeSelfDeletePS(script string) string {
 	u16 := utf16.Encode([]rune(script))
 	buf := make([]byte, len(u16)*2)

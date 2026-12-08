@@ -21,3 +21,5 @@ func runWindowsService(_ *serveCmd) error {
 func restartWindowsServiceAfterStop(_ context.Context, _ string) error {
 	return osutil.ErrServiceUnsupported
 }
+
+func syncPlatformInstallVersion(_ string) {}

@@ -500,20 +500,39 @@ func findAssetByName(assets []Asset, name string) *Asset {
 	return nil
 }
 
-func fetchSHA256Sums(url string) (map[string]string, error) {
+func upgradeHTTPGet(rawURL, accept string) (*http.Response, context.CancelFunc, error) {
+	allowInsecure := isInsecureUpgradeAllowedForTest()
+	if err := validateUpgradeURL(rawURL, allowInsecure); err != nil {
+		return nil, nil, err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), readTimeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return nil, err
+		cancel()
+		return nil, nil, err
 	}
-	req.Header.Add("Accept", "application/octet-stream")
+	if accept != "" {
+		req.Header.Add("Accept", accept)
+	}
 	req.Header.Set("User-Agent", build.UserAgent())
+	client := ssrfSafeUpgradeClient
+	if allowInsecure {
+		client = tlsutil.ShortLivedHTTPClient
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		cancel()
+		return nil, nil, err
+	}
+	return resp, cancel, nil
+}
 
-	resp, err := tlsutil.ShortLivedHTTPClient.Do(req)
+func fetchSHA256Sums(url string) (map[string]string, error) {
+	resp, cancel, err := upgradeHTTPGet(url, "application/octet-stream")
 	if err != nil {
 		return nil, err
 	}
+	defer cancel()
 	defer resp.Body.Close()
 	if resp.StatusCode > 299 {
 		return nil, fmt.Errorf("HTTP %s fetching SHA256SUMS", resp.Status)
@@ -641,19 +660,11 @@ func retryFileOp(attempts int, delay time.Duration, op func() error) error {
 func readRelease(archiveName, dir, url, expectedSHA256 string) (string, error) {
 	l.Debugf("loading %q", url)
 
-	ctx, cancel := context.WithTimeout(context.Background(), readTimeout)
+	resp, cancel, err := upgradeHTTPGet(url, "application/octet-stream")
+	if err != nil {
+		return "", err
+	}
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return "", err
-	}
-
-	req.Header.Add("Accept", "application/octet-stream")
-	req.Header.Set("User-Agent", build.UserAgent())
-	resp, err := tlsutil.ShortLivedHTTPClient.Do(req)
-	if err != nil {
-		return "", err
-	}
 	defer resp.Body.Close()
 	if resp.StatusCode > 299 {
 		return "", fmt.Errorf("HTTP %s downloading release archive", resp.Status)
@@ -820,8 +831,8 @@ func verifyUpgrade(archiveName, tempName string, sig []byte, shaVerified bool) e
 		return errors.New("no upgrade found")
 	}
 	if sig == nil {
-		if shaVerified {
-			l.Debugf("verified %s via SHA256SUMS (no release.sig present)", archiveName)
+		if shaVerified && os.Getenv("STRELEASE_ALLOW_UNSIGNED") == "1" {
+			l.Debugf("verified %s via SHA256SUMS (STRELEASE_ALLOW_UNSIGNED=1)", archiveName)
 			return nil
 		}
 		_ = os.Remove(tempName)

@@ -8,20 +8,29 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"crypto/tls"
+	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
+	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/syncthing/syncthing/lib/backup"
 	"github.com/syncthing/syncthing/lib/config"
 	"github.com/syncthing/syncthing/lib/connections"
 	"github.com/syncthing/syncthing/lib/discover"
+	"github.com/syncthing/syncthing/lib/locations"
 	"github.com/syncthing/syncthing/lib/protocol"
 )
 
@@ -458,4 +467,158 @@ func mergePairAddresses(primary, secondary []string) []string {
 		direct = append(direct, r)
 	}
 	return direct
+}
+
+type monitorPairRequest struct {
+	PIN string `json:"pin"`
+}
+
+var monitorPairLimiter = struct {
+	mu       sync.Mutex
+	attempts map[string][]time.Time
+}{
+	attempts: make(map[string][]time.Time),
+}
+
+func allowMonitorPairAttempt(remoteAddr string, now time.Time) bool {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(remoteAddr))
+	if err != nil || host == "" {
+		host = strings.TrimSpace(remoteAddr)
+	}
+	monitorPairLimiter.mu.Lock()
+	defer monitorPairLimiter.mu.Unlock()
+	cutoff := now.Add(-1 * time.Minute)
+	recent := monitorPairLimiter.attempts[host][:0]
+	for _, ts := range monitorPairLimiter.attempts[host] {
+		if ts.After(cutoff) {
+			recent = append(recent, ts)
+		}
+	}
+	if len(recent) >= 8 {
+		monitorPairLimiter.attempts[host] = recent
+		return false
+	}
+	monitorPairLimiter.attempts[host] = append(recent, now)
+	return true
+}
+
+func (s *service) buildMonitorBundle(r *http.Request) map[string]any {
+	guiCfg := s.cfg.GUI()
+	scheme := "http"
+	if guiCfg.UseTLS() {
+		scheme = "https"
+	}
+	port := "8384"
+	if _, p, err := net.SplitHostPort(guiCfg.Address()); err == nil && p != "" {
+		port = p
+	} else if s.listenerAddr != nil {
+		if _, p2, err2 := net.SplitHostPort(s.listenerAddr.String()); err2 == nil && p2 != "" {
+			port = p2
+		}
+	}
+
+	lanURL := ""
+	if r != nil && strings.TrimSpace(r.Host) != "" {
+		lanURL = fmt.Sprintf("%s://%s", scheme, strings.TrimSpace(r.Host))
+	} else if addrs, err := net.InterfaceAddrs(); err == nil {
+		for _, a := range addrs {
+			if ipNet, ok := a.(*net.IPNet); ok && !ipNet.IP.IsLoopback() {
+				if ip4 := ipNet.IP.To4(); ip4 != nil && ip4.IsPrivate() {
+					lanURL = fmt.Sprintf("%s://%s:%s", scheme, ip4.String(), port)
+					break
+				}
+			}
+		}
+	}
+
+	wanURL := ""
+	if st := s.pairingManager().Status(time.Now().UTC()); st.Active {
+		if enriched := s.enrichPairStatus(st); enriched != nil {
+			if hint, ok := enriched["wanHint"].(string); ok && strings.HasPrefix(hint, "http") {
+				wanURL = hint
+			}
+		}
+	}
+
+	certSha := ""
+	if guiCfg.UseTLS() {
+		if pemBytes, err := os.ReadFile(locations.Get(locations.HTTPSCertFile)); err == nil {
+			if block, _ := pem.Decode(pemBytes); block != nil {
+				sum := sha256.Sum256(block.Bytes)
+				certSha = strings.ToUpper(hex.EncodeToString(sum[:]))
+			}
+		}
+	}
+
+	return map[string]any{
+		"lanUrl":        lanURL,
+		"wanUrl":        wanURL,
+		"apiKey":        guiCfg.APIKey,
+		"tlsCertSha256": certSha,
+		"deviceName":    s.localDeviceName(),
+		"deviceID":      s.id.String(),
+	}
+}
+
+func (s *service) getSyncDSMonitorQR(w http.ResponseWriter, r *http.Request) {
+	if isViewerContext(r.Context()) {
+		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required"))
+		return
+	}
+	bundle := s.buildMonitorBundle(r)
+	q := url.Values{}
+	if v, _ := bundle["lanUrl"].(string); v != "" {
+		q.Set("url", v)
+	}
+	if v, _ := bundle["wanUrl"].(string); v != "" {
+		q.Set("fallback", v)
+	}
+	if v, _ := bundle["apiKey"].(string); v != "" {
+		q.Set("key", v)
+	}
+	if v, _ := bundle["tlsCertSha256"].(string); v != "" {
+		q.Set("cert", v)
+	}
+	if v, _ := bundle["deviceName"].(string); v != "" {
+		q.Set("name", v)
+	}
+	qrURI := "syncds://pair?" + q.Encode()
+	bundle["qrUri"] = qrURI
+	bundle["qrImagePath"] = "qr/?text=" + url.QueryEscape(qrURI)
+	sendJSON(w, bundle)
+}
+
+func (s *service) postNoAuthMonitorPair(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+
+	now := time.Now().UTC()
+	if !allowMonitorPairAttempt(r.RemoteAddr, now) {
+		writeJSONError(w, http.StatusTooManyRequests, errors.New("too many pairing attempts; wait 1 minute"))
+		return
+	}
+
+	var req monitorPairRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	pin := strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, req.PIN)
+	if len(pin) != 6 {
+		writeJSONError(w, http.StatusBadRequest, errors.New("pairing PIN must be exactly 6 digits"))
+		return
+	}
+
+	st := s.pairingManager().Status(now)
+	if !st.Active || st.ExpiresAt.Before(now) || st.PIN == "" || subtle.ConstantTimeCompare([]byte(pin), []byte(st.PIN)) != 1 {
+		writeJSONError(w, http.StatusForbidden, errors.New("invalid or expired pairing PIN"))
+		return
+	}
+
+	sendJSON(w, s.buildMonitorBundle(r))
 }

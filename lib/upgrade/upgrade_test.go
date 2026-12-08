@@ -237,7 +237,7 @@ func TestUpgradeVerificationModes(t *testing.T) {
 		wantErr  bool
 	}{
 		{name: "signed_and_checksummed", withSig: true, withSums: true, wantErr: false},
-		{name: "checksum_only_when_unsigned", withSig: false, withSums: true, wantErr: false},
+		{name: "checksum_only_when_unsigned_rejected", withSig: false, withSums: true, wantErr: true},
 		{name: "unsigned_without_checksums_rejected", withSig: false, withSums: false, wantErr: true},
 		{name: "tampered_signature_rejected", withSig: true, tamper: true, withSums: true, wantErr: true},
 		{name: "mismatched_checksum_rejected", withSig: true, withSums: true, badSums: true, wantErr: true},
@@ -572,13 +572,33 @@ func TestVerifyUpgradeCases(t *testing.T) {
 		t.Fatalf("expected forged signature to fail even with shaVerified=true")
 	}
 
-	// 3. Missing signature (nil) + shaVerified=true MUST pass
-	if err := verifyUpgrade(archiveName, writeTemp(t), nil, true); err != nil {
-		t.Fatalf("expected nil sig + shaVerified=true to pass, got %v", err)
+	// 3. Missing signature (nil) + shaVerified=true MUST fail by default
+	t.Setenv("STRELEASE_ALLOW_UNSIGNED", "")
+	if err := verifyUpgrade(archiveName, writeTemp(t), nil, true); err == nil {
+		t.Fatalf("expected nil sig + shaVerified=true to fail without STRELEASE_ALLOW_UNSIGNED=1")
 	}
 
-	// 4. Missing signature (nil) + shaVerified=false MUST fail
+	// 4. Missing signature (nil) + shaVerified=true passes only with STRELEASE_ALLOW_UNSIGNED=1
+	t.Setenv("STRELEASE_ALLOW_UNSIGNED", "1")
+	if err := verifyUpgrade(archiveName, writeTemp(t), nil, true); err != nil {
+		t.Fatalf("expected nil sig + shaVerified=true to pass with STRELEASE_ALLOW_UNSIGNED=1, got %v", err)
+	}
+
+	// 5. Missing signature (nil) + shaVerified=false MUST fail even with STRELEASE_ALLOW_UNSIGNED=1
 	if err := verifyUpgrade(archiveName, writeTemp(t), nil, false); err == nil {
 		t.Fatalf("expected nil sig + shaVerified=false to fail")
+	}
+}
+
+func TestFetchSHA256SumsSSRFAllowlist(t *testing.T) {
+	t.Parallel()
+	for _, badURL := range []string{
+		"http://github.com/Amr603241/Sync-DS/releases/download/v1.0.0/SHA256SUMS",
+		"https://evil.example.com/SHA256SUMS",
+		"http://169.254.169.254/latest/meta-data/",
+	} {
+		if _, err := fetchSHA256Sums(badURL); err == nil {
+			t.Fatalf("expected SSRF/allowlist rejection for %s", badURL)
+		}
 	}
 }

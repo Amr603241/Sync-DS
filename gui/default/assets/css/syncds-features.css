@@ -992,9 +992,15 @@
    ========================================================================== */
 
 .st-topbar {
+    position: relative;
+    z-index: 1030;
     border-bottom: 1px solid var(--st-border-subtle);
     background: var(--st-bg-header);
     backdrop-filter: blur(8px);
+}
+
+.st-topbar .dropdown-menu {
+    z-index: 1050;
 }
 
 .st-topbar-inner {
@@ -1014,7 +1020,19 @@
     min-width: 0;
 }
 
+.st-topbar-start {
+    flex: 1 1 auto;
+}
+
+.st-topbar-start > .navbar-text {
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .st-topbar-end {
+    flex: 0 0 auto;
     flex-wrap: nowrap;
 }
 
@@ -2473,5 +2491,133 @@ body {
 .form-control::placeholder {
     color: var(--st-text-disabled);
     opacity: 1;
+}
+
+/* ==========================================================================
+   Sync DS v6.2 — ForkAwesome Icon Aliases, Typography, Code Blocks & Forms
+   ========================================================================== */
+.fas.fa-project-diagram::before {
+    content: "\f0e8";
+}
+
+.fas.fa-chart-bar::before {
+    content: "\f080";
+}
+
+.fas.fa-clipboard-check::before {
+    content: "\f046";
+}
+
+.fas.fa-stream::before {
+    content: "\f0ca";
+}
+
+.fas.fa-palette::before {
+    content: "\f1fc";
+}
+
+.st-v6-settings-panel h4 {
+    font-size: 17px;
+    font-weight: 700;
+    margin-top: 0;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--st-border-subtle);
+}
+
+.st-v6-settings-panel .row {
+    margin-inline: -8px;
+}
+
+.st-v6-settings-panel .row > [class*="col-"] {
+    padding-inline: 8px;
+}
+
+html[dir="rtl"] body {
+    font-family: var(--st-font-sans);
+    font-size: 14.5px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+}
+
+html[dir="rtl"] h1,
+html[dir="rtl"] h2,
+html[dir="rtl"] h3,
+html[dir="rtl"] h4,
+html[dir="rtl"] h5,
+html[dir="rtl"] .panel-title,
+html[dir="rtl"] .modal-title {
+    font-family: var(--st-font-display);
+    font-weight: 700;
+    letter-spacing: 0;
+}
+
+.st-view-header h2 {
+    font-size: 20px;
+    line-height: 1.35;
+}
+
+.st-view-subtitle {
+    font-size: 13.5px;
+    line-height: 1.55;
+}
+
+.st-persistence-card {
+    padding: 16px 18px;
+}
+
+.st-persistence-card h5 {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+
+.st-code-block,
+.st-persistence-card code.st-ltr-value {
+    display: block;
+    margin-top: 6px;
+    padding: 8px 12px;
+    border-radius: var(--st-radius-sm);
+    border: 1px solid var(--st-border-subtle);
+    font-size: 12.5px;
+    line-height: 1.55;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    text-align: left;
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
+.checkbox label,
+.radio label {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding-inline-start: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    line-height: 1.5;
+}
+
+.checkbox input[type="checkbox"],
+.radio input[type="radio"] {
+    position: static !important;
+    margin: 4px 0 0 0 !important;
+    flex-shrink: 0;
+}
+
+select.form-control,
+select.form-control.input-sm {
+    height: 36px;
+    line-height: 1.4;
+    padding-block: 6px;
+}
+
+.st-topbar .dropdown-menu > li > a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    font-size: 13.5px;
 }
 

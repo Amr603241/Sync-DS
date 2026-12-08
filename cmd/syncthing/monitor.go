@@ -228,6 +228,9 @@ func (c *serveCmd) monitorMain() {
 		}
 
 		slog.Info("Sync DS exited", slogutil.Error(err))
+		if rollbackFailedUpgradeBinary(binary, time.Since(startTime)) {
+			slog.Warn("Rolled back failed upgrade binary to previous .old version")
+		}
 		if alwaysOn {
 			if time.Since(startTime) >= watchdogStableRunThreshold {
 				consecutiveFailures = 0

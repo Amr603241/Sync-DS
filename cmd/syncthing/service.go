@@ -271,3 +271,32 @@ func cleanupOldUpgradeBinaryForPath(exePath string) {
 		_ = os.Remove(match)
 	}
 }
+
+const upgradeHealthGraceWindow = 15 * time.Second
+
+// rollbackFailedUpgradeBinary restores a .old binary if a newly upgraded
+// process crashes within upgradeHealthGraceWindow.
+func rollbackFailedUpgradeBinary(exePath string, runDuration time.Duration) bool {
+	if exePath == "" || runDuration >= upgradeHealthGraceWindow {
+		return false
+	}
+	candidate := exePath + ".old"
+	if _, err := os.Stat(candidate); err != nil {
+		matches, globErr := filepath.Glob(exePath + ".old.*")
+		if globErr != nil || len(matches) == 0 {
+			return false
+		}
+		candidate = matches[len(matches)-1]
+	}
+	failedPath := exePath + ".failed"
+	_ = os.Remove(failedPath)
+	if err := os.Rename(exePath, failedPath); err != nil {
+		return false
+	}
+	if err := os.Rename(candidate, exePath); err != nil {
+		_ = os.Rename(failedPath, exePath)
+		return false
+	}
+	_ = os.Remove(failedPath)
+	return true
+}

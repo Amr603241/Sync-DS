@@ -573,7 +573,8 @@
                 </label>
               </div>
               <p class="help-block" ng-if="tmpPersistence.autoStartCommand">
-                <span translate>Startup command:</span> <code class="ng-binding st-ltr-value">{{ tmpPersistence.autoStartCommand }}</code>
+                <span translate>Startup command:</span>
+                <code class="ng-binding st-ltr-value st-code-block">{{ tmpPersistence.autoStartCommand }}</code>
               </p>
               <div class="checkbox">
                 <label>
@@ -582,7 +583,8 @@
                 </label>
               </div>
               <p class="help-block" ng-if="tmpPersistence.trayCommand">
-                <span translate>Tray startup command:</span> <code class="ng-binding st-ltr-value">{{ tmpPersistence.trayCommand }}</code>
+                <span translate>Tray startup command:</span>
+                <code class="ng-binding st-ltr-value st-code-block">{{ tmpPersistence.trayCommand }}</code>
               </p>
             </div>
           </div>
@@ -622,21 +624,21 @@
             </div>
 
             <div class="form-group" ng-if="daemonStatus.service.installed">
-              <div class="small text-muted" ng-if="daemonStatus.service.binaryPath">
+              <div class="small text-muted" ng-if="daemonStatus.service.binaryPath" style="margin-bottom: 8px;">
                 <span translate>Registered Service Command:</span>
-                <code class="st-ltr-value">{{ daemonStatus.service.binaryPath }}</code>
+                <code class="st-ltr-value st-code-block">{{ daemonStatus.service.binaryPath }}</code>
               </div>
               <div class="small text-muted" ng-if="daemonStatus.service.serviceHome">
                 <span translate>Service Data Directory:</span>
-                <code class="st-ltr-value">{{ daemonStatus.service.serviceHome }}</code>
+                <code class="st-ltr-value st-code-block">{{ daemonStatus.service.serviceHome }}</code>
               </div>
             </div>
 
             <div class="alert alert-warning" ng-if="daemonStatus.service.lastError || daemonStatus.service.repairRecommended">
               <strong translate>Service Diagnostics:</strong>
-              <span ng-if="daemonStatus.service.lastError">{{ daemonStatus.service.lastError }}</span>
-              <span ng-if="!daemonStatus.service.lastError && daemonStatus.service.repairReason">{{ daemonStatus.service.repairReason }}</span>
-              <span class="small text-muted" ng-if="daemonStatus.service.win32ExitCode"> (Win32 Exit {{ daemonStatus.service.win32ExitCode }})</span>
+              <span class="st-ltr-value" dir="ltr" ng-if="daemonStatus.service.lastError">{{ daemonStatus.service.lastError }}</span>
+              <span class="st-ltr-value" dir="ltr" ng-if="!daemonStatus.service.lastError && daemonStatus.service.repairReason">{{ daemonStatus.service.repairReason }}</span>
+              <span class="small text-muted st-ltr-value" dir="ltr" ng-if="daemonStatus.service.win32ExitCode"> (Win32 Exit {{ daemonStatus.service.win32ExitCode }})</span>
             </div>
 
             <div class="form-group">

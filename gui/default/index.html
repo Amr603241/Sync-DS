@@ -19,6 +19,7 @@
   <link href="vendor/bootstrap/css/bootstrap.css" rel="stylesheet"/>
   <link href="vendor/daterangepicker/daterangepicker.css" rel="stylesheet"/>
   <link href="assets/font/raleway.css" rel="stylesheet"/>
+  <link href="assets/font/arabic-fonts.css" rel="stylesheet"/>
   <link href="vendor/fork-awesome/css/fork-awesome.css" rel="stylesheet"/>
   <link href="vendor/fork-awesome/css/v5-compat.css" rel="stylesheet"/>
   <link href="assets/css/tree.css" rel="stylesheet"/>
@@ -2004,12 +2005,7 @@
             <div class="row">
               <div class="col-xs-6 form-group">
                 <label for="pageLabSize" translate>Test Payload (MB)</label>
-                <select id="pageLabSize" class="form-control input-sm st-tabular" ng-model="networkLab.sizeMB">
-                  <option ng-value="4">4 MB</option>
-                  <option ng-value="16">16 MB</option>
-                  <option ng-value="32">32 MB</option>
-                  <option ng-value="64">64 MB</option>
-                </select>
+                <select id="pageLabSize" class="form-control input-sm st-tabular" ng-model="networkLab.sizeMB" ng-options="sz as (sz + ' MB') for sz in [4, 16, 32, 64]"></select>
               </div>
               <div class="col-xs-6 form-group" style="display: flex; align-items: flex-end;">
                 <button type="button" class="btn btn-primary btn-sm btn-block" ng-click="runLabStorageBench()" ng-disabled="networkLab.storageBusy">

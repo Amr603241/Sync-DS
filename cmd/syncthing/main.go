@@ -317,8 +317,6 @@ func (c *serveCmd) Run() error {
 		}
 	}
 
-	cleanupOldUpgradeBinary()
-
 	if isSvc, err := osutil.IsRunningAsWindowsService(); err == nil && isSvc {
 		return runWindowsService(c)
 	}
@@ -574,7 +572,9 @@ func (c *serveCmd) runSyncthingApp(serviceCtx context.Context) svcutil.ExitStatu
 			}
 		} else {
 			slog.Info("Upgraded, should exit now", "newVersion", release.Tag)
-			os.Exit(svcutil.ExitUpgrade.AsInt())
+			_ = lf.Unlock()
+			_ = os.Remove(locations.Get(locations.LockFile))
+			return svcutil.ExitUpgrade
 		}
 	}
 
@@ -647,6 +647,14 @@ func (c *serveCmd) runSyncthingApp(serviceCtx context.Context) svcutil.ExitStatu
 	}
 
 	stopDone := make(chan struct{})
+	go func() {
+		select {
+		case <-time.After(upgradeHealthGraceWindow):
+			cleanupOldUpgradeBinary()
+			syncPlatformInstallVersion(build.Version)
+		case <-stopDone:
+		}
+	}()
 	go func() {
 		select {
 		case <-serviceCtx.Done():

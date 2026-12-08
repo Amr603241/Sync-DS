@@ -25,12 +25,7 @@
           </div>
           <div class="col-sm-3 form-group">
             <label for="labBenchSize" translate>Test Payload (MB)</label>
-            <select id="labBenchSize" class="form-control input-sm st-tabular" ng-model="networkLab.sizeMB">
-              <option ng-value="4">4 MB</option>
-              <option ng-value="16">16 MB</option>
-              <option ng-value="32">32 MB</option>
-              <option ng-value="64">64 MB</option>
-            </select>
+            <select id="labBenchSize" class="form-control input-sm st-tabular" ng-model="networkLab.sizeMB" ng-options="sz as (sz + ' MB') for sz in [4, 16, 32, 64]"></select>
           </div>
           <div class="col-sm-3 form-group" style="display: flex; align-items: flex-end;">
             <button type="button" class="btn btn-primary btn-sm btn-block" ng-click="runLabStorageBench()" ng-disabled="networkLab.storageBusy">

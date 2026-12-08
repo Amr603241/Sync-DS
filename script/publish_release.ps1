@@ -143,7 +143,13 @@ try {
     $sumsPath = Join-Path $stagingDir "SHA256SUMS"
     [System.IO.File]::WriteAllText($sumsPath, ($sumLines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
 
+    Write-Host "==> Signing SHA256SUMS..." -ForegroundColor Cyan
+    go run -tags tools ./script/signrelease.go $sumsPath $resolvedKey
+    Assert-LastExitCode "sign SHA256SUMS"
     $releaseFiles = $archives + $sumsPath
+    if (Test-Path "$sumsPath.asc") {
+        $releaseFiles += "$sumsPath.asc"
+    }
     $prevErrPref = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     gh release view $Version -R $Repo 2>$null | Out-Null

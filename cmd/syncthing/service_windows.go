@@ -19,6 +19,7 @@ import (
 	"golang.org/x/sys/windows/svc/mgr"
 
 	"github.com/syncthing/syncthing/internal/slogutil"
+	"github.com/syncthing/syncthing/lib/installer"
 	"github.com/syncthing/syncthing/lib/locations"
 	"github.com/syncthing/syncthing/lib/osutil"
 	"github.com/syncthing/syncthing/lib/svcutil"
@@ -63,6 +64,10 @@ func (s *syncthingWindowsService) Execute(_ []string, r <-chan svc.ChangeRequest
 					osutil.WriteServiceLastError(dataDir, lines[len(lines)-1].Message)
 				} else {
 					osutil.WriteServiceLastError(dataDir, "Sync DS service exited unexpectedly; inspect syncthing.log for details")
+				}
+				if exePath, exeErr := os.Executable(); exeErr == nil && rollbackFailedUpgradeBinary(exePath, time.Since(startTime)) {
+					slog.Warn("Rolled back failed upgrade binary; restarting Windows service")
+					_ = launchDetachedServiceRestart()
 				}
 			}
 			if shouldAutoRestartService(status) {
@@ -152,4 +157,8 @@ func restartWindowsServiceAfterStop(ctx context.Context, serviceName string) err
 		return fmt.Errorf("start service %q: %w", serviceName, err)
 	}
 	return nil
+}
+
+func syncPlatformInstallVersion(version string) {
+	installer.SyncDisplayVersionIfInstalled(version)
 }

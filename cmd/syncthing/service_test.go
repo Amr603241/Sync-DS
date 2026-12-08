@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/syncthing/syncthing/lib/svcutil"
 )
@@ -84,5 +85,34 @@ func TestCleanupOldUpgradeBinaryForPath(t *testing.T) {
 		if _, err := os.Stat(p); !os.IsNotExist(err) {
 			t.Fatalf("expected %s cleaned up, stat err=%v", p, err)
 		}
+	}
+}
+
+func TestRollbackFailedUpgradeBinary(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "sync-ds.exe")
+	old := bin + ".old"
+
+	if err := os.WriteFile(bin, []byte("broken-new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(old, []byte("healthy-old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if rollbackFailedUpgradeBinary(bin, 20*time.Second) {
+		t.Fatal("did not expect rollback after healthy grace window")
+	}
+
+	if !rollbackFailedUpgradeBinary(bin, 2*time.Second) {
+		t.Fatal("expected rollback when crashing within grace window")
+	}
+	got, err := os.ReadFile(bin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "healthy-old" {
+		t.Fatalf("expected restored healthy-old binary, got %q", string(got))
 	}
 }
