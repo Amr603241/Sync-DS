@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/syncthing/syncthing/lib/security"
 )
@@ -51,23 +52,46 @@ func (s *service) recordAudit(actor, role, action, target, method, outcome, deta
 	}
 }
 
+func parseAuditQueryOptions(r *http.Request) security.AuditQueryOptions {
+	qs := r.URL.Query()
+	opts := security.AuditQueryOptions{
+		Limit:  100,
+		Action: qs.Get("action"),
+		Role:   qs.Get("role"),
+		Query:  qs.Get("q"),
+	}
+	if rawLimit := strings.TrimSpace(qs.Get("limit")); rawLimit != "" {
+		if parsed, err := strconv.Atoi(rawLimit); err == nil && parsed > 0 {
+			if parsed > 1000 {
+				parsed = 1000
+			}
+			opts.Limit = parsed
+		}
+	}
+	if rawFrom := strings.TrimSpace(qs.Get("from")); rawFrom != "" {
+		if t, err := time.Parse(time.RFC3339, rawFrom); err == nil {
+			opts.From = t
+		} else if t, err := time.Parse("2006-01-02", rawFrom); err == nil {
+			opts.From = t
+		}
+	}
+	if rawTo := strings.TrimSpace(qs.Get("to")); rawTo != "" {
+		if t, err := time.Parse(time.RFC3339, rawTo); err == nil {
+			opts.To = t
+		} else if t, err := time.Parse("2006-01-02", rawTo); err == nil {
+			opts.To = t.Add(24*time.Hour - time.Nanosecond)
+		}
+	}
+	return opts
+}
+
 func (s *service) getSyncDSAudit(w http.ResponseWriter, r *http.Request) {
 	al := s.auditTrail()
 	if al == nil {
 		writeJSONError(w, http.StatusInternalServerError, http.ErrAbortHandler)
 		return
 	}
-	limit := 100
-	if rawLimit := strings.TrimSpace(r.URL.Query().Get("limit")); rawLimit != "" {
-		if parsed, err := strconv.Atoi(rawLimit); err == nil && parsed > 0 {
-			if parsed > 1000 {
-				parsed = 1000
-			}
-			limit = parsed
-		}
-	}
-	actionFilter := r.URL.Query().Get("action")
-	res, err := al.List(limit, actionFilter)
+	res, err := al.ListFiltered(parseAuditQueryOptions(r))
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, err)
 		return
@@ -75,10 +99,24 @@ func (s *service) getSyncDSAudit(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, res)
 }
 
-func (s *service) getSyncDSAuditExport(w http.ResponseWriter, _ *http.Request) {
+func (s *service) getSyncDSAuditExport(w http.ResponseWriter, r *http.Request) {
 	al := s.auditTrail()
 	if al == nil {
 		writeJSONError(w, http.StatusInternalServerError, http.ErrAbortHandler)
+		return
+	}
+	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format")))
+	if format == "csv" {
+		opts := parseAuditQueryOptions(r)
+		opts.Limit = 1000
+		bs, err := al.ExportCSV(opts)
+		if err != nil {
+			writeJSONError(w, http.StatusInternalServerError, err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="audit-syncds.csv"`)
+		_, _ = w.Write(bs)
 		return
 	}
 	bs, err := al.ExportJSONL()

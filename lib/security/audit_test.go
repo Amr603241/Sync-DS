@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAuditLogHashChainAndTamperDetection(t *testing.T) {
@@ -112,5 +113,54 @@ func TestMaskSecretsQuotedJSONAndTokens(t *testing.T) {
 		if strings.Contains(got, secret) {
 			t.Fatalf("MaskSecrets leaked %q in %q", secret, got)
 		}
+	}
+}
+
+func TestAuditQueryFilterAndSafeCSVExport(t *testing.T) {
+	dir := t.TempDir()
+	al, err := NewAuditLog(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t1 := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	t2 := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	t3 := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
+
+	if _, err := al.Record(AuditEntry{Timestamp: t1, Actor: "viewer", Role: "viewer", Action: "rbac_denied", Target: "/rest/config", Outcome: "denied", Detail: "=CMD|'/C calc'!A0"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := al.Record(AuditEntry{Timestamp: t2, Actor: "admin", Role: "admin", Action: "unlock", Target: "/rest/noauth/unlock", Outcome: "ok", Detail: "PIN verified"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := al.Record(AuditEntry{Timestamp: t3, Actor: "admin", Role: "admin", Action: "backup_export", Target: "/rest/system/backup/export", Outcome: "ok", Detail: "+formula-test"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Filter by role=admin and query="PIN"
+	res, err := al.ListFiltered(AuditQueryOptions{Limit: 100, Role: "admin", Query: "PIN"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Entries) != 1 || res.Entries[0].Action != "unlock" {
+		t.Fatalf("expected 1 unlock entry, got %+v", res.Entries)
+	}
+
+	// Filter by date range [t2..t3]
+	resDate, err := al.ListFiltered(AuditQueryOptions{Limit: 100, From: t2.Add(-time.Hour), To: t3.Add(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resDate.Entries) != 2 {
+		t.Fatalf("expected 2 entries in date range, got %d", len(resDate.Entries))
+	}
+
+	// CSV export sanitizes formula-injection prefixes (=, +, -, @)
+	csvBytes, err := al.ExportCSV(AuditQueryOptions{Limit: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	csvStr := string(csvBytes)
+	if !strings.Contains(csvStr, "'=CMD") || !strings.Contains(csvStr, "'+formula-test") {
+		t.Fatalf("expected CSV formula cells to be prefixed with single quote, got:\n%s", csvStr)
 	}
 }

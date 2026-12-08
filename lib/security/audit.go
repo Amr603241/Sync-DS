@@ -8,7 +8,9 @@ package security
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/sha256"
+	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -168,8 +170,26 @@ func (l *AuditLog) Record(entry AuditEntry) (AuditEntry, error) {
 	return entry, nil
 }
 
+// AuditQueryOptions filters audit records by action, role, substring query, and date bounds.
+type AuditQueryOptions struct {
+	Limit  int
+	Action string
+	Role   string
+	Query  string
+	From   time.Time
+	To     time.Time
+}
+
 // List returns recent audit entries (newest first) together with full hash-chain verification results.
 func (l *AuditLog) List(limit int, actionFilter string) (AuditListResponse, error) {
+	return l.ListFiltered(AuditQueryOptions{
+		Limit:  limit,
+		Action: actionFilter,
+	})
+}
+
+// ListFiltered returns filtered audit entries (newest first, capped at 1000) with hash-chain verification.
+func (l *AuditLog) ListFiltered(opts AuditQueryOptions) (AuditListResponse, error) {
 	if l == nil {
 		return AuditListResponse{ChainValid: true}, nil
 	}
@@ -181,15 +201,39 @@ func (l *AuditLog) List(limit int, actionFilter string) (AuditListResponse, erro
 		return AuditListResponse{}, err
 	}
 
-	filter := strings.ToLower(strings.TrimSpace(actionFilter))
+	limit := opts.Limit
+	if limit <= 0 {
+		limit = 100
+	} else if limit > 1000 {
+		limit = 1000
+	}
+	actionF := strings.ToLower(strings.TrimSpace(opts.Action))
+	roleF := strings.ToLower(strings.TrimSpace(opts.Role))
+	queryF := strings.ToLower(strings.TrimSpace(opts.Query))
+
 	filtered := make([]AuditEntry, 0, len(entries))
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]
-		if filter != "" && !strings.Contains(strings.ToLower(e.Action), filter) && !strings.Contains(strings.ToLower(e.Outcome), filter) {
+		if actionF != "" && !strings.Contains(strings.ToLower(e.Action), actionF) && !strings.Contains(strings.ToLower(e.Outcome), actionF) {
 			continue
 		}
+		if roleF != "" && strings.ToLower(strings.TrimSpace(e.Role)) != roleF {
+			continue
+		}
+		if !opts.From.IsZero() && e.Timestamp.Before(opts.From) {
+			continue
+		}
+		if !opts.To.IsZero() && e.Timestamp.After(opts.To) {
+			continue
+		}
+		if queryF != "" {
+			hay := strings.ToLower(e.Action + " " + e.Target + " " + e.Detail + " " + e.Actor + " " + e.Outcome + " " + e.Role)
+			if !strings.Contains(hay, queryF) {
+				continue
+			}
+		}
 		filtered = append(filtered, e)
-		if limit > 0 && len(filtered) >= limit {
+		if len(filtered) >= limit {
 			break
 		}
 	}
@@ -201,6 +245,49 @@ func (l *AuditLog) List(limit int, actionFilter string) (AuditListResponse, erro
 		BrokenAtLine:  ver.BrokenAtLine,
 		BrokenReason:  ver.BrokenReason,
 	}, nil
+}
+
+// ExportCSV renders filtered audit entries as formula-injection-safe CSV.
+func (l *AuditLog) ExportCSV(opts AuditQueryOptions) ([]byte, error) {
+	if opts.Limit <= 0 {
+		opts.Limit = 1000
+	}
+	res, err := l.ListFiltered(opts)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	w := csv.NewWriter(&buf)
+	_ = w.Write([]string{"timestamp", "actor", "role", "action", "method", "target", "outcome", "detail", "entryHash"})
+	for _, e := range res.Entries {
+		_ = w.Write([]string{
+			sanitizeCSVCell(e.Timestamp.UTC().Format(time.RFC3339)),
+			sanitizeCSVCell(e.Actor),
+			sanitizeCSVCell(e.Role),
+			sanitizeCSVCell(e.Action),
+			sanitizeCSVCell(e.Method),
+			sanitizeCSVCell(e.Target),
+			sanitizeCSVCell(e.Outcome),
+			sanitizeCSVCell(e.Detail),
+			sanitizeCSVCell(e.EntryHash),
+		})
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func sanitizeCSVCell(v string) string {
+	trimmed := strings.TrimLeft(v, " ")
+	if trimmed != "" {
+		switch trimmed[0] {
+		case '=', '+', '-', '@', '\t', '\r':
+			return "'" + v
+		}
+	}
+	return v
 }
 
 // ExportJSONL reads the raw audit-syncds.jsonl file for download.

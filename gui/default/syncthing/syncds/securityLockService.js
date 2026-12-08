@@ -33,9 +33,13 @@ angular.module('syncthing.syncds')
                 });
             },
 
-            getAuditTrail: function (limit, action) {
+            getAuditTrail: function (limit, action, extra) {
                 var params = { limit: limit || 100 };
                 if (action) { params.action = action; }
+                if (extra && extra.role) { params.role = extra.role; }
+                if (extra && extra.query) { params.q = extra.query; }
+                if (extra && extra.from) { params.from = extra.from; }
+                if (extra && extra.to) { params.to = extra.to; }
                 return $http.get(urlbase + '/syncds/audit', { params: params }).then(function (resp) {
                     return resp.data || { entries: [], chainValid: true };
                 });

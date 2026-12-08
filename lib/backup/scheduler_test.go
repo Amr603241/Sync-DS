@@ -121,4 +121,14 @@ func TestScheduledBackup6hAndDefaultDirFallback(t *testing.T) {
 	if !strings.HasPrefix(res.LastFile, fallbackBase) {
 		t.Fatalf("expected backup written inside %q, got %q", fallbackBase, res.LastFile)
 	}
+
+	// Simulate >2x interval elapsed -> Overdue becomes true
+	sched.mu.Lock()
+	sched.memState.LastRunAt = time.Now().UTC().Add(-13 * time.Hour) // > 2 * 6h
+	sched.loadedMem = true
+	sched.mu.Unlock()
+	overdueSt := sched.Status()
+	if !overdueSt.Overdue || overdueSt.OverdueHours < 1 {
+		t.Fatalf("expected Overdue=true when >2x interval elapsed, got %+v", overdueSt)
+	}
 }

@@ -219,3 +219,58 @@ func TestDispatcherBlocksSSRFTelegramLeakAndCRLF(t *testing.T) {
 		t.Fatal("expected email CRLF / loopback SMTP to be rejected")
 	}
 }
+
+func TestAlertFormattingAndGranularEvents(t *testing.T) {
+	evt := AlertEvent{
+		Type:      "file_conflict",
+		Severity:  "warning",
+		Title:     "Conflict <detected>",
+		Message:   "budget.xlsx conflicted on Cairo-PC",
+		FolderID:  "work",
+		DeviceID:  "ABC1234",
+		Timestamp: time.Date(2026, 12, 8, 9, 30, 0, 0, time.UTC),
+	}
+
+	tgHTML, parseMode := FormatTelegramMessage(evt, "html")
+	if parseMode != "HTML" || !strings.Contains(tgHTML, "&lt;detected&gt;") || !strings.Contains(tgHTML, "<b>") {
+		t.Fatalf("unexpected Telegram HTML format: mode=%q text=%q", parseMode, tgHTML)
+	}
+
+	tgMD, mdMode := FormatTelegramMessage(evt, "markdown")
+	if mdMode != "Markdown" || !strings.Contains(tgMD, "*[WARNING]") {
+		t.Fatalf("unexpected Telegram Markdown format: mode=%q text=%q", mdMode, tgMD)
+	}
+
+	ct, emailHTML := FormatEmailBody(evt, "html")
+	if !strings.Contains(ct, "text/html") || !strings.Contains(emailHTML, "&lt;detected&gt;") || !strings.Contains(emailHTML, "<div") {
+		t.Fatalf("unexpected Email HTML body: ct=%q body=%q", ct, emailHTML)
+	}
+
+	// Granular event filter: file_conflict allowed, disk_low skipped
+	disp, err := NewDispatcher(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	disp.nowFn = func() time.Time { return evt.Timestamp }
+	var sent int
+	disp.sendMailFn = func(_, _, _, _ string, _ []string, _ []byte) error {
+		sent++
+		return nil
+	}
+	if err := disp.UpdateConfig(AlertsConfig{
+		Enabled: true,
+		Events:  []string{"file_conflict", "backup_overdue"},
+		Email:   EmailConfig{Enabled: true, SMTPHost: "smtp.example.com", From: "a@b.com", To: "c@d.com", Format: "html"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	r1 := disp.Notify(context.Background(), evt, false)
+	if !r1.AnySent() || sent != 1 {
+		t.Fatalf("expected file_conflict alert sent, got %+v sent=%d", r1, sent)
+	}
+	r2 := disp.Notify(context.Background(), AlertEvent{Type: "disk_low", Severity: "warning", Title: "Disk", Message: "Low"}, false)
+	if r2.AnySent() || sent != 1 {
+		t.Fatalf("expected disk_low to be filtered out, got %+v sent=%d", r2, sent)
+	}
+}

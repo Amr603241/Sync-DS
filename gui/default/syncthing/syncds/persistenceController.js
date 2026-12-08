@@ -14,12 +14,27 @@ angular.module('syncthing.syncds')
         $scope.bwScheduleDraft = { name: 'Work Hours', startHHMM: '08:00', endHHMM: '17:00', maxSendKbps: 2048, maxRecvKbps: 5120 };
         $scope.bwScheduleState = { busy: false, message: '', error: '' };
         $scope.backupScheduleStatus = null;
+        $scope.alertEventOptions = [
+            { id: 'device_disconnected', label: 'Device Disconnected' },
+            { id: 'file_conflict', label: 'File Conflict Detected' },
+            { id: 'backup_completed', label: 'Backup Completed' },
+            { id: 'backup_overdue', label: 'Auto-Backup Overdue' },
+            { id: 'disk_low', label: 'Low Disk Space' }
+        ];
+        $scope.alertsEventMap = {
+            device_disconnected: true,
+            file_conflict: true,
+            backup_completed: true,
+            backup_overdue: true,
+            disk_low: true
+        };
         $scope.alertsForm = {
             enabled: false,
             cooldownMinutes: 15,
-            telegram: { enabled: false, botToken: '', chatId: '' },
+            events: ['device_disconnected', 'file_conflict', 'backup_completed', 'backup_overdue', 'disk_low'],
+            telegram: { enabled: false, botToken: '', chatId: '', format: 'markdown' },
             webhook: { enabled: false, url: '', hmacSecret: '' },
-            email: { enabled: false, smtpHost: '', smtpPort: 587, username: '', password: '', from: '', to: '' }
+            email: { enabled: false, smtpHost: '', smtpPort: 587, username: '', password: '', from: '', to: '', format: 'html' }
         };
         $scope.alertsState = { busy: false, message: '', error: '' };
 
@@ -75,9 +90,12 @@ angular.module('syncthing.syncds')
             return SyncDSPersistenceService.getAlertsConfig().then(function (data) {
                 if (data) {
                     $scope.alertsForm = angular.extend({}, $scope.alertsForm, data);
-                    $scope.alertsForm.telegram = angular.extend({ enabled: false, botToken: '', chatId: '' }, data.telegram);
+                    $scope.alertsForm.telegram = angular.extend({ enabled: false, botToken: '', chatId: '', format: 'markdown' }, data.telegram);
                     $scope.alertsForm.webhook = angular.extend({ enabled: false, url: '', hmacSecret: '' }, data.webhook);
-                    $scope.alertsForm.email = angular.extend({ enabled: false, smtpHost: '', smtpPort: 587, username: '', password: '', from: '', to: '' }, data.email);
+                    $scope.alertsForm.email = angular.extend({ enabled: false, smtpHost: '', smtpPort: 587, username: '', password: '', from: '', to: '', format: 'html' }, data.email);
+                    var evList = Array.isArray(data.events) && data.events.length > 0 ? data.events : $scope.alertEventOptions.map(function (o) { return o.id; });
+                    $scope.alertsEventMap = {};
+                    evList.forEach(function (k) { $scope.alertsEventMap[k] = true; });
                 }
             }, function () {});
         };
@@ -86,6 +104,11 @@ angular.module('syncthing.syncds')
             $scope.alertsState.busy = true;
             $scope.alertsState.message = '';
             $scope.alertsState.error = '';
+            var selectedEvents = [];
+            angular.forEach($scope.alertsEventMap, function (checked, id) {
+                if (checked) { selectedEvents.push(id); }
+            });
+            $scope.alertsForm.events = selectedEvents;
             SyncDSPersistenceService.saveAlertsConfig($scope.alertsForm).then(function (saved) {
                 if (saved) {
                     $scope.alertsForm = saved;

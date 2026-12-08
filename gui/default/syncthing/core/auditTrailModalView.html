@@ -16,9 +16,31 @@
         <span class="label label-danger" ng-if="auditState.loaded && !auditState.chainValid">
           <span class="fas fa-exclamation-triangle" aria-hidden="true"></span>&nbsp;<span translate>Chain Tamper Detected</span> (#<span class="st-tabular">{{auditState.brokenAtLine}}</span>)
         </span>
-        <a class="btn btn-xs btn-default" href="/rest/syncds/audit/export" download="audit-syncds.jsonl">
+        <a class="btn btn-xs btn-default" ng-href="{{ auditExportURL('csv') }}" download="audit-syncds.csv">
+          <span class="fas fa-file-csv" aria-hidden="true"></span>&nbsp;<span translate>Export CSV</span>
+        </a>
+        <a class="btn btn-xs btn-default" ng-href="{{ auditExportURL('jsonl') }}" download="audit-syncds.jsonl">
           <span class="fas fa-download" aria-hidden="true"></span>&nbsp;<span translate>Export JSONL</span>
         </a>
+      </div>
+    </div>
+
+    <div class="row" style="margin-bottom: 10px;">
+      <div class="col-sm-4 form-group" style="margin-bottom: 6px;">
+        <input type="text" class="form-control input-sm" ng-model="auditState.query" ng-model-options="{ debounce: 250 }" ng-change="refreshAuditTrail()" placeholder="{{'Search action, target, or detail…' | translate}}" />
+      </div>
+      <div class="col-sm-2 form-group" style="margin-bottom: 6px;">
+        <select class="form-control input-sm" ng-model="auditState.role" ng-change="refreshAuditTrail()">
+          <option value="" translate>All Roles</option>
+          <option value="admin" translate>Admin</option>
+          <option value="viewer" translate>Viewer</option>
+        </select>
+      </div>
+      <div class="col-sm-3 form-group" style="margin-bottom: 6px;">
+        <input type="date" class="form-control input-sm st-ltr-value" ng-model="auditState.from" ng-change="refreshAuditTrail()" aria-label="{{'From Date' | translate}}" />
+      </div>
+      <div class="col-sm-3 form-group" style="margin-bottom: 6px;">
+        <input type="date" class="form-control input-sm st-ltr-value" ng-model="auditState.to" ng-change="refreshAuditTrail()" aria-label="{{'To Date' | translate}}" />
       </div>
     </div>
 

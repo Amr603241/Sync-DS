@@ -279,16 +279,26 @@
               </div>
             </div>
             <div class="row" ng-if="alertsForm.telegram.enabled">
-              <div class="col-md-6">
+              <div class="col-md-4">
                 <div class="form-group">
                   <label for="TelegramBotToken" translate>Telegram Bot Token</label>
                   <input id="TelegramBotToken" class="form-control st-ltr-value" type="password" autocomplete="off" ng-model="alertsForm.telegram.botToken" placeholder="123456:ABC…" />
                 </div>
               </div>
-              <div class="col-md-6">
+              <div class="col-md-4">
                 <div class="form-group">
                   <label for="TelegramChatID" translate>Telegram Chat ID</label>
                   <input id="TelegramChatID" class="form-control st-ltr-value" type="text" autocomplete="off" ng-model="alertsForm.telegram.chatId" placeholder="-1001234567890" />
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-group">
+                  <label for="TelegramFormat" translate>Message Format</label>
+                  <select id="TelegramFormat" class="form-control" ng-model="alertsForm.telegram.format">
+                    <option value="markdown">Markdown</option>
+                    <option value="html">HTML</option>
+                    <option value="plain" translate>Plain Text</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -345,6 +355,24 @@
                   <label for="AlertSMTPPass" translate>SMTP Password</label>
                   <input id="AlertSMTPPass" class="form-control st-ltr-value" type="password" autocomplete="off" ng-model="alertsForm.email.password" />
                 </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label for="AlertEmailFormat" translate>Email Template</label>
+                  <select id="AlertEmailFormat" class="form-control" ng-model="alertsForm.email.format">
+                    <option value="html" translate>Rich HTML Card</option>
+                    <option value="plain" translate>Plain Text</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="form-group" ng-if="alertsForm.enabled">
+              <label translate>Trigger Alert On Events</label>
+              <div class="st-quick-share-grid">
+                <label class="st-quick-share-pill" ng-repeat="ev in alertEventOptions track by ev.id">
+                  <input type="checkbox" ng-model="alertsEventMap[ev.id]" />
+                  <span>{{ ev.label | translate }}</span>
+                </label>
               </div>
             </div>
             <div class="st-backup-toolbar">
@@ -864,7 +892,7 @@
 
             <div class="st-backup-actions">
               <button type="button" class="btn btn-sm btn-default" ng-disabled="backupState.busy || !backupRestore.dataBase64" ng-click="inspectBackupBundle()">
-                <span class="fas fa-check-circle" aria-hidden="true"></span>&nbsp;<span translate>Verify Backup</span>
+                <span class="fas fa-eye" aria-hidden="true"></span>&nbsp;<span translate>Dry-Run Preview &amp; Verify</span>
               </button>
               <button type="button" class="btn btn-sm btn-warning" ng-if="!backupRestore.confirmArmed" ng-disabled="backupState.busy || !backupRestore.dataBase64" ng-click="backupRestore.confirmArmed = true">
                 <span class="fas fa-exclamation-triangle" aria-hidden="true"></span>&nbsp;<span translate>Restore &amp; Restart</span>
@@ -880,11 +908,13 @@
             </div>
 
             <div class="alert alert-info st-backup-preview" ng-if="backupRestore.preview" aria-live="polite">
-              <strong><span class="fas fa-check" aria-hidden="true"></span>&nbsp;<span translate>Backup Verified</span></strong>
-              <ul class="list-unstyled st-backup-preview-list">
+              <strong><span class="fas fa-check" aria-hidden="true"></span>&nbsp;<span translate>Dry-Run Preview: Backup Verified</span></strong>
+              <ul class="list-unstyled st-backup-preview-list st-tabular">
                 <li><span translate>Device ID:</span> <code class="st-ltr-value">{{ backupRestore.preview.deviceID }}</code></li>
                 <li><span translate>Created:</span> <span class="st-ltr-value">{{ backupRestore.preview.createdAt | date:"yyyy-MM-dd HH:mm:ss" }}</span></li>
+                <li ng-if="backupRestore.preview.syncthingVersion"><span translate>Version:</span> <code class="st-ltr-value">{{ backupRestore.preview.syncthingVersion }}</code></li>
                 <li><span translate>Encrypted:</span> {{ backupRestore.preview.encrypted ? ('Yes' | translate) : ('No' | translate) }}</li>
+                <li><span translate>HTTPS Certificate:</span> {{ backupRestore.preview.includesHttps ? ('Yes' | translate) : ('No' | translate) }}</li>
                 <li><span translate>Files:</span> <code class="st-ltr-value">{{ backupRestore.preview.files.join(', ') }}</code></li>
               </ul>
             </div>

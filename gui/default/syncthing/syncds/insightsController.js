@@ -34,7 +34,7 @@ angular.module('syncthing.syncds')
             forgotError: ''
         };
         $scope.quickLockForm = { currentPin: '', newPin: '', viewerPin: '', busy: false, message: '', error: '' };
-        $scope.auditState = { loading: false, loaded: false, entries: [], chainValid: true, verifiedCount: 0, brokenAtLine: 0, brokenReason: '', filter: '', error: '' };
+        $scope.auditState = { loading: false, loaded: false, entries: [], chainValid: true, verifiedCount: 0, brokenAtLine: 0, brokenReason: '', filter: '', role: '', query: '', from: '', to: '', error: '' };
         $scope.e2eeWizard = { generatedKey: '', strength: 'none', appliedCount: 0 };
         $scope.conflictsState = { loading: false, items: [], truncated: false, folderFilter: '', busyKey: '', error: '', message: '' };
         $scope.analyticsState = { loading: false, days: 14, data: null, bars: [], error: '' };
@@ -197,7 +197,7 @@ angular.module('syncthing.syncds')
                 }
             }
             if ($scope.upgradeInfo && ($scope.upgradeInfo.newer || $scope.upgradeInfo.majorNewer)) { count += 1; }
-            if ($scope.backupScheduleStatus && $scope.backupScheduleStatus.lastError) { count += 1; }
+            if ($scope.backupScheduleStatus && ($scope.backupScheduleStatus.lastError || $scope.backupScheduleStatus.overdue)) { count += 1; }
             if ($scope.errorList) { count += $scope.errorList().length; }
             return count;
         };
@@ -235,8 +235,15 @@ angular.module('syncthing.syncds')
         $scope.refreshAuditTrail = function (filter) {
             $scope.auditState.loading = true;
             $scope.auditState.error = '';
-            $scope.auditState.filter = filter || '';
-            return SyncDSSecurityService.getAuditTrail(100, $scope.auditState.filter).then(function (res) {
+            if (filter !== undefined) {
+                $scope.auditState.filter = filter || '';
+            }
+            return SyncDSSecurityService.getAuditTrail(100, $scope.auditState.filter, {
+                role: $scope.auditState.role,
+                query: $scope.auditState.query,
+                from: $scope.auditState.from,
+                to: $scope.auditState.to
+            }).then(function (res) {
                 $scope.auditState.loaded = true;
                 $scope.auditState.entries = res.entries || [];
                 $scope.auditState.chainValid = res.chainValid !== false;
@@ -248,6 +255,16 @@ angular.module('syncthing.syncds')
             }).finally(function () {
                 $scope.auditState.loading = false;
             });
+        };
+
+        $scope.auditExportURL = function (format) {
+            var q = ['format=' + encodeURIComponent(format || 'jsonl')];
+            if ($scope.auditState.filter) { q.push('action=' + encodeURIComponent($scope.auditState.filter)); }
+            if ($scope.auditState.role) { q.push('role=' + encodeURIComponent($scope.auditState.role)); }
+            if ($scope.auditState.query) { q.push('q=' + encodeURIComponent($scope.auditState.query)); }
+            if ($scope.auditState.from) { q.push('from=' + encodeURIComponent($scope.auditState.from)); }
+            if ($scope.auditState.to) { q.push('to=' + encodeURIComponent($scope.auditState.to)); }
+            return 'rest/syncds/audit/export?' + q.join('&');
         };
 
         $scope.applyStrongE2EEKey = function () {

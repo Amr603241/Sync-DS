@@ -1,4 +1,4 @@
-<modal id="commandPalette" status="default" icon="fas fa-search" heading="{{'Quick Command & Search (Ctrl+K)' | translate}}" large="no" close="yes">
+<modal id="commandPalette" status="default" icon="fas fa-search" heading="{{'Quick Command & Search (Ctrl+K)' | translate}}" large="yes" close="yes">
   <div class="modal-body st-cmd-palette-body">
     <div class="input-group">
       <span class="input-group-addon"><span class="fas fa-search" aria-hidden="true"></span></span>
@@ -8,10 +8,18 @@
              ng-model="commandPalette.query"
              ng-change="updateCommandPaletteResults()"
              ng-keydown="onCommandPaletteKeyDown($event)"
-             placeholder="{{'Search folders, devices, conflicts, or actions…' | translate}}"
+             placeholder="{{'Try folders: devices: conflicts: actions: or search…' | translate}}"
              aria-label="{{'Search folders, devices, conflicts, or actions…' | translate}}"
              autocomplete="off"
              spellcheck="false" />
+    </div>
+
+    <div class="st-filter-chips" style="margin: 8px 0;" role="group" aria-label="{{'Filter search scope' | translate}}">
+      <button type="button" class="btn btn-xs st-chip" ng-class="commandPalette.scopeFilter === 'all' ? 'btn-primary' : 'btn-default'" ng-click="setCommandPaletteScope('all')"><span translate>All</span> <small class="text-muted st-ltr-value">Alt+1</small></button>
+      <button type="button" class="btn btn-xs st-chip" ng-class="commandPalette.scopeFilter === 'folders' ? 'btn-primary' : 'btn-default'" ng-click="setCommandPaletteScope('folders')"><span translate>Folders</span> <small class="text-muted st-ltr-value">Alt+2</small></button>
+      <button type="button" class="btn btn-xs st-chip" ng-class="commandPalette.scopeFilter === 'devices' ? 'btn-primary' : 'btn-default'" ng-click="setCommandPaletteScope('devices')"><span translate>Devices</span> <small class="text-muted st-ltr-value">Alt+3</small></button>
+      <button type="button" class="btn btn-xs st-chip" ng-class="commandPalette.scopeFilter === 'conflicts' ? 'btn-primary' : 'btn-default'" ng-click="setCommandPaletteScope('conflicts')"><span translate>Conflicts</span> <small class="text-muted st-ltr-value">Alt+4</small></button>
+      <button type="button" class="btn btn-xs st-chip" ng-class="commandPalette.scopeFilter === 'actions' ? 'btn-primary' : 'btn-default'" ng-click="setCommandPaletteScope('actions')"><span translate>Actions</span> <small class="text-muted st-ltr-value">Alt+5</small></button>
     </div>
 
     <div class="st-cmd-list" role="listbox" aria-label="{{'Search Results' | translate}}">
@@ -37,9 +45,23 @@
         No matching folders, devices, or commands found.
       </div>
     </div>
+
+    <div class="st-persistence-card" ng-if="selectedPaletteItem()" style="margin-top: 10px;">
+      <div class="st-toolbar-row">
+        <div style="min-width: 0; flex: 1 1 auto;">
+          <span class="{{selectedPaletteItem().icon}}" aria-hidden="true"></span>&nbsp;
+          <strong>{{selectedPaletteItem().title}}</strong>
+          <span class="label label-default" style="margin-inline-start: 6px;">{{selectedPaletteItem().category}}</span>
+          <div class="small text-muted st-ltr-value st-path-break" ng-if="selectedPaletteItem().subtitle">{{selectedPaletteItem().subtitle}}</div>
+        </div>
+        <button type="button" class="btn btn-xs btn-primary" ng-click="runPaletteItem(selectedPaletteItem())">
+          <span translate>Run</span> <small class="st-ltr-value">Enter</small>
+        </button>
+      </div>
+    </div>
   </div>
   <div class="modal-footer st-cmd-footer">
-    <span class="text-muted small st-ltr-value">↑↓ Navigate &middot; Enter Run &middot; Esc Close</span>
+    <span class="text-muted small st-ltr-value">↑↓ Navigate &middot; Enter Run &middot; Alt+1..5 Filter &middot; Esc Close</span>
     <button type="button" class="btn btn-default btn-sm" data-dismiss="modal" translate>Close</button>
   </div>
 </modal>

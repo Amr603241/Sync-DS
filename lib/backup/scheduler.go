@@ -44,6 +44,8 @@ type ScheduleStatus struct {
 	LastFile         string    `json:"lastFile,omitempty"`
 	LastError        string    `json:"lastError,omitempty"`
 	LastEncrypted    bool      `json:"lastEncrypted"`
+	Overdue          bool      `json:"overdue"`
+	OverdueHours     int       `json:"overdueHours,omitempty"`
 }
 
 var defaultScheduledBackupDirFn = func(paths ConfigPaths) string {
@@ -187,11 +189,18 @@ func (s *Scheduler) Status() ScheduleStatus {
 	}
 
 	var nextRun time.Time
+	overdue := false
+	overdueHours := 0
 	if opts.ScheduledBackupEnabled && targetDir != "" {
 		if st.LastRunAt.IsZero() {
 			nextRun = time.Now().UTC()
 		} else {
 			nextRun = st.LastRunAt.Add(dur)
+			elapsed := time.Since(st.LastRunAt)
+			if elapsed >= 2*dur {
+				overdue = true
+				overdueHours = int(elapsed.Hours())
+			}
 		}
 	}
 
@@ -207,6 +216,8 @@ func (s *Scheduler) Status() ScheduleStatus {
 		LastFile:         st.LastFile,
 		LastError:        st.LastError,
 		LastEncrypted:    st.LastEncrypted,
+		Overdue:          overdue,
+		OverdueHours:     overdueHours,
 	}
 }
 

@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net"
 	"net/http"
@@ -45,6 +46,7 @@ type TelegramConfig struct {
 	Enabled  bool   `json:"enabled"`
 	BotToken string `json:"botToken,omitempty"`
 	ChatID   string `json:"chatId,omitempty"`
+	Format   string `json:"format,omitempty"` // "plain", "markdown", "html"
 }
 
 // WebhookConfig defines HTTP POST webhook delivery with optional HMAC-SHA256 signing.
@@ -63,6 +65,7 @@ type EmailConfig struct {
 	Password string `json:"password,omitempty"`
 	From     string `json:"from,omitempty"`
 	To       string `json:"to,omitempty"`
+	Format   string `json:"format,omitempty"` // "plain", "html"
 }
 
 // AlertsConfig stores multi-channel alert settings and deduplication cooldown.
@@ -349,15 +352,76 @@ func containsEvent(list []string, target string) bool {
 	return false
 }
 
+// FormatTelegramMessage renders evt according to format ("plain", "markdown", or "html").
+func FormatTelegramMessage(evt AlertEvent, format string) (text string, parseMode string) {
+	sev := strings.ToUpper(strings.TrimSpace(evt.Severity))
+	if sev == "" {
+		sev = "INFO"
+	}
+	meta := ""
+	if evt.FolderID != "" {
+		meta += " | Folder: " + evt.FolderID
+	}
+	if evt.DeviceID != "" {
+		meta += " | Device: " + evt.DeviceID
+	}
+	switch strings.ToLower(strings.TrimSpace(format)) {
+	case "html":
+		body := fmt.Sprintf("<b>[%s] %s</b>\n%s",
+			html.EscapeString(sev), html.EscapeString(evt.Title), html.EscapeString(evt.Message))
+		if meta != "" {
+			body += "\n<code>" + html.EscapeString(strings.TrimPrefix(meta, " | ")) + "</code>"
+		}
+		return body, "HTML"
+	case "markdown":
+		body := fmt.Sprintf("*[%s] %s*\n%s", sev, evt.Title, evt.Message)
+		if meta != "" {
+			body += "\n`" + strings.TrimPrefix(meta, " | ") + "`"
+		}
+		return body, "Markdown"
+	default:
+		body := fmt.Sprintf("[%s] %s\n%s", sev, evt.Title, evt.Message)
+		if meta != "" {
+			body += "\n" + strings.TrimPrefix(meta, " | ")
+		}
+		return body, ""
+	}
+}
+
+// FormatEmailBody renders evt as text/plain or XSS-escaped text/html.
+func FormatEmailBody(evt AlertEvent, format string) (contentType string, body string) {
+	sev := strings.ToUpper(strings.TrimSpace(evt.Severity))
+	if sev == "" {
+		sev = "INFO"
+	}
+	ts := evt.Timestamp.Format(time.RFC3339)
+	if strings.ToLower(strings.TrimSpace(format)) == "html" {
+		body = fmt.Sprintf(
+			`<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;border:1px solid #e2e8f0;border-radius:10px;padding:16px;background:#ffffff;color:#0f172a;">`+
+				`<div style="font-size:12px;font-weight:700;color:#2563eb;margin-bottom:6px;">SYNC DS &middot; %s</div>`+
+				`<h3 style="margin:0 0 8px;">%s</h3>`+
+				`<p style="margin:0 0 12px;line-height:1.5;">%s</p>`+
+				`<div style="font-size:12px;color:#64748b;">Time: %s</div>`+
+				`</div>`,
+			html.EscapeString(sev), html.EscapeString(evt.Title), html.EscapeString(evt.Message), html.EscapeString(ts))
+		return "text/html; charset=UTF-8", body
+	}
+	return "text/plain; charset=UTF-8", fmt.Sprintf("%s\r\nTime: %s\r\n", evt.Message, ts)
+}
+
 func (d *Dispatcher) sendTelegram(ctx context.Context, cfg TelegramConfig, evt AlertEvent) error {
 	if !isValidTelegramBotToken(cfg.BotToken) {
 		return errors.New("invalid Telegram bot token")
 	}
-	text := fmt.Sprintf("[%s] %s\n%s", strings.ToUpper(evt.Severity), evt.Title, evt.Message)
-	bodyBytes, _ := json.Marshal(map[string]any{
+	text, parseMode := FormatTelegramMessage(evt, cfg.Format)
+	payload := map[string]any{
 		"chat_id": cfg.ChatID,
 		"text":    text,
-	})
+	}
+	if parseMode != "" {
+		payload["parse_mode"] = parseMode
+	}
+	bodyBytes, _ := json.Marshal(payload)
 	endpoint := strings.TrimRight(d.telegramAPIBase, "/") + "/bot" + cfg.BotToken + "/sendMessage"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
@@ -426,8 +490,9 @@ func (d *Dispatcher) sendEmail(cfg EmailConfig, evt AlertEvent) error {
 	if len(cleanTo) == 0 {
 		return errors.New("no valid email recipients")
 	}
-	msg := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: [Sync DS %s] %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\nTime: %s\r\n",
-		cfg.From, strings.Join(cleanTo, ", "), strings.ToUpper(evt.Severity), evt.Title, evt.Message, evt.Timestamp.Format(time.RFC3339))
+	ct, body := FormatEmailBody(evt, cfg.Format)
+	msg := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: [Sync DS %s] %s\r\nMIME-Version: 1.0\r\nContent-Type: %s\r\n\r\n%s",
+		cfg.From, strings.Join(cleanTo, ", "), strings.ToUpper(evt.Severity), evt.Title, ct, body)
 	return d.sendMailFn(addr, cfg.Username, cfg.Password, cfg.From, cleanTo, []byte(msg))
 }
 

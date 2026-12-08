@@ -149,13 +149,25 @@ angular.module('syncthing.syncds')
         $scope.updateCommandPaletteResults = function () {
             $scope.commandPalette.filtered = SyncDSCommandPaletteService.filterItems(
                 $scope.commandPalette.all || [],
-                $scope.commandPalette.query
+                $scope.commandPalette.query,
+                $scope.commandPalette.scopeFilter || 'all'
             );
             $scope.commandPalette.selectedIndex = 0;
         };
 
+        $scope.setCommandPaletteScope = function (scopeKey) {
+            $scope.commandPalette.scopeFilter = scopeKey || 'all';
+            $scope.updateCommandPaletteResults();
+        };
+
+        $scope.selectedPaletteItem = function () {
+            var list = ($scope.commandPalette && $scope.commandPalette.filtered) || [];
+            return list[$scope.commandPalette.selectedIndex] || null;
+        };
+
         $scope.openCommandPalette = function () {
             $scope.commandPalette.query = '';
+            $scope.commandPalette.scopeFilter = 'all';
             $scope.commandPalette.all = SyncDSCommandPaletteService.buildItems($scope);
             $scope.updateCommandPaletteResults();
             syncdsHost.showModal('#commandPalette');
@@ -194,6 +206,10 @@ angular.module('syncthing.syncds')
             } else if ($event.key === 'Escape') {
                 $event.preventDefault();
                 syncdsHost.hideModal('#commandPalette');
+            } else if ($event.altKey && ['1', '2', '3', '4', '5'].indexOf($event.key) !== -1) {
+                $event.preventDefault();
+                var map = { '1': 'all', '2': 'folders', '3': 'devices', '4': 'conflicts', '5': 'actions' };
+                $scope.setCommandPaletteScope(map[$event.key]);
             }
         };
 

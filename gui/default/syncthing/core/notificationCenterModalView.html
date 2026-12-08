@@ -38,6 +38,15 @@
           <span translate>Settings</span>
         </button>
       </div>
+      <div class="st-notif-item" ng-if="backupScheduleStatus.overdue && !backupScheduleStatus.lastError">
+        <div class="text-warning">
+          <strong translate>Scheduled auto-backup is overdue</strong>
+          <span class="st-ltr-value text-muted" ng-if="backupScheduleStatus.overdueHours">({{ backupScheduleStatus.overdueHours }}h)</span>
+        </div>
+        <button type="button" class="btn btn-xs btn-warning" ng-if="quickLock.role !== 'viewer'" ng-click="runScheduledBackupNow()">
+          <span class="fas fa-play" aria-hidden="true"></span>&nbsp;<span translate>Run Scheduled Backup Now</span>
+        </button>
+      </div>
       <div class="st-notif-item" ng-if="!backupScheduleStatus.lastError && backupScheduleStatus.lastRunAt">
         <div>
           <span class="text-success" translate>Last scheduled backup completed</span>
