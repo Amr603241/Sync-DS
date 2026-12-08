@@ -53,9 +53,9 @@ func main() {
 		}
 		return
 	}
-	if strings.HasSuffix(strings.ToLower(archivePath), ".exe") {
+	if strings.HasSuffix(strings.ToLower(archivePath), ".exe") || filepath.Base(archivePath) == "SHA256SUMS" {
 		if err := signDetached(archivePath, privKeyPEM); err != nil {
-			log.Fatalf("sign exe %s: %v", archivePath, err)
+			log.Fatalf("sign %s: %v", archivePath, err)
 		}
 		return
 	}
