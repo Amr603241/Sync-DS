@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/syncthing/syncthing/lib/config"
+	"github.com/syncthing/syncthing/lib/events"
 	"github.com/syncthing/syncthing/lib/protocol"
 )
 
@@ -42,7 +43,8 @@ func newTestShareService(t *testing.T) (*service, string) {
 		Path: folderDir,
 	}
 	cfg.Folders = append(cfg.Folders, fcfg)
-	wrapper := config.Wrap(filepath.Join(dir, "config.xml"), cfg, devID, nil)
+	wrapper := config.Wrap(filepath.Join(dir, "config.xml"), cfg, devID, events.NoopLogger)
+	go wrapper.Serve(t.Context())
 	return &service{cfg: wrapper}, folderDir
 }
 

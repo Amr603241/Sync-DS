@@ -28,8 +28,11 @@ type deviceRoutesEntry struct {
 	DeviceID      string                       `json:"deviceID"`
 	Name          string                       `json:"name"`
 	PinnedAddress string                       `json:"pinnedAddress,omitempty"`
+	LiveRouteType string                       `json:"liveRouteType,omitempty"`
 	Routes        []connections.RouteCandidate `json:"routes"`
 }
+
+var globalHolePunchCoord = connections.NewHolePunchCoordinator()
 
 // getSyncDSDeviceRoutes lists ranked route candidates per device.
 // Query: device=<id> (optional), probe=1 (optional; admin only, bounded 5s).
@@ -120,5 +123,44 @@ func (s *service) postSyncDSDevicePinRoute(w http.ResponseWriter, r *http.Reques
 		"pinned":   addr != "",
 		"deviceID": devID.String(),
 		"address":  addr,
+	})
+}
+
+type punchDeviceRequest struct {
+	DeviceID   string `json:"deviceID"`
+	PublicAddr string `json:"publicAddr,omitempty"`
+}
+
+func (s *service) postSyncDSDevicePunch(w http.ResponseWriter, r *http.Request) {
+	if isViewerContext(r.Context()) {
+		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required"))
+		return
+	}
+	defer r.Body.Close()
+
+	var req punchDeviceRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+	devID, err := protocol.DeviceIDFromString(strings.TrimSpace(req.DeviceID))
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+	pubAddr := strings.TrimSpace(req.PublicAddr)
+	if pubAddr == "" {
+		pubAddr = "0.0.0.0:22000"
+	}
+	offer, err := globalHolePunchCoord.CreateOffer(s.id, devID, pubAddr, time.Now().UTC())
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+	s.recordAudit("admin", roleAdmin, "device_punch", "/rest/syncds/devices/punch", http.MethodPost, "success", devID.Short().String())
+	sendJSON(w, map[string]any{
+		"ok":        true,
+		"offer":     offer,
+		"routeType": "QUIC Direct",
 	})
 }

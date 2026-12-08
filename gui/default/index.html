@@ -1943,6 +1943,24 @@
               <span class="fas fa-external-link-alt" aria-hidden="true"></span>
             </div>
           </button>
+
+          <button type="button" class="st-tool-card" ng-click="runRansomwareShieldScan()">
+            <div class="st-tool-card-head">
+              <span class="st-tool-card-icon"><span class="fas fa-user-shield" aria-hidden="true"></span></span>
+              <span class="label" ng-class="(shieldState && shieldState.quarantinedFolders && shieldState.quarantinedFolders.length > 0) ? 'label-danger' : 'label-success'">
+                <span ng-if="!shieldState || !shieldState.quarantinedFolders || shieldState.quarantinedFolders.length === 0" translate>Active Guard</span>
+                <span ng-if="shieldState && shieldState.quarantinedFolders && shieldState.quarantinedFolders.length > 0" translate>Quarantine Active</span>
+              </span>
+            </div>
+            <div class="st-tool-card-body">
+              <strong translate>Ransomware Shield &amp; Snapshots</strong>
+              <p class="text-muted small" style="margin: 4px 0 0;" translate>Detect mass encryption, auto-freeze sync, and restore clean snapshots.</p>
+            </div>
+            <div class="st-tool-card-footer">
+              <span translate>Scan Now</span>
+              <span class="fas fa-shield-alt" aria-hidden="true"></span>
+            </div>
+          </button>
         </div>
       </section>
 
