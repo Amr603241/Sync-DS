@@ -107,6 +107,29 @@
           </div>
         </div>
       </div>
+
+      <div class="st-persistence-card" style="margin-top: 12px;">
+        <div class="row">
+          <div class="col-sm-7">
+            <strong translate>Pair Mobile App (1-Scan QR)</strong>
+            <p class="small text-muted" translate>Scan this QR code in Sync DS Monitor on Android to connect automatically with LAN, Tunnel, API Key, and TLS Pin.</p>
+            <div class="small text-muted st-ltr-value" ng-if="monitorQrState.lanUrl" style="margin-bottom: 8px;">{{monitorQrState.lanUrl}}</div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-primary btn-sm" ng-click="copyMonitorQrUri()" ng-disabled="!monitorQrState.qrUri">
+                <span class="fas fa-copy" aria-hidden="true"></span>&nbsp;<span translate>Copy Mobile Pair Link</span>
+              </button>
+              <button type="button" class="btn btn-default btn-sm" ng-click="refreshMonitorQR()" ng-disabled="monitorQrState.loading">
+                <span class="fas fa-sync" aria-hidden="true"></span>&nbsp;<span translate>Refresh</span>
+              </button>
+            </div>
+            <p class="help-block text-success" ng-if="monitorQrState.copied" translate>Mobile pairing link copied!</p>
+            <p class="help-block text-danger" ng-if="monitorQrState.error">{{monitorQrState.error}}</p>
+          </div>
+          <div class="col-sm-5 text-center">
+            <img ng-if="monitorQrState.qrImagePath" class="img-thumbnail" ng-src="{{monitorQrState.qrImagePath}}" alt="Mobile Pair QR" style="max-width: 150px;" />
+          </div>
+        </div>
+      </div>
     </div>
   </div>
   <div class="modal-footer">

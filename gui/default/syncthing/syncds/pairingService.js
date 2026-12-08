@@ -85,12 +85,50 @@ angular.module('syncthing.syncds')
         };
 
         $scope.pairModalTab = 'pin';
+        $scope.monitorQrState = {
+            loading: false,
+            qrUri: '',
+            qrImagePath: '',
+            lanUrl: '',
+            copied: false,
+            error: ''
+        };
+
+        $scope.refreshMonitorQR = function () {
+            $scope.monitorQrState.loading = true;
+            $scope.monitorQrState.error = '';
+            $http.get('rest/syncds/monitor/qr').then(function (resp) {
+                var d = resp.data || {};
+                $scope.monitorQrState.loading = false;
+                $scope.monitorQrState.qrUri = d.qrUri || '';
+                $scope.monitorQrState.qrImagePath = d.qrImagePath || '';
+                $scope.monitorQrState.lanUrl = d.lanUrl || '';
+            }, function (err) {
+                $scope.monitorQrState.loading = false;
+                $scope.monitorQrState.error = extractHttpErrorMessage(err);
+            });
+        };
+
+        $scope.copyMonitorQrUri = function () {
+            if (!$scope.monitorQrState.qrUri) {
+                return;
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText($scope.monitorQrState.qrUri).then(function () {
+                    $timeout(function () {
+                        $scope.monitorQrState.copied = true;
+                    });
+                });
+            }
+        };
 
         $scope.openUnifiedPairingModal = function (tab) {
             $scope.pairModalTab = tab || 'pin';
+            $scope.monitorQrState.copied = false;
             if (typeof $scope.refreshLocalInvite === 'function') {
                 $scope.refreshLocalInvite();
             }
+            $scope.refreshMonitorQR();
             $('#unifiedPairingModal').modal('show');
         };
 
@@ -118,6 +156,7 @@ angular.module('syncthing.syncds')
                 if ($scope.quickPinState.active) {
                     tickPinCountdown();
                 }
+                $scope.refreshMonitorQR();
             }, function (err) {
                 $scope.quickPinState.busy = false;
                 $scope.quickPinState.error = extractHttpErrorMessage(err);
