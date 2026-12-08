@@ -104,10 +104,20 @@ angular.module('syncthing.syncds')
                 });
             },
 
-            openLocalFolder: function (folderId) {
+            verifyVaultPIN: function (folderId, pin) {
+                return $http.post(urlbase + '/syncds/vault/verify-pin', {
+                    folder: folderId || '',
+                    pin: pin || ''
+                }).then(function (resp) {
+                    return resp.data || {};
+                });
+            },
+
+            openLocalFolder: function (folderId, vaultToken) {
+                var headers = vaultToken ? { 'X-SyncDS-Vault-Token': vaultToken } : undefined;
                 return $http.post(urlbase + '/syncds/folder/open', {
                     folderId: folderId
-                }).then(function (resp) {
+                }, headers ? { headers: headers } : undefined).then(function (resp) {
                     return resp.data || {};
                 });
             },

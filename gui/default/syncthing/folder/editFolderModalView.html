@@ -594,6 +594,38 @@
             </div>
           </div>
 
+          <div class="st-persistence-card" style="margin-bottom: 12px;">
+            <div class="st-toolbar-row" style="margin-bottom: 6px;">
+              <strong><span class="fas fa-filter text-primary" aria-hidden="true"></span>&nbsp;<span translate>Smart File Routing &amp; Size/Age Filter</span></strong>
+              <button type="button" class="btn btn-default btn-xs" ng-click="archiveOldFolderFiles(currentFolder)" ng-disabled="!currentFolder.archiveOlderThanDays || currentFolder.archiveOlderThanDays <= 0 || folderArchiveBusy || editingFolderNew()">
+                <span class="fas fa-archive" aria-hidden="true"></span>&nbsp;<span translate>Archive Old Files Now</span>
+              </button>
+            </div>
+            <div class="row">
+              <div class="col-sm-6 form-group">
+                <label for="maxFileSizeMB" translate>Max File Size Threshold (MB, 0 = unlimited)</label>
+                <input id="maxFileSizeMB" type="number" min="0" class="form-control input-sm st-ltr-value st-tabular" ng-model="currentFolder.maxFileSizeMB" placeholder="0" />
+                <p class="help-block" translate>Flags files exceeding this size in diagnostics without deleting or blocking sync.</p>
+              </div>
+              <div class="col-sm-6 form-group">
+                <label for="archiveOlderThanDays" translate>Auto-Archive Age (Days, 0 = disabled)</label>
+                <input id="archiveOlderThanDays" type="number" min="0" class="form-control input-sm st-ltr-value st-tabular" ng-model="currentFolder.archiveOlderThanDays" placeholder="0" />
+                <p class="help-block" translate>Safely moves older files into .starchive/YYYY-MM-DD/ instead of deleting them.</p>
+              </div>
+            </div>
+            <p class="help-block text-success" ng-if="folderArchiveResult && !folderArchiveResult.error">
+              <span translate translate-value-count="{{folderArchiveResult.archivedFiles}}" translate-value-dir="{{folderArchiveResult.archiveDir}}">Archived {%count%} file(s) to {%dir%}.</span>
+            </p>
+            <p class="help-block text-danger" ng-if="folderArchiveResult && folderArchiveResult.error">
+              {{folderArchiveResult.error}}
+            </p>
+            <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--st-border-subtle, #e2e8f0);">
+              <label style="margin: 0;">
+                <input type="checkbox" ng-model="currentFolder.sensitiveVault" /> <span class="fas fa-lock text-warning" aria-hidden="true"></span>&nbsp;<span translate>Sensitive Folder Vault Guard (require Admin PIN to open or restore versions)</span>
+              </label>
+            </div>
+          </div>
+
           <div class="row" ng-if="currentFolder.syncXattrs || currentFolder.sendXattrs">
             <div class="col-md-12">
               <p>

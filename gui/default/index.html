@@ -951,7 +951,9 @@
                       <span ng-if="folder.type == 'receiveencrypted'" class="fas fa-lock"></span>
                     </div>
                     <div class="st-entity-titles">
-                      <h4 class="st-entity-title" tooltip data-original-title="{{folder.label.length != 0 ? folder.id : ''}}">{{folder.label.length != 0 ? folder.label : folder.id}}</h4>
+                      <h4 class="st-entity-title" tooltip data-original-title="{{folder.label.length != 0 ? folder.id : ''}}">{{folder.label.length != 0 ? folder.label : folder.id}}
+                        <span class="label label-warning" ng-if="folder.sensitiveVault" style="margin-inline-start: 4px; font-size: 10px;"><span class="fas fa-lock" aria-hidden="true"></span>&nbsp;<span translate>Vault</span></span>
+                      </h4>
                       <div class="st-entity-sub st-ltr-value" tooltip data-original-title="{{folder.path}}">{{folder.path}}</div>
                     </div>
                   </div>
@@ -1784,6 +1786,21 @@
             </div>
           </button>
 
+          <button type="button" class="st-tool-card" ng-click="openNetworkLab()">
+            <div class="st-tool-card-head">
+              <span class="st-tool-card-icon"><span class="fas fa-flask" aria-hidden="true"></span></span>
+              <span class="label label-info" translate>Lab</span>
+            </div>
+            <div class="st-tool-card-body">
+              <strong translate>Network &amp; Storage Lab</strong>
+              <p class="text-muted small" style="margin: 4px 0 0;" translate>Disk throughput bench, ports &amp; fleet digest</p>
+            </div>
+            <div class="st-tool-card-footer">
+              <span translate>Open Tool</span>
+              <span class="fas fa-external-link-alt" aria-hidden="true"></span>
+            </div>
+          </button>
+
           <button type="button" class="st-tool-card" ng-click="showSettings('#settings-backup')">
             <div class="st-tool-card-head">
               <span class="st-tool-card-icon"><span class="fas fa-archive" aria-hidden="true"></span></span>
@@ -1980,6 +1997,7 @@
   <ng-include src="'syncthing/core/benchmarkModalView.html'"></ng-include>
   <ng-include src="'syncthing/syncds/folderPickerModalView.html'"></ng-include>
   <ng-include src="'syncthing/syncds/bundlesModalView.html'"></ng-include>
+  <ng-include src="'syncthing/syncds/networkLabModalView.html'"></ng-include>
   <ng-include src="'syncthing/core/quickLockOverlayView.html'"></ng-include>
   <ng-include src="'syncthing/folder/conflictManagerModalView.html'"></ng-include>
   <ng-include src="'syncthing/folder/versionTimelineModalView.html'"></ng-include>
@@ -2052,6 +2070,7 @@
   <script type="text/javascript" src="syncthing/syncds/pairingService.js"></script>
   <script type="text/javascript" src="syncthing/folder/versionTimelineController.js"></script>
   <script type="text/javascript" src="syncthing/syncds/healthAndNotesController.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/networkLabController.js"></script>
   <script type="text/javascript" src="syncthing/core/syncthingController.js"></script>
   <script type="text/javascript" src="syncthing/core/tooltipDirective.js"></script>
   <script type="text/javascript" src="syncthing/core/lazyCollapseDirective.js"></script>

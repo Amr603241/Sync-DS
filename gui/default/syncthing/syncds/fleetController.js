@@ -86,7 +86,24 @@ angular.module('syncthing.syncds')
             };
             SyncDSInsightsService.openLocalFolder(folder.id).then(function () {
                 setToast($translate.instant('Folder opened'));
-            }, function () {
+            }, function (err) {
+                if (err && err.data && err.data.error === 'vault_pin_required') {
+                    var pin = $window.prompt($translate.instant('Enter Admin PIN to unlock this sensitive vault folder:'));
+                    if (!pin) {
+                        setToast($translate.instant('Vault PIN required'));
+                        return;
+                    }
+                    SyncDSInsightsService.verifyVaultPIN(folder.id, pin).then(function (vResp) {
+                        if (vResp && vResp.vaultToken) {
+                            return SyncDSInsightsService.openLocalFolder(folder.id, vResp.vaultToken).then(function () {
+                                setToast($translate.instant('Folder opened'));
+                            });
+                        }
+                    }, function () {
+                        setToast($translate.instant('Incorrect Admin PIN'));
+                    });
+                    return;
+                }
                 if (folder.path) {
                     Promise.resolve(copyTextFallback(folder.path)).then(function () {
                         $scope.$applyAsync(function () {

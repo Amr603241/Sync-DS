@@ -1,0 +1,162 @@
+<modal id="networkLabModal" status="info" icon="fas fa-flask" heading="{{'Network & Storage Lab' | translate}}" large="yes" closeable="yes">
+  <div class="modal-body">
+    <div class="st-segmented-tabs" role="tablist" style="margin-bottom: 14px;">
+      <button type="button" class="st-seg-tab" ng-class="{'is-active': networkLab.tab === 'storage'}" ng-click="networkLab.tab = 'storage'">
+        <span class="fas fa-hdd" aria-hidden="true"></span>&nbsp;<span translate>Storage Bench</span>
+      </button>
+      <button type="button" class="st-seg-tab" ng-class="{'is-active': networkLab.tab === 'ports'}" ng-click="networkLab.tab = 'ports'">
+        <span class="fas fa-network-wired" aria-hidden="true"></span>&nbsp;<span translate>Ports &amp; P2P</span>
+      </button>
+      <button type="button" class="st-seg-tab" ng-class="{'is-active': networkLab.tab === 'digest'}" ng-click="networkLab.tab = 'digest'">
+        <span class="fas fa-file-alt" aria-hidden="true"></span>&nbsp;<span translate>Fleet Digest</span>
+      </button>
+    </div>
+
+    <!-- Storage Bench Tab -->
+    <div ng-if="networkLab.tab === 'storage'">
+      <div class="st-persistence-card">
+        <div class="row">
+          <div class="col-sm-6 form-group">
+            <label for="labBenchFolder" translate>Target Folder</label>
+            <select id="labBenchFolder" class="form-control input-sm" ng-model="networkLab.folder">
+              <option value="" translate>Default Config Storage</option>
+              <option ng-repeat="f in config.folders track by f.id" value="{{f.id}}">{{f.label || f.id}}</option>
+            </select>
+          </div>
+          <div class="col-sm-3 form-group">
+            <label for="labBenchSize" translate>Test Payload (MB)</label>
+            <select id="labBenchSize" class="form-control input-sm st-tabular" ng-model="networkLab.sizeMB">
+              <option ng-value="4">4 MB</option>
+              <option ng-value="16">16 MB</option>
+              <option ng-value="32">32 MB</option>
+              <option ng-value="64">64 MB</option>
+            </select>
+          </div>
+          <div class="col-sm-3 form-group" style="display: flex; align-items: flex-end;">
+            <button type="button" class="btn btn-primary btn-sm btn-block" ng-click="runLabStorageBench()" ng-disabled="networkLab.storageBusy">
+              <span class="fas fa-tachometer-alt" aria-hidden="true"></span>&nbsp;<span translate>Run Benchmark</span>
+            </button>
+          </div>
+        </div>
+        <p class="help-block text-danger" ng-if="networkLab.storageError">{{networkLab.storageError}}</p>
+      </div>
+
+      <div class="st-persistence-card" style="margin-top: 12px;" ng-if="networkLab.storageResult">
+        <div class="row">
+          <div class="col-xs-6 col-sm-3">
+            <div class="text-muted small" translate>Storage Class</div>
+            <strong class="st-ltr-value">{{networkLab.storageResult.storageClass || 'unknown'}}</strong>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <div class="text-muted small" translate>Sequential Write</div>
+            <strong class="st-tabular text-primary">{{networkLab.storageResult.writeMBps | number:1}} MB/s</strong>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <div class="text-muted small" translate>Sequential Read</div>
+            <strong class="st-tabular text-success">{{networkLab.storageResult.readMBps | number:1}} MB/s</strong>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <div class="text-muted small" translate>Payload</div>
+            <strong class="st-tabular">{{networkLab.storageResult.sizeMB}} MB</strong>
+          </div>
+        </div>
+        <div class="text-muted small st-ltr-value" style="margin-top: 8px; word-break: break-all;">
+          {{networkLab.storageResult.path}}
+        </div>
+      </div>
+    </div>
+
+    <!-- Ports & P2P Tab -->
+    <div ng-if="networkLab.tab === 'ports'">
+      <div class="st-persistence-card">
+        <div class="st-toolbar-row" style="margin-bottom: 10px;">
+          <strong translate>Listener &amp; Port Diagnostics</strong>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-default btn-xs" ng-click="refreshLabPorts()" ng-disabled="networkLab.portsBusy">
+              <span class="fas fa-sync" aria-hidden="true"></span>&nbsp;<span translate>Refresh</span>
+            </button>
+            <button type="button" class="btn btn-primary btn-xs" ng-click="$dismiss(); openBenchmarkModal()">
+              <span class="fas fa-tachometer-alt" aria-hidden="true"></span>&nbsp;<span translate>P2P Speed Test</span>
+            </button>
+          </div>
+        </div>
+        <div ng-if="networkLab.portsState" class="table-responsive">
+          <table class="table table-condensed table-striped">
+            <thead>
+              <tr>
+                <th translate>Service</th>
+                <th translate>Address</th>
+                <th translate>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr ng-repeat="p in (networkLab.portsState.checks || []) track by $index">
+                <td>{{p.name || p.service}}</td>
+                <td class="st-ltr-value st-tabular">{{p.address || p.port}}</td>
+                <td>
+                  <span class="label" ng-class="p.ok || p.healthy ? 'label-success' : 'label-warning'">
+                    {{(p.ok || p.healthy) ? ('OK' | translate) : ('Issue' | translate)}}
+                  </span>
+                </td>
+              </tr>
+              <tr ng-if="!networkLab.portsState.checks || networkLab.portsState.checks.length === 0">
+                <td colspan="3" class="text-muted" translate>All listeners verified.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fleet Digest Tab -->
+    <div ng-if="networkLab.tab === 'digest'">
+      <div class="st-persistence-card">
+        <div class="st-toolbar-row" style="margin-bottom: 10px;">
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-xs" ng-class="networkLab.digestPeriod === 'daily' ? 'btn-primary' : 'btn-default'" ng-click="loadFleetDigest('daily')">
+              <span translate>Daily</span>
+            </button>
+            <button type="button" class="btn btn-xs" ng-class="networkLab.digestPeriod === 'weekly' ? 'btn-primary' : 'btn-default'" ng-click="loadFleetDigest('weekly')">
+              <span translate>Weekly</span>
+            </button>
+          </div>
+          <button type="button" class="btn btn-success btn-xs" ng-click="sendFleetDigest()" ng-disabled="networkLab.digestSendBusy">
+            <span class="fas fa-paper-plane" aria-hidden="true"></span>&nbsp;<span translate>Send Digest Now</span>
+          </button>
+        </div>
+
+        <div ng-if="networkLab.digest" class="row" style="margin-bottom: 8px;">
+          <div class="col-xs-6 col-sm-3">
+            <div class="text-muted small" translate>Folders</div>
+            <strong class="st-tabular">{{networkLab.digest.folderCount}}</strong>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <div class="text-muted small" translate>Out of Sync</div>
+            <strong class="st-tabular">{{networkLab.digest.outOfSyncFolders}}</strong>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <div class="text-muted small" translate>Online Devices</div>
+            <strong class="st-tabular">{{networkLab.digest.onlineDevices}} / {{networkLab.digest.deviceCount}}</strong>
+          </div>
+          <div class="col-xs-6 col-sm-3">
+            <div class="text-muted small" translate>Recent Alerts</div>
+            <strong class="st-tabular">{{networkLab.digest.recentAlertCount}}</strong>
+          </div>
+        </div>
+        <p class="small text-muted st-ltr-value" ng-if="networkLab.digest">{{networkLab.digest.summary}}</p>
+        <p class="help-block text-success" ng-if="networkLab.digestSendResult && networkLab.digestSendResult.sent" translate>
+          Fleet digest dispatched to configured alert channels.
+        </p>
+        <p class="help-block text-info" ng-if="networkLab.digestSendResult && !networkLab.digestSendResult.sent" translate>
+          Digest generated (configure Telegram, Email, or Webhook in Settings to deliver remotely).
+        </p>
+        <p class="help-block text-danger" ng-if="networkLab.digestError">{{networkLab.digestError}}</p>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+      <span class="fas fa-times" aria-hidden="true"></span>&nbsp;<span translate>Close</span>
+    </button>
+  </div>
+</modal>

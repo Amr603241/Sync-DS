@@ -409,6 +409,9 @@ func (s *service) postSyncDSFolderOpen(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotFound, fmt.Errorf("folder %q not found", folderID))
 		return
 	}
+	if !s.requireVaultUnlock(w, r, folderID) {
+		return
+	}
 	cleanDir, err := validateOpenableLocalDir(folderCfg.Path)
 	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, err)

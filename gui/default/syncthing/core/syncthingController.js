@@ -3090,6 +3090,26 @@ angular.module('syncthing.core')
             }
         };
 
+        $scope.archiveOldFolderFiles = function (folder) {
+            if (!folder || !folder.id || $scope.folderArchiveBusy) {
+                return;
+            }
+            $scope.folderArchiveBusy = true;
+            $scope.folderArchiveResult = null;
+            $http.post(urlbase + '/syncds/folder/archive-old', {
+                folder: folder.id,
+                olderThanDays: Number(folder.archiveOlderThanDays || 0),
+            }).then(function (resp) {
+                $scope.folderArchiveBusy = false;
+                $scope.folderArchiveResult = resp.data || { archivedFiles: 0 };
+            }, function (err) {
+                $scope.folderArchiveBusy = false;
+                $scope.folderArchiveResult = {
+                    error: (err && err.data) ? String(err.data) : 'Archive failed',
+                };
+            });
+        };
+
         $scope.saveFolder = function () {
             if ($scope.currentFolder._editing == "new-ignores") {
                 // On modal being hidden without clicking save, the defaults will be saved.
@@ -4345,6 +4365,7 @@ angular.module('syncthing.core')
         $controller('SyncDSPairingCtrl', { $scope: $scope });
         $controller('VersionTimelineCtrl', { $scope: $scope });
         $controller('SyncDSHealthNotesCtrl', { $scope: $scope });
+        $controller('SyncDSNetworkLabController', { $scope: $scope });
     })
     .directive('shareTemplate', function (SyncDSSecurityService) {
         return {

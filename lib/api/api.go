@@ -112,6 +112,7 @@ type service struct {
 	snapshotMgr     *backup.SnapshotManager
 	backupScheduler *backup.Scheduler
 	lockMgr         *quickLockManager
+	vaultTokenMgr   *vaultTokenManager
 	pairingMgr      *backup.PairingManager
 	deviceCerts     []tls.Certificate
 	auditLog        *security.AuditLog
@@ -1807,7 +1808,11 @@ func (s *service) postFolderVersionsRestore(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	ferr, err := s.model.RestoreFolderVersions(qs.Get("folder"), versions)
+	folder := qs.Get("folder")
+	if !s.requireVaultUnlock(w, r, folder) {
+		return
+	}
+	ferr, err := s.model.RestoreFolderVersions(folder, versions)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

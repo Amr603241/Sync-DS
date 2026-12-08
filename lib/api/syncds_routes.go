@@ -41,6 +41,7 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/versions/compare", s.getSyncDSVersionsCompare)   // [folder, file, versionTime]
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/health/score", s.getSyncDSHealthScore)           // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/notes", s.getSyncDSNotes)                        // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/reports/digest", s.getSyncDSReportsDigest)       // [period]
 	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/lock", s.getNoAuthLockStatus)                    // -
 
 	// POST handlers
@@ -59,10 +60,12 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/bandwidth-schedule", s.postSystemBandwidthProfile)         // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/lock", s.postSystemLock)                                   // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/lock/pin", s.postSystemLockPIN)                            // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/vault/verify-pin", s.postSyncDSVaultVerifyPIN)             // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/conflicts/resolve", s.postSystemConflictsResolve)          // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/ports/resolve-gui", s.postSyncDSPortsResolveGUI)           // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/storage/prune", s.postSyncDSStoragePrune)                  // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/folder/open", s.postSyncDSFolderOpen)                    // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/folder/archive-old", s.postSyncDSFolderArchiveOld)       // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/alerts", s.postSyncDSAlerts)                               // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/alerts/test", s.postSyncDSAlertsTest)                      // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/pair/pin", s.postSyncDSPairPIN)                            // -
@@ -77,6 +80,8 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/diagnostics/auto-fix", s.postSyncDSDiagnosticsAutoFix)     // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/health/fix-all", s.postSyncDSHealthFixAll)                 // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/notes/send", s.postSyncDSNotesSend)                      // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/reports/digest/send", s.postSyncDSReportsDigestSend)     // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/lab/storage-bench", s.postSyncDSLabStorageBench)         // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/folders/override-schedule", s.postSyncDSFolderOverrideSchedule) // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock", s.postNoAuthUnlock)                               // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock/reset-pin", s.postNoAuthUnlockResetPIN)             // -

@@ -89,6 +89,9 @@ type FolderConfiguration struct {
 	BlockIndexing           bool                        `json:"blockIndexing" xml:"blockIndexing" default:"true"`
 	AutoTunePuller          bool                        `json:"autoTunePuller" xml:"autoTunePuller"`
 	BlockSizePreset         string                      `json:"blockSizePreset,omitempty" xml:"blockSizePreset,omitempty"`
+	MaxFileSizeMB           int                         `json:"maxFileSizeMB,omitempty" xml:"maxFileSizeMB,attr,omitempty"`
+	ArchiveOlderThanDays    int                         `json:"archiveOlderThanDays,omitempty" xml:"archiveOlderThanDays,attr,omitempty"`
+	SensitiveVault          bool                        `json:"sensitiveVault,omitempty" xml:"sensitiveVault,attr,omitempty"`
 	SyncSchedule            SyncScheduleConfig          `json:"syncSchedule" xml:"syncSchedule,omitempty"`
 	XattrFilter             XattrFilter                 `json:"xattrFilter" xml:"xattrFilter"`
 	// Legacy deprecated
