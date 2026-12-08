@@ -163,3 +163,33 @@ func TestPairingEndpointsAndMutualExchange(t *testing.T) {
 		t.Fatalf("DELETE /rest/syncds/pair/pin status=%d", recDel.Code)
 	}
 }
+
+func TestMonitorBundleIncludesWanUrlAndInviteToken(t *testing.T) {
+	t.Setenv("SYNCDS_TUNNEL_URL", "https://my-node.trycloudflare.com/")
+	s, _ := newTestShareService(t)
+	req := httptest.NewRequest(http.MethodGet, "/rest/syncds/monitor/qr", nil)
+	rec := httptest.NewRecorder()
+	s.getSyncDSMonitorQR(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /rest/syncds/monitor/qr status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	var out struct {
+		LanURL      string `json:"lanUrl"`
+		WanURL      string `json:"wanUrl"`
+		InviteToken string `json:"inviteToken"`
+		QRURI       string `json:"qrUri"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.WanURL != "https://my-node.trycloudflare.com" {
+		t.Fatalf("expected wanUrl from tunnel env, got %q", out.WanURL)
+	}
+	if len(out.InviteToken) < 10 || out.InviteToken[:7] != "STINV1:" {
+		t.Fatalf("expected STINV1: inviteToken, got %q", out.InviteToken)
+	}
+	if out.QRURI == "" {
+		t.Fatal("expected non-empty qrUri")
+	}
+}

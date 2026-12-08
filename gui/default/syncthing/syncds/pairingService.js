@@ -90,7 +90,10 @@ angular.module('syncthing.syncds')
             qrUri: '',
             qrImagePath: '',
             lanUrl: '',
+            wanUrl: '',
+            inviteToken: '',
             copied: false,
+            copiedInvite: false,
             error: ''
         };
 
@@ -103,10 +106,25 @@ angular.module('syncthing.syncds')
                 $scope.monitorQrState.qrUri = d.qrUri || '';
                 $scope.monitorQrState.qrImagePath = d.qrImagePath || '';
                 $scope.monitorQrState.lanUrl = d.lanUrl || '';
+                $scope.monitorQrState.wanUrl = d.wanUrl || '';
+                $scope.monitorQrState.inviteToken = d.inviteToken || '';
             }, function (err) {
                 $scope.monitorQrState.loading = false;
                 $scope.monitorQrState.error = extractHttpErrorMessage(err);
             });
+        };
+
+        $scope.copyMonitorInviteToken = function () {
+            if (!$scope.monitorQrState.inviteToken) {
+                return;
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText($scope.monitorQrState.inviteToken).then(function () {
+                    $timeout(function () {
+                        $scope.monitorQrState.copiedInvite = true;
+                    });
+                });
+            }
         };
 
         $scope.copyMonitorQrUri = function () {
@@ -125,6 +143,7 @@ angular.module('syncthing.syncds')
         $scope.openUnifiedPairingModal = function (tab) {
             $scope.pairModalTab = tab || 'pin';
             $scope.monitorQrState.copied = false;
+            $scope.monitorQrState.copiedInvite = false;
             if (typeof $scope.refreshLocalInvite === 'function') {
                 $scope.refreshLocalInvite();
             }

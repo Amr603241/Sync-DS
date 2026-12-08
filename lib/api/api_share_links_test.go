@@ -8,6 +8,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -44,7 +45,16 @@ func newTestShareService(t *testing.T) (*service, string) {
 	}
 	cfg.Folders = append(cfg.Folders, fcfg)
 	wrapper := config.Wrap(filepath.Join(dir, "config.xml"), cfg, devID, events.NoopLogger)
-	go wrapper.Serve(t.Context())
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		wrapper.Serve(ctx)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
 	return &service{cfg: wrapper}, folderDir
 }
 

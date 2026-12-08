@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
@@ -502,6 +503,89 @@ func allowMonitorPairAttempt(remoteAddr string, now time.Time) bool {
 	return true
 }
 
+func isLoopbackHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if idx := strings.LastIndex(h, ":"); idx > 0 && !strings.Contains(h, "]") {
+		h = h[:idx]
+	}
+	h = strings.Trim(h, "[]")
+	return h == "localhost" || h == "127.0.0.1" || h == "::1" || h == ""
+}
+
+func resolveMonitorEndpoints(r *http.Request, scheme, port string, externalAddrs []string) (string, string) {
+	var lanURL, wanURL string
+	var primaryLanIP, easyTierIP string
+
+	if addrs, err := net.InterfaceAddrs(); err == nil {
+		for _, a := range addrs {
+			ipNet, ok := a.(*net.IPNet)
+			if !ok || ipNet.IP.IsLoopback() {
+				continue
+			}
+			ip4 := ipNet.IP.To4()
+			if ip4 == nil || !ip4.IsPrivate() {
+				continue
+			}
+			s := ip4.String()
+			if strings.HasPrefix(s, "10.") {
+				if easyTierIP == "" {
+					easyTierIP = s
+				}
+			} else if primaryLanIP == "" {
+				primaryLanIP = s
+			}
+		}
+	}
+	if primaryLanIP == "" && easyTierIP != "" {
+		primaryLanIP = easyTierIP
+		easyTierIP = ""
+	}
+
+	reqHost := ""
+	if r != nil {
+		reqHost = strings.TrimSpace(r.Host)
+	}
+	if reqHost != "" && !isLoopbackHost(reqHost) {
+		hostOnly := reqHost
+		if h, _, err := net.SplitHostPort(reqHost); err == nil {
+			hostOnly = h
+		}
+		if ip := net.ParseIP(hostOnly); ip != nil && ip.IsPrivate() {
+			lanURL = fmt.Sprintf("%s://%s", scheme, reqHost)
+		} else {
+			wanURL = fmt.Sprintf("https://%s", hostOnly)
+		}
+	}
+	if lanURL == "" && primaryLanIP != "" {
+		lanURL = fmt.Sprintf("%s://%s:%s", scheme, primaryLanIP, port)
+	}
+
+	// Priority 1: Cloudflare Tunnel / Explicit external tunnel URL
+	for _, envKey := range []string{"SYNCDS_TUNNEL_URL", "CLOUDFLARE_TUNNEL_URL"} {
+		if v := strings.TrimSpace(os.Getenv(envKey)); v != "" {
+			wanURL = strings.TrimRight(v, "/")
+			break
+		}
+	}
+	// Priority 2: EasyTier 10.x.x.x virtual mesh interface
+	if wanURL == "" && easyTierIP != "" {
+		wanURL = fmt.Sprintf("%s://%s:%s", scheme, easyTierIP, port)
+	}
+	// Priority 3: External public address from Sync DS connections
+	if wanURL == "" {
+		for _, raw := range externalAddrs {
+			if u, err := url.Parse(strings.TrimSpace(raw)); err == nil {
+				h := u.Hostname()
+				if ip := net.ParseIP(h); ip != nil && !ip.IsPrivate() && !ip.IsLoopback() {
+					wanURL = fmt.Sprintf("%s://%s:%s", scheme, h, port)
+					break
+				}
+			}
+		}
+	}
+	return lanURL, wanURL
+}
+
 func (s *service) buildMonitorBundle(r *http.Request) map[string]any {
 	guiCfg := s.cfg.GUI()
 	scheme := "http"
@@ -517,28 +601,11 @@ func (s *service) buildMonitorBundle(r *http.Request) map[string]any {
 		}
 	}
 
-	lanURL := ""
-	if r != nil && strings.TrimSpace(r.Host) != "" {
-		lanURL = fmt.Sprintf("%s://%s", scheme, strings.TrimSpace(r.Host))
-	} else if addrs, err := net.InterfaceAddrs(); err == nil {
-		for _, a := range addrs {
-			if ipNet, ok := a.(*net.IPNet); ok && !ipNet.IP.IsLoopback() {
-				if ip4 := ipNet.IP.To4(); ip4 != nil && ip4.IsPrivate() {
-					lanURL = fmt.Sprintf("%s://%s:%s", scheme, ip4.String(), port)
-					break
-				}
-			}
-		}
+	var extAddrs []string
+	if s.connectionsService != nil {
+		extAddrs = s.connectionsService.ExternalAddresses()
 	}
-
-	wanURL := ""
-	if st := s.pairingManager().Status(time.Now().UTC()); st.Active {
-		if enriched := s.enrichPairStatus(st); enriched != nil {
-			if hint, ok := enriched["wanHint"].(string); ok && strings.HasPrefix(hint, "http") {
-				wanURL = hint
-			}
-		}
-	}
+	lanURL, wanURL := resolveMonitorEndpoints(r, scheme, port, extAddrs)
 
 	certSha := ""
 	if guiCfg.UseTLS() {
@@ -550,6 +617,19 @@ func (s *service) buildMonitorBundle(r *http.Request) map[string]any {
 		}
 	}
 
+	payload := map[string]string{
+		"lanUrl":        lanURL,
+		"wanUrl":        wanURL,
+		"apiKey":        guiCfg.APIKey,
+		"tlsCertSha256": certSha,
+		"deviceID":      s.id.String(),
+		"deviceName":    s.localDeviceName(),
+	}
+	inviteToken := ""
+	if rawJSON, err := json.Marshal(payload); err == nil {
+		inviteToken = "STINV1:" + base64.RawURLEncoding.EncodeToString(rawJSON)
+	}
+
 	return map[string]any{
 		"lanUrl":        lanURL,
 		"wanUrl":        wanURL,
@@ -557,6 +637,7 @@ func (s *service) buildMonitorBundle(r *http.Request) map[string]any {
 		"tlsCertSha256": certSha,
 		"deviceName":    s.localDeviceName(),
 		"deviceID":      s.id.String(),
+		"inviteToken":   inviteToken,
 	}
 }
 

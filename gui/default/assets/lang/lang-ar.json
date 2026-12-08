@@ -1305,6 +1305,7 @@
   "Pair Mobile App (1-Scan QR)": "ربط تطبيق الجوال (مسح واحد QR)",
   "Scan this QR code in Sync DS Monitor on Android to connect automatically with LAN, Tunnel, API Key, and TLS Pin.": "امسح رمز QR هذا عبر تطبيق Sync DS Monitor على الأندرويد للربط التلقائي بالشبكة المحلية والنفق ومفتاح API وبصمة TLS.",
   "Copy Mobile Pair Link": "نسخ رابط ربط الجوال",
+  "Copy Mobile Invite (STINV1)": "نسخ رابط دعوة الجوال (STINV1)",
   "Mobile pairing link copied!": "تم نسخ رابط ربط الجوال!",
   "On-Demand": "عند الطلب",
   "Ransomware Shield & Snapshots": "حارس الفدية واللقطات الفورية",
