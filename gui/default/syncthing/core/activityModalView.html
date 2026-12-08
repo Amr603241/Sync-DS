@@ -1,6 +1,6 @@
 <modal id="activityFeed" status="default" icon="fas fa-stream" heading="{{'Recent Activity Feed' | translate}}" large="yes" closeable="yes">
   <div class="modal-body">
-    <div class="st-activity-toolbar">
+    <div class="st-modal-toolbar-card">
       <div class="st-filter-chips" role="group" aria-label="{{'Filter activity' | translate}}">
         <button type="button" class="btn btn-xs st-chip" ng-class="activityState.category === 'all' ? 'btn-primary' : 'btn-default'" ng-click="activityState.category = 'all'" translate>All</button>
         <button type="button" class="btn btn-xs st-chip" ng-class="activityState.category === 'file' ? 'btn-primary' : 'btn-default'" ng-click="activityState.category = 'file'" translate>Files</button>

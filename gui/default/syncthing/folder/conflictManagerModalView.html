@@ -1,8 +1,8 @@
 <modal id="conflictManager" status="default" icon="fas fa-clone" heading="{{'Conflict Manager' | translate}}" large="yes" close="yes">
   <div class="modal-body">
-    <div class="st-toolbar-row">
+    <div class="st-modal-toolbar-card">
       <div class="st-toolbar-left">
-        <span class="label label-default st-ltr-value" ng-if="conflictsState.items.length > 0">{{ conflictsState.items.length }}</span>
+        <span class="label label-default st-ltr-value st-tabular" ng-if="conflictsState.items.length > 0">{{ conflictsState.items.length }}</span>
         <span ng-if="conflictsState.items.length > 0" translate>Conflict files detected</span>
         <span ng-if="!conflictsState.loading && conflictsState.items.length === 0" class="text-success">
           <span class="fas fa-check-circle" aria-hidden="true"></span>&nbsp;<span translate>No sync conflict files found across your folders.</span>

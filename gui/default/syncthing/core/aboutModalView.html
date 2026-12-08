@@ -27,10 +27,10 @@
     <p class="text-center" translate>Sync DS is Free and Open Source Software licensed as MPL v2.0, powered by the Syncthing core engine.</p>
 
     <div class="st-persistence-card st-update-center" ng-if="authenticated">
-      <div class="st-diag-toolbar">
-        <div>
-          <h5><span class="fas fa-cloud-download-alt" aria-hidden="true"></span>&nbsp;<span translate>In-App Update Center</span></h5>
-          <div class="st-upgrade-meta">
+      <div class="st-modal-toolbar-card" style="margin-bottom: 8px;">
+        <div style="min-width: 0; flex: 1 1 auto;">
+          <h5 style="margin-top: 0;"><span class="fas fa-cloud-download-alt" aria-hidden="true"></span>&nbsp;<span translate>In-App Update Center</span></h5>
+          <div class="st-upgrade-meta st-tabular" style="margin: 4px 0 0;">
             <span><span translate>Running:</span> <code class="st-ltr-value">{{ version.version || upgradeInfo.running }}</code></span>
             <span ng-if="upgradeInfo && upgradeInfo.latest">
               &middot;
@@ -38,7 +38,7 @@
             </span>
           </div>
         </div>
-        <div class="st-backup-actions">
+        <div class="st-entity-actions-group">
           <button type="button" class="btn btn-sm btn-default" ng-disabled="upgradeCheckBusy" ng-click="checkUpgradeNow()">
             <span class="fas fa-sync-alt" ng-class="{'fa-spin': upgradeCheckBusy}" aria-hidden="true"></span>&nbsp;<span translate>Check for Updates</span>
           </button>

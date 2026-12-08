@@ -339,10 +339,11 @@
               </p>
             </div>
             <div class="panel-footer">
-              <button type="button" class="btn btn-sm btn-default pull-right" ng-click="showSettings()">
-                <span class="fas fa-cog"></span>&nbsp;<span translate>Settings</span>
-              </button>
-              <div class="clearfix"></div>
+              <div class="st-entity-actions-group" style="justify-content: flex-end;">
+                <button type="button" class="btn btn-sm btn-default" ng-click="showSettings()">
+                  <span class="fas fa-cog"></span>&nbsp;<span translate>Settings</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1303,18 +1304,49 @@
           <button type="button" class="btn btn-xs st-chip" ng-class="deviceStatusFilter === 'paused' ? 'btn-primary' : 'btn-default'" ng-click="setDeviceStatusFilter('paused')" translate>Paused</button>
         </div>
 
-        <div class="panel panel-default" style="margin-bottom: 14px;" ng-repeat="deviceCfg in [thisDevice()]">
-          <button class="btn panel-heading" data-toggle="collapse" data-target="#device-this" aria-expanded="false">
-            <h4 class="panel-title">
-              <identicon class="panel-icon" data-value="deviceCfg.deviceID"></identicon>
-              <div class="panel-status pull-right st-ltr-value st-tabular">
-                <span translate>This Device</span> &middot; {{deviceShortID(deviceCfg.deviceID)}}
+        <div class="st-entity-card st-this-device-card" ng-repeat="deviceCfg in [thisDevice()]">
+          <div class="st-entity-progress-line">
+            <div class="st-entity-progress-fill is-ok" style="width: 100%;"></div>
+          </div>
+          <div class="st-entity-card-body">
+            <div class="st-entity-card-head">
+              <div class="st-entity-ident">
+                <div class="st-entity-type-icon" aria-hidden="true">
+                  <identicon class="panel-icon" data-value="deviceCfg.deviceID"></identicon>
+                </div>
+                <div class="st-entity-titles">
+                  <h4 class="st-entity-title">{{deviceName(deviceCfg)}}</h4>
+                  <div class="st-entity-sub st-ltr-value st-tabular">{{deviceShortID(deviceCfg.deviceID)}}</div>
+                </div>
               </div>
-              <div class="panel-title-text">{{deviceName(deviceCfg)}}</div>
-            </h4>
-          </button>
-          <div id="device-this" class="panel-collapse collapse" lazy-collapse>
-              <div class="panel-body less-padding" ng-if="lazyReady">
+              <span class="label label-info" style="flex-shrink: 0;" translate>This Device</span>
+            </div>
+
+            <div class="st-entity-metrics st-tabular">
+              <span class="st-ltr-value"><span class="fas fa-arrow-down text-success" aria-hidden="true"></span>&nbsp;<span ng-if="!metricRates">{{connectionsTotal.inbps | binary}}B/s</span><span ng-if="metricRates">{{connectionsTotal.inbps*8 | metric}}bps</span></span>
+              <span class="st-ltr-value"><span class="fas fa-arrow-up text-primary" aria-hidden="true"></span>&nbsp;<span ng-if="!metricRates">{{connectionsTotal.outbps | binary}}B/s</span><span ng-if="metricRates">{{connectionsTotal.outbps*8 | metric}}bps</span></span>
+              <span class="st-ltr-value"><span class="fas fa-tag" aria-hidden="true"></span>&nbsp;{{versionString()}}</span>
+              <span class="st-metric-chip" ng-if="daemonStatus.mode">
+                <span class="fas fa-shield-alt text-primary" aria-hidden="true"></span>&nbsp;
+                <span ng-if="daemonStatus.mode === 'service'" translate>Windows Service</span>
+                <span ng-if="daemonStatus.mode === 'watchdog'" translate>Always-On Watchdog</span>
+                <span ng-if="daemonStatus.mode === 'standard'" translate>Standard Session</span>
+              </span>
+            </div>
+
+            <div class="st-entity-actions">
+              <div class="st-entity-actions-group">
+                <button type="button" class="btn btn-xs btn-default" ng-click="showDeviceIdentification(thisDevice())">
+                  <span class="fas fa-qrcode" aria-hidden="true"></span>&nbsp;<span translate>Show ID</span>
+                </button>
+              </div>
+              <button type="button" class="btn btn-xs btn-link" data-toggle="collapse" data-target="#device-this" aria-expanded="false">
+                <span translate>Details</span>&nbsp;<span class="fas fa-chevron-down" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+          <div id="device-this" class="panel-collapse collapse st-entity-details" lazy-collapse>
+              <div class="less-padding" ng-if="lazyReady">
                 <table class="table table-condensed table-striped table-auto">
                   <tbody>
                     <tr>

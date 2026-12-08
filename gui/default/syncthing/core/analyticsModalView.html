@@ -1,10 +1,10 @@
 <modal id="analyticsModal" status="default" icon="fas fa-chart-bar" heading="{{'Sync Analytics' | translate}}" large="yes" close="yes">
   <div class="modal-body">
-    <div class="st-toolbar-row">
-      <div class="btn-group btn-group-sm" role="group" aria-label="{{'Timeframe' | translate}}">
-        <button type="button" class="btn" ng-class="analyticsState.days === 7 ? 'btn-primary' : 'btn-default'" ng-click="refreshAnalytics(7)" translate>7 Days</button>
-        <button type="button" class="btn" ng-class="analyticsState.days === 14 ? 'btn-primary' : 'btn-default'" ng-click="refreshAnalytics(14)" translate>14 Days</button>
-        <button type="button" class="btn" ng-class="analyticsState.days === 30 ? 'btn-primary' : 'btn-default'" ng-click="refreshAnalytics(30)" translate>30 Days</button>
+    <div class="st-modal-toolbar-card">
+      <div class="st-filter-chips" role="group" aria-label="{{'Timeframe' | translate}}">
+        <button type="button" class="btn btn-xs st-chip" ng-class="analyticsState.days === 7 ? 'btn-primary' : 'btn-default'" ng-click="refreshAnalytics(7)" translate>7 Days</button>
+        <button type="button" class="btn btn-xs st-chip" ng-class="analyticsState.days === 14 ? 'btn-primary' : 'btn-default'" ng-click="refreshAnalytics(14)" translate>14 Days</button>
+        <button type="button" class="btn btn-xs st-chip" ng-class="analyticsState.days === 30 ? 'btn-primary' : 'btn-default'" ng-click="refreshAnalytics(30)" translate>30 Days</button>
       </div>
       <button type="button" class="btn btn-sm btn-default" ng-click="refreshAnalytics(analyticsState.days)" ng-disabled="analyticsState.loading">
         <span class="fas fa-sync-alt" ng-class="{'fa-spin': analyticsState.loading}" aria-hidden="true"></span>&nbsp;<span translate>Refresh</span>
@@ -16,17 +16,17 @@
     </div>
 
     <div class="st-analytics-kpis" ng-if="analyticsState.data">
-      <div class="st-analytics-kpi">
-        <div class="st-analytics-kpi-label"><span class="fas fa-arrow-down text-success" aria-hidden="true"></span>&nbsp;<span translate>Downloaded</span></div>
-        <div class="st-analytics-kpi-val st-ltr-value">{{ analyticsState.data.totalIn | binary }}B</div>
+      <div class="st-telemetry-card is-ok">
+        <div class="st-telemetry-label"><span class="fas fa-arrow-down text-success" aria-hidden="true"></span>&nbsp;<span translate>Downloaded</span></div>
+        <div class="st-telemetry-value st-ltr-value st-tabular">{{ analyticsState.data.totalIn | binary }}B</div>
       </div>
-      <div class="st-analytics-kpi">
-        <div class="st-analytics-kpi-label"><span class="fas fa-arrow-up text-primary" aria-hidden="true"></span>&nbsp;<span translate>Uploaded</span></div>
-        <div class="st-analytics-kpi-val st-ltr-value">{{ analyticsState.data.totalOut | binary }}B</div>
+      <div class="st-telemetry-card is-active">
+        <div class="st-telemetry-label"><span class="fas fa-arrow-up text-primary" aria-hidden="true"></span>&nbsp;<span translate>Uploaded</span></div>
+        <div class="st-telemetry-value st-ltr-value st-tabular">{{ analyticsState.data.totalOut | binary }}B</div>
       </div>
-      <div class="st-analytics-kpi">
-        <div class="st-analytics-kpi-label"><span class="far fa-copy text-info" aria-hidden="true"></span>&nbsp;<span translate>Files Synced</span></div>
-        <div class="st-analytics-kpi-val st-ltr-value">{{ analyticsState.data.totalFiles | alwaysNumber | localeNumber }}</div>
+      <div class="st-telemetry-card">
+        <div class="st-telemetry-label"><span class="far fa-copy text-info" aria-hidden="true"></span>&nbsp;<span translate>Files Synced</span></div>
+        <div class="st-telemetry-value st-ltr-value st-tabular">{{ analyticsState.data.totalFiles | alwaysNumber | localeNumber }}</div>
       </div>
     </div>
 

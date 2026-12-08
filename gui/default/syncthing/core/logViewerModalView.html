@@ -8,28 +8,30 @@
 
       <div id="log-viewer-log" class="tab-pane in active">
         <label translate ng-if="logging.logEntries.length == 0">Loading...</label>
-        <textarea id="logViewerText" class="form-control" rows="20" ng-if="logging.logEntries.length != 0" readonly style="font-family: Consolas, monospace; font-size: 11px; overflow: auto;">{{ logging.content() }}</textarea>
+        <textarea id="logViewerText" class="form-control st-ltr-value" rows="20" ng-if="logging.logEntries.length != 0" readonly style="font-family: Consolas, monospace; font-size: 11px; overflow: auto; background: var(--st-bg-surface-alt); border-color: var(--st-border-subtle);">{{ logging.content() }}</textarea>
         <a href="" translate class="help-block" ng-style="{'visibility': logging.paused ? 'visible' : 'hidden'}" ng-click="logging.scrollToBottom()" style="text-decoration: none">Log tailing paused. Scroll to the bottom to continue.</a>
       </div>
 
       <div id="log-viewer-facilities" class="tab-pane">
-        <label translate>Available debug logging facilities:</label>
-        <div class="table-responsive">
-        <table class="table table-condensed table-striped">
-          <tbody>
-            <tr ng-repeat="(key, level) in logging.facilities.levels">
-              <td>{{ logging.facilities.packages[key] }} (<code>{{ key }}</code>)</td>
-              <td class="form-group">
-                <select class="form-control" ng-model="logging.facilities.levels[key]" ng-change="logging.onFacilityChange()" ng-disabled="logging.facilities.updating" aria-label="{{ logging.facilities.packages[key] || key }}">
-                  <option value="DEBUG" translate>Debug</option>
-                  <option value="INFO" translate>Info</option>
-                  <option value="WARN" translate>Warning</option>
-                  <option value="ERROR" translate>Error</option>
-                </select>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="st-surface-card">
+          <label translate>Available debug logging facilities:</label>
+          <div class="table-responsive">
+            <table class="table table-condensed table-striped" style="margin-bottom: 0;">
+              <tbody>
+                <tr ng-repeat="(key, level) in logging.facilities.levels">
+                  <td>{{ logging.facilities.packages[key] }} (<code class="st-ltr-value">{{ key }}</code>)</td>
+                  <td class="form-group">
+                    <select class="form-control input-sm" ng-model="logging.facilities.levels[key]" ng-change="logging.onFacilityChange()" ng-disabled="logging.facilities.updating" aria-label="{{ logging.facilities.packages[key] || key }}">
+                      <option value="DEBUG" translate>Debug</option>
+                      <option value="INFO" translate>Info</option>
+                      <option value="WARN" translate>Warning</option>
+                      <option value="ERROR" translate>Error</option>
+                    </select>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 

@@ -12,9 +12,8 @@
       </span>
       <span translate>You can also copy and paste the text into a new message manually.</span>
     </p>
-    <div ng-switch-when="email">
-      <hr>
-      <h5 translate>Subject:</h5>
+    <div ng-switch-when="email" class="st-persistence-card" style="margin-bottom: 10px;">
+      <h5 style="margin-top: 0;" translate>Subject:</h5>
       <div class="st-pre-copy-wrap">
         <pre class="st-ltr-value">{{shareDeviceIdParams.subject}}</pre>
         <button type="button" class="btn btn-xs btn-default st-pre-copy-btn" ng-click="copyToClipboard($event, shareDeviceIdParams.subject)" tooltip data-original-title="{{ 'Copy' | translate }}" aria-label="{{ 'Copy' | translate }}">

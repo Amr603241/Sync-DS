@@ -49,29 +49,33 @@
         </div>
       </div>
 
-      <table class="table table-condensed table-striped small">
-        <thead>
-          <tr>
-            <th translate>Bundle</th>
-            <th translate>Folders</th>
-            <th class="text-right" translate>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr ng-repeat="b in bundlesState.bundles track by b.id">
-            <td><strong>{{b.name}}</strong> <code class="st-ltr-value">{{b.id}}</code></td>
-            <td><span class="badge st-tabular">{{b.folderIds.length}}</span> {{b.folderIds.join(', ')}}</td>
-            <td class="text-right">
-              <button type="button" class="btn btn-xs btn-primary" ng-disabled="bundlesState.saving || quickLock.role === 'viewer'" ng-click="shareFolderBundle(b.id)">
-                <span class="fas fa-share-alt" aria-hidden="true"></span>&nbsp;<span translate>Share Bundle</span>
-              </button>
-              <button type="button" class="btn btn-xs btn-default" ng-disabled="quickLock.role === 'viewer'" ng-click="deleteFolderBundle(b.id)" aria-label="{{'Remove' | translate}}">
-                <span class="fas fa-trash-alt" aria-hidden="true"></span>
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="st-surface-card">
+        <div class="table-responsive">
+          <table class="table table-condensed table-striped small" style="margin-bottom: 0;">
+            <thead>
+              <tr>
+                <th translate>Bundle</th>
+                <th translate>Folders</th>
+                <th class="text-right" translate>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr ng-repeat="b in bundlesState.bundles track by b.id">
+                <td><strong>{{b.name}}</strong> <code class="st-ltr-value">{{b.id}}</code></td>
+                <td class="st-path-break"><span class="badge st-tabular">{{b.folderIds.length}}</span> <span class="st-ltr-value">{{b.folderIds.join(', ')}}</span></td>
+                <td class="text-right st-conflict-actions">
+                  <button type="button" class="btn btn-xs btn-primary" ng-disabled="bundlesState.saving || quickLock.role === 'viewer'" ng-click="shareFolderBundle(b.id)">
+                    <span class="fas fa-share-alt" aria-hidden="true"></span>&nbsp;<span translate>Share Bundle</span>
+                  </button>
+                  <button type="button" class="btn btn-xs btn-default" ng-disabled="quickLock.role === 'viewer'" ng-click="deleteFolderBundle(b.id)" aria-label="{{'Remove' | translate}}">
+                    <span class="fas fa-trash-alt" aria-hidden="true"></span>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
     <p class="text-muted small" ng-if="!bundlesState.loading && bundlesState.bundles.length === 0" translate>
       No Smart Folder Bundles created yet.

@@ -1,9 +1,9 @@
 <modal id="benchmarkModal" status="info" icon="fas fa-tachometer-alt" heading="{{'Peer-to-Peer Speed & Latency Benchmark' | translate}}" large="no" closeable="yes">
   <div class="modal-body">
-    <div class="st-diag-toolbar" style="margin-bottom: 12px;">
-      <div>
+    <div class="st-modal-toolbar-card">
+      <div style="min-width: 0; flex: 1 1 auto;">
         <strong>{{benchmarkState.deviceName}}</strong>
-        <div class="small text-muted text-monospace st-ltr-value">{{benchmarkState.deviceID}}</div>
+        <div class="small text-muted text-monospace st-ltr-value" style="word-break: break-all;">{{benchmarkState.deviceID}}</div>
       </div>
       <span class="label label-info st-ltr-value" ng-if="benchmarkState.result">{{benchmarkState.result.transport | uppercase}}</span>
     </div>
@@ -16,7 +16,7 @@
     <div ng-if="benchmarkState.error" class="alert alert-danger" role="alert">{{benchmarkState.error}}</div>
 
     <div ng-if="!benchmarkState.busy && benchmarkState.result">
-      <div class="st-telemetry-strip" style="grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px;">
+      <div class="st-telemetry-strip" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); margin-bottom: 12px;">
         <div class="st-telemetry-card is-active">
           <div class="st-telemetry-label" translate>Download Speed</div>
           <div class="st-telemetry-value st-ltr-value st-tabular">{{benchmarkState.result.downloadMbps | number:1}} Mbps</div>

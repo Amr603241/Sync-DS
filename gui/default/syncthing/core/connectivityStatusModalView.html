@@ -4,7 +4,7 @@
       <p translate ng-if="listenersRunning.length == 0">
         Sync DS is not listening for connection attempts from other devices on any address. Only outgoing connections from this device may work.
       </p>
-      <div ng-if="listenersRunning.length > 0">
+      <div class="st-surface-card" ng-if="listenersRunning.length > 0" style="margin-bottom: 10px;">
         <p translate>
           Sync DS is listening on the following network addresses for connection attempts from other devices:
         </p>
@@ -12,7 +12,7 @@
           <li class="st-ltr-value" ng-repeat="listener in listenersRunning">{{listener}}</li>
         </ul>
       </div>
-      <div ng-if="listenersFailed.length > 0">
+      <div class="st-surface-card" ng-if="listenersFailed.length > 0">
         <p translate>
           Some listening addresses could not be enabled to accept connections:
         </p>
@@ -25,7 +25,7 @@
       <p translate ng-if="discoveryRunning.length == 0">
         This device cannot automatically discover other devices or announce its own address to be found by others.  Only devices with statically configured addresses can connect.
       </p>
-      <div ng-if="discoveryRunning.length > 0">
+      <div class="st-surface-card" ng-if="discoveryRunning.length > 0" style="margin-bottom: 10px;">
         <p translate>
           The following methods are used to discover other devices on the network and announce this device to be found by others:
         </p>
@@ -33,7 +33,7 @@
           <li class="st-ltr-value" ng-repeat="discovery in discoveryRunning">{{discovery}}</li>
         </ul>
       </div>
-      <div ng-if="discoveryFailed.length > 0">
+      <div class="st-surface-card" ng-if="discoveryFailed.length > 0" style="margin-bottom: 10px;">
         <p translate>
           Some discovery methods could not be established for finding other devices or announcing this device:
         </p>
@@ -41,14 +41,8 @@
           <li class="st-ltr-value text-danger" ng-repeat="discovery in discoveryFailed">{{discovery}}</li>
         </ul>
       </div>
-      <div class="row">
-        <div class="col-md-offset-2 col-md-8">
-          <div class="panel panel-default">
-            <div translate class="panel-body">
-              Failure to connect to IPv6 servers is expected if there is no IPv6 connectivity.
-            </div>
-          </div>
-        </div>
+      <div class="st-persistence-card">
+        <span translate>Failure to connect to IPv6 servers is expected if there is no IPv6 connectivity.</span>
       </div>
     </div>
   </div>
