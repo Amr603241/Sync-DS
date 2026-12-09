@@ -8,6 +8,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdh"
 	"crypto/rand"
 	"crypto/sha256"
@@ -16,10 +17,14 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/syncthing/syncthing/lib/config"
+	"github.com/syncthing/syncthing/lib/events"
+	"github.com/syncthing/syncthing/lib/protocol"
 	"golang.org/x/crypto/chacha20poly1305"
 	"golang.org/x/crypto/hkdf"
 )
@@ -140,5 +145,41 @@ func TestClipboardTTLExpiry(t *testing.T) {
 	_ = json.Unmarshal(getRec2.Body.Bytes(), &res2)
 	if res2["available"] != false {
 		t.Fatalf("expected expired clipboard entry to return available=false, got %v", res2)
+	}
+}
+
+func TestSchedulerApplyAndRestore(t *testing.T) {
+	cfg := config.New(protocol.EmptyDeviceID)
+	cfg.Folders = []config.FolderConfiguration{{ID: "docs", Path: t.TempDir(), Paused: false}}
+	w := config.Wrap(filepath.Join(t.TempDir(), "config.xml"), cfg, protocol.EmptyDeviceID, events.NoopLogger)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.Serve(ctx)
+	svc := &service{cfg: w}
+
+	globalScheduler.mu.Lock()
+	globalScheduler.loaded = true
+	globalScheduler.appliedQuiet = false
+	globalScheduler.cfg = syncScheduleConfig{
+		Enabled:      true,
+		QuietStart:   "22:00",
+		QuietEnd:     "06:00",
+		MaxSendKbps:  512,
+		PauseFolders: []string{"docs"},
+	}
+	globalScheduler.mu.Unlock()
+
+	// Enter quiet window
+	svc.applyScheduleNow(time.Date(2026, 12, 9, 23, 0, 0, 0, time.UTC))
+	f, _ := w.Folder("docs")
+	if !f.Paused || w.Options().MaxSendKbps != 512 {
+		t.Fatalf("expected folder paused and MaxSendKbps=512, got paused=%v send=%d", f.Paused, w.Options().MaxSendKbps)
+	}
+
+	// Exit quiet window -> restore prior state
+	svc.applyScheduleNow(time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
+	f2, _ := w.Folder("docs")
+	if f2.Paused || w.Options().MaxSendKbps != 0 {
+		t.Fatalf("expected folder unpaused and MaxSendKbps=0 restored, got paused=%v send=%d", f2.Paused, w.Options().MaxSendKbps)
 	}
 }
