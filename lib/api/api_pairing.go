@@ -693,6 +693,41 @@ func resolveMonitorEndpoints(r *http.Request, scheme, port string, externalAddrs
 	return lanURL, wanURL
 }
 
+func resolveActiveMacAddress() string {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return ""
+	}
+	fallbackMac := ""
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 || len(iface.HardwareAddr) == 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, a := range addrs {
+			ipNet, ok := a.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ip4 := ipNet.IP.To4()
+			if ip4 == nil || !ip4.IsPrivate() || ip4.IsLoopback() || ip4.IsLinkLocalUnicast() {
+				continue
+			}
+			mac := strings.ToUpper(iface.HardwareAddr.String())
+			if strings.HasPrefix(ip4.String(), "192.168.") {
+				return mac
+			}
+			if fallbackMac == "" {
+				fallbackMac = mac
+			}
+		}
+	}
+	return fallbackMac
+}
+
 func (s *service) buildMonitorBundle(r *http.Request) map[string]any {
 	guiCfg := s.cfg.GUI()
 	scheme := "http"
@@ -724,6 +759,8 @@ func (s *service) buildMonitorBundle(r *http.Request) map[string]any {
 		}
 	}
 
+	macAddr := resolveActiveMacAddress()
+
 	payload := map[string]string{
 		"lanUrl":        lanURL,
 		"wanUrl":        wanURL,
@@ -731,6 +768,7 @@ func (s *service) buildMonitorBundle(r *http.Request) map[string]any {
 		"tlsCertSha256": certSha,
 		"deviceID":      s.id.String(),
 		"deviceName":    s.localDeviceName(),
+		"macAddress":    macAddr,
 	}
 	inviteToken := ""
 	if rawJSON, err := json.Marshal(payload); err == nil {
@@ -744,6 +782,7 @@ func (s *service) buildMonitorBundle(r *http.Request) map[string]any {
 		"tlsCertSha256": certSha,
 		"deviceName":    s.localDeviceName(),
 		"deviceID":      s.id.String(),
+		"macAddress":    macAddr,
 		"inviteToken":   inviteToken,
 	}
 }
@@ -770,6 +809,9 @@ func (s *service) getSyncDSMonitorQR(w http.ResponseWriter, r *http.Request) {
 	}
 	if v, _ := bundle["deviceName"].(string); v != "" {
 		q.Set("name", v)
+	}
+	if v, _ := bundle["macAddress"].(string); v != "" {
+		q.Set("mac", v)
 	}
 	qrURI := "syncds://pair?" + q.Encode()
 	bundle["qrUri"] = qrURI

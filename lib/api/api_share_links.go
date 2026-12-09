@@ -241,3 +241,70 @@ func (s *service) getNoAuthShareDownload(w http.ResponseWriter, r *http.Request)
 	}
 	serveDownloadFile(w, r, entry.FilePath, info)
 }
+
+func (s *service) postSyncDSFSUpload(w http.ResponseWriter, r *http.Request) {
+	if isViewerContext(r.Context()) {
+		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required"))
+		return
+	}
+	defer r.Body.Close()
+
+	folderID := strings.TrimSpace(r.URL.Query().Get("folder"))
+	relPath := strings.TrimSpace(r.URL.Query().Get("path"))
+	if folderID == "" || relPath == "" {
+		writeJSONError(w, http.StatusBadRequest, errors.New("folder and path are required"))
+		return
+	}
+	fcfg, ok := s.cfg.Folder(folderID)
+	if !ok {
+		writeJSONError(w, http.StatusNotFound, errors.New("folder not found"))
+		return
+	}
+	cleaned := filepath.Clean(filepath.FromSlash(relPath))
+	if filepath.IsAbs(cleaned) || cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, ".."+string(os.PathSeparator)) {
+		writeJSONError(w, http.StatusBadRequest, errors.New("invalid relative file path"))
+		return
+	}
+	rootAbs, err := filepath.Abs(fcfg.Path)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+	targetAbs := filepath.Join(rootAbs, cleaned)
+	relCheck, err := filepath.Rel(rootAbs, targetAbs)
+	if err != nil || relCheck == "." || relCheck == ".." || strings.HasPrefix(relCheck, ".."+string(os.PathSeparator)) {
+		writeJSONError(w, http.StatusForbidden, errors.New("path traversal blocked"))
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(targetAbs), 0o755); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err)
+		return
+	}
+	tmpFile, err := os.CreateTemp(filepath.Dir(targetAbs), ".syncds-upload-*.tmp")
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err)
+		return
+	}
+	tmpPath := tmpFile.Name()
+	n, copyErr := io.Copy(tmpFile, io.LimitReader(r.Body, 512<<20))
+	closeErr := tmpFile.Close()
+	if copyErr != nil || closeErr != nil {
+		_ = os.Remove(tmpPath)
+		if copyErr != nil {
+			writeJSONError(w, http.StatusInternalServerError, copyErr)
+		} else {
+			writeJSONError(w, http.StatusInternalServerError, closeErr)
+		}
+		return
+	}
+	if err := os.Rename(tmpPath, targetAbs); err != nil {
+		_ = os.Remove(tmpPath)
+		writeJSONError(w, http.StatusInternalServerError, err)
+		return
+	}
+	sendJSON(w, map[string]any{
+		"ok":    true,
+		"path":  filepath.ToSlash(relCheck),
+		"bytes": n,
+	})
+}

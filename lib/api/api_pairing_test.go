@@ -233,3 +233,13 @@ func TestResolveMonitorEndpointsNeverReturnsWildcardHost(t *testing.T) {
 		}
 	}
 }
+
+func TestUploadEndpointGuardsTraversal(t *testing.T) {
+	s, _ := newTestShareService(t)
+	req := httptest.NewRequest(http.MethodPost, "/rest/syncds/fs/upload?folder=default&path=../escape.txt", bytes.NewBufferString("bad"))
+	rec := httptest.NewRecorder()
+	s.postSyncDSFSUpload(rec, req)
+	if rec.Code != http.StatusBadRequest && rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 400/403 on path traversal, got %d", rec.Code)
+	}
+}

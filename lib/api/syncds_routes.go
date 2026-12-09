@@ -101,6 +101,7 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock/reset-pin", s.postNoAuthUnlockResetPIN)             // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/monitor/pair", s.postNoAuthMonitorPair)                    // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/share/link", s.postSyncDSShareLink)                        // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/fs/upload", s.postSyncDSFSUpload)                        // [folder, path]
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/tunnel/start", s.postSyncDSTunnelStart)                    // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/tunnel/stop", s.postSyncDSTunnelStop)                      // -
 
