@@ -56,6 +56,7 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/share/links", s.getSyncDSShareLinks)           // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/folders/encryption", s.getSyncDSFoldersEncryption) // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/clipboard", s.getSyncDSClipboard)                // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/clipboard/key", s.getSyncDSClipboardKey)          // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/scheduler", s.getSyncDSScheduler)                // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/widget/summary", s.getSyncDSWidgetSummary)       // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/share/", s.getNoAuthShareDownload)             // /{token}

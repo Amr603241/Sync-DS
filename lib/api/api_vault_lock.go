@@ -13,23 +13,59 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/syncthing/syncthing/lib/locations"
 )
 
 type vaultTokenEntry struct {
-	folderID  string
-	expiresAt time.Time
+	FolderID  string    `json:"folderID"`
+	ExpiresAt time.Time `json:"expiresAt"`
 }
 
 type vaultTokenManager struct {
-	mu     sync.Mutex
-	tokens map[string]vaultTokenEntry
+	mu        sync.Mutex
+	storePath string
+	tokens    map[string]vaultTokenEntry
 }
 
 func newVaultTokenManager() *vaultTokenManager {
-	return &vaultTokenManager{tokens: make(map[string]vaultTokenEntry)}
+	store := ""
+	if base := locations.GetBaseDir(locations.ConfigBaseDir); strings.TrimSpace(base) != "" {
+		store = filepath.Join(base, "syncds-vault-tokens.json")
+	}
+	m := &vaultTokenManager{
+		storePath: store,
+		tokens:    make(map[string]vaultTokenEntry),
+	}
+	if store != "" {
+		if raw, err := os.ReadFile(store); err == nil {
+			var saved map[string]vaultTokenEntry
+			if json.Unmarshal(raw, &saved) == nil && saved != nil {
+				now := time.Now()
+				for k, v := range saved {
+					if now.Before(v.ExpiresAt) {
+						m.tokens[k] = v
+					}
+				}
+			}
+		}
+	}
+	return m
+}
+
+func (m *vaultTokenManager) persistLocked() {
+	if m.storePath == "" {
+		return
+	}
+	_ = os.MkdirAll(filepath.Dir(m.storePath), 0o700)
+	if data, err := json.Marshal(m.tokens); err == nil {
+		_ = os.WriteFile(m.storePath, data, 0o600)
+	}
 }
 
 func (m *vaultTokenManager) Issue(folderID string, ttl time.Duration) (string, time.Time) {
@@ -45,11 +81,12 @@ func (m *vaultTokenManager) Issue(folderID string, ttl time.Duration) (string, t
 	defer m.mu.Unlock()
 	now := time.Now()
 	for k, v := range m.tokens {
-		if now.After(v.expiresAt) {
+		if now.After(v.ExpiresAt) {
 			delete(m.tokens, k)
 		}
 	}
-	m.tokens[tok] = vaultTokenEntry{folderID: folderID, expiresAt: exp}
+	m.tokens[tok] = vaultTokenEntry{FolderID: folderID, ExpiresAt: exp}
+	m.persistLocked()
 	return tok, exp
 }
 
@@ -64,17 +101,19 @@ func (m *vaultTokenManager) Verify(token, folderID string) bool {
 	if !ok {
 		return false
 	}
-	if time.Now().After(entry.expiresAt) {
+	if time.Now().After(entry.ExpiresAt) {
 		delete(m.tokens, token)
+		m.persistLocked()
 		return false
 	}
-	return entry.folderID == "" || entry.folderID == folderID
+	return entry.FolderID == "" || entry.FolderID == folderID
 }
 
 func (m *vaultTokenManager) RevokeAll() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	clear(m.tokens)
+	m.persistLocked()
 }
 
 func (s *service) vaultTokens() *vaultTokenManager {

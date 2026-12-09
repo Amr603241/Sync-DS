@@ -71,20 +71,55 @@ angular.module('syncthing.syncds')
             });
         };
 
+        var cachedClipKeyB64 = '';
+        function b64ToBytes(b64) {
+            var bin = atob(b64);
+            var out = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) { out[i] = bin.charCodeAt(i); }
+            return out;
+        }
+        function bytesToB64(bytes) {
+            var bin = '';
+            for (var i = 0; i < bytes.length; i++) { bin += String.fromCharCode(bytes[i]); }
+            return btoa(bin);
+        }
+        function withClipboardKey(cb) {
+            if (cachedClipKeyB64) { return cb(b64ToBytes(cachedClipKeyB64)); }
+            $http.get(urlbase + '/syncds/clipboard/key').then(function (resp) {
+                cachedClipKeyB64 = (resp.data && resp.data.key) || '';
+                if (cachedClipKeyB64) { cb(b64ToBytes(cachedClipKeyB64)); }
+            });
+        }
+
         $scope.sendClipboard = function () {
             var text = ($scope.rc.clipboardText || '').trim();
-            if (!text) {
+            if (!text || !window.crypto || !window.crypto.subtle) {
                 return;
             }
-            var b64 = btoa(unescape(encodeURIComponent(text)));
-            $http.post(urlbase + '/syncds/clipboard', {
-                ciphertext: b64,
-                alg: 'utf8-b64-web',
-                senderDevice: 'Windows-Web'
-            }).then(function () {
-                $scope.rc.statusMsg = 'Clipboard pushed (expires in 5m).';
-            }, function (err) {
-                $scope.rc.error = (err.data && err.data.error) || 'Failed pushing clipboard';
+            withClipboardKey(function (rawKey) {
+                window.crypto.subtle.importKey('raw', rawKey, 'AES-GCM', false, ['encrypt']).then(function (cryptoKey) {
+                    var iv = window.crypto.getRandomValues(new Uint8Array(12));
+                    var encoded = new TextEncoder().encode(text);
+                    return window.crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, cryptoKey, encoded).then(function (ctBuf) {
+                        var ct = new Uint8Array(ctBuf);
+                        var combined = new Uint8Array(iv.length + ct.length);
+                        combined.set(iv, 0);
+                        combined.set(ct, iv.length);
+                        return $http.post(urlbase + '/syncds/clipboard', {
+                            ciphertext: bytesToB64(combined),
+                            alg: 'aes-256-gcm',
+                            senderDevice: 'Windows-Web'
+                        });
+                    });
+                }).then(function () {
+                    $scope.$evalAsync(function () {
+                        $scope.rc.statusMsg = 'E2EE Clipboard pushed (AES-256-GCM, 5m TTL).';
+                    });
+                }, function () {
+                    $scope.$evalAsync(function () {
+                        $scope.rc.error = 'Failed encrypting clipboard payload';
+                    });
+                });
             });
         };
 
@@ -95,16 +130,29 @@ angular.module('syncthing.syncds')
                     $scope.rc.statusMsg = 'No active clipboard entry.';
                     return;
                 }
-                if (d.alg === 'utf8-b64-web') {
-                    try {
-                        $scope.rc.clipboardText = decodeURIComponent(escape(atob(d.ciphertext)));
-                    } catch (e) {
-                        $scope.rc.clipboardText = d.ciphertext;
-                    }
+                if (d.alg === 'aes-256-gcm' && window.crypto && window.crypto.subtle) {
+                    withClipboardKey(function (rawKey) {
+                        var raw = b64ToBytes(d.ciphertext);
+                        if (raw.length < 28) { return; }
+                        var iv = raw.slice(0, 12);
+                        var ct = raw.slice(12);
+                        window.crypto.subtle.importKey('raw', rawKey, 'AES-GCM', false, ['decrypt']).then(function (cryptoKey) {
+                            return window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, cryptoKey, ct);
+                        }).then(function (plainBuf) {
+                            $scope.$evalAsync(function () {
+                                $scope.rc.clipboardText = new TextDecoder().decode(new Uint8Array(plainBuf));
+                                $scope.rc.statusMsg = 'Decrypted E2EE clipboard from ' + (d.senderDevice || 'remote');
+                            });
+                        }, function () {
+                            $scope.$evalAsync(function () {
+                                $scope.rc.error = 'Clipboard key mismatch or corrupted payload';
+                            });
+                        });
+                    });
                 } else {
                     $scope.rc.clipboardText = '[E2EE Encrypted (' + (d.alg || 'xchacha20-poly1305') + ')] ' + d.ciphertext;
+                    $scope.rc.statusMsg = 'Clipboard fetched from ' + (d.senderDevice || 'remote');
                 }
-                $scope.rc.statusMsg = 'Clipboard fetched from ' + (d.senderDevice || 'remote');
             });
         };
 

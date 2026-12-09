@@ -277,6 +277,8 @@ func (s *service) Serve(ctx context.Context) error {
 	s.cfg.Subscribe(s)
 	defer s.cfg.Unsubscribe(s)
 
+	go s.runSchedulerLoop(ctx)
+
 	restMux := httprouter.New()
 
 	// The GET handlers

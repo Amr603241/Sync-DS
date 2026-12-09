@@ -7,6 +7,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/syncthing/syncthing/lib/config"
 	"github.com/syncthing/syncthing/lib/locations"
 )
 
@@ -30,14 +32,19 @@ type syncScheduleConfig struct {
 }
 
 var globalScheduler = struct {
-	mu     sync.Mutex
-	loaded bool
-	cfg    syncScheduleConfig
+	mu           sync.Mutex
+	loaded       bool
+	cfg          syncScheduleConfig
+	appliedQuiet bool
+	prevPaused   map[string]bool
+	prevSendKbps int
+	prevRecvKbps int
 }{
 	cfg: syncScheduleConfig{
 		QuietStart: "23:00",
 		QuietEnd:   "07:00",
 	},
+	prevPaused: make(map[string]bool),
 }
 
 func schedulerStorePath() string {
@@ -88,6 +95,84 @@ func isWithinQuietWindow(cfg syncScheduleConfig, now time.Time) bool {
 	return curMin >= startMin || curMin < endMin
 }
 
+func (s *service) runSchedulerLoop(ctx context.Context) {
+	ticker := time.NewTicker(60 * time.Second)
+	defer ticker.Stop()
+	s.applyScheduleNow(time.Now())
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			s.applyScheduleNow(now)
+		}
+	}
+}
+
+func (s *service) applyScheduleNow(now time.Time) {
+	if s.cfg == nil {
+		return
+	}
+	globalScheduler.mu.Lock()
+	loadSchedulerLocked()
+	sched := globalScheduler.cfg
+	inQuiet := isWithinQuietWindow(sched, now)
+	wasApplied := globalScheduler.appliedQuiet
+	prevPaused := globalScheduler.prevPaused
+	prevSend := globalScheduler.prevSendKbps
+	prevRecv := globalScheduler.prevRecvKbps
+	globalScheduler.mu.Unlock()
+
+	if inQuiet && !wasApplied {
+		pauseSet := make(map[string]bool, len(sched.PauseFolders))
+		for _, id := range sched.PauseFolders {
+			pauseSet[strings.TrimSpace(id)] = true
+		}
+		savedPaused := make(map[string]bool)
+		var savedSend, savedRecv int
+		_, err := s.cfg.Modify(func(cfg *config.Configuration) {
+			savedSend = cfg.Options.MaxSendKbps
+			savedRecv = cfg.Options.MaxRecvKbps
+			if sched.MaxSendKbps > 0 {
+				cfg.Options.MaxSendKbps = sched.MaxSendKbps
+			}
+			if sched.MaxRecvKbps > 0 {
+				cfg.Options.MaxRecvKbps = sched.MaxRecvKbps
+			}
+			for i := range cfg.Folders {
+				if pauseSet[cfg.Folders[i].ID] {
+					savedPaused[cfg.Folders[i].ID] = cfg.Folders[i].Paused
+					cfg.Folders[i].Paused = true
+				}
+			}
+		})
+		if err == nil {
+			globalScheduler.mu.Lock()
+			globalScheduler.appliedQuiet = true
+			globalScheduler.prevPaused = savedPaused
+			globalScheduler.prevSendKbps = savedSend
+			globalScheduler.prevRecvKbps = savedRecv
+			globalScheduler.mu.Unlock()
+		}
+	} else if !inQuiet && wasApplied {
+		_, err := s.cfg.Modify(func(cfg *config.Configuration) {
+			cfg.Options.MaxSendKbps = prevSend
+			cfg.Options.MaxRecvKbps = prevRecv
+			for i := range cfg.Folders {
+				if wasPaused, ok := prevPaused[cfg.Folders[i].ID]; ok {
+					cfg.Folders[i].Paused = wasPaused
+				}
+			}
+		})
+		if err == nil {
+			globalScheduler.mu.Lock()
+			globalScheduler.appliedQuiet = false
+			globalScheduler.prevPaused = make(map[string]bool)
+			globalScheduler.mu.Unlock()
+		}
+	}
+}
+
 func (s *service) getSyncDSScheduler(w http.ResponseWriter, r *http.Request) {
 	if isViewerContext(r.Context()) {
 		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required"))
@@ -133,6 +218,7 @@ func (s *service) postSyncDSScheduler(w http.ResponseWriter, r *http.Request) {
 	globalScheduler.mu.Unlock()
 
 	s.recordAudit("admin", roleAdmin, "scheduler_update", "", r.Method, "ok", "updated smart sync schedule")
+	s.applyScheduleNow(time.Now())
 	sendJSON(w, map[string]any{
 		"ok":            true,
 		"schedule":      req,

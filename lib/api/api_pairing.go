@@ -860,6 +860,7 @@ func (s *service) postNoAuthMonitorPair(w http.ResponseWriter, r *http.Request) 
 
 	bundle := s.buildMonitorBundle(r)
 	if strings.TrimSpace(req.ClientPubKey) != "" {
+		bundle["clipboardKey"] = getOrCreateNodeClipboardKey()
 		rawBundle, err := json.Marshal(bundle)
 		if err != nil {
 			writeJSONError(w, http.StatusInternalServerError, err)

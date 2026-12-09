@@ -19,6 +19,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/shirou/gopsutil/v4/disk"
 )
 
 var stVersionSuffixRe = regexp.MustCompile(`~\d{8}-\d{6}(\.[^.]+)?$`)
@@ -260,6 +262,31 @@ func (s *service) getSyncDSAlertsFeed(w http.ResponseWriter, r *http.Request) {
 				Detail:   "المزامنة متوقفة للمجلد " + f.ID,
 				FolderID: f.ID,
 			})
+		}
+		if usage, uErr := disk.Usage(f.Path); uErr == nil && usage.Total > 0 {
+			freePct := 100.0 - usage.UsedPercent
+			if freePct < 10.0 {
+				items = append(items, alertFeedItem{
+					ID:       "disk_low_" + f.ID,
+					Severity: "critical",
+					Category: "storage",
+					Title:    "مساحة القرص منخفضة للمجلد: " + f.ID,
+					Detail:   fmt.Sprintf("المساحة المتبقية %.1f%% فقط", freePct),
+					FolderID: f.ID,
+				})
+			}
+		}
+		if s.model != nil {
+			if _, _, err := s.model.State(f.ID); err != nil {
+				items = append(items, alertFeedItem{
+					ID:       "folder_err_" + f.ID,
+					Severity: "critical",
+					Category: "folder",
+					Title:    "خطأ مزامنة في المجلد: " + f.ID,
+					Detail:   err.Error(),
+					FolderID: f.ID,
+				})
+			}
 		}
 	}
 

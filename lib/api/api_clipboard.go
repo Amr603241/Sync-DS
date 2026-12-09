@@ -7,13 +7,19 @@
 package api
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/syncthing/syncthing/lib/locations"
 )
 
 const clipboardTTL = 5 * time.Minute
@@ -30,7 +36,48 @@ type clipboardEntry struct {
 var globalClipboard = struct {
 	mu    sync.Mutex
 	entry *clipboardEntry
+	key   string
 }{}
+
+func getOrCreateNodeClipboardKey() string {
+	globalClipboard.mu.Lock()
+	defer globalClipboard.mu.Unlock()
+	if globalClipboard.key != "" {
+		return globalClipboard.key
+	}
+	base := locations.GetBaseDir(locations.ConfigBaseDir)
+	keyPath := ""
+	if strings.TrimSpace(base) != "" {
+		keyPath = filepath.Join(base, "syncds-clipboard-key.b64")
+		if raw, err := os.ReadFile(keyPath); err == nil {
+			k := strings.TrimSpace(string(raw))
+			if b, decErr := base64.StdEncoding.DecodeString(k); decErr == nil && len(b) == 32 {
+				globalClipboard.key = k
+				return k
+			}
+		}
+	}
+	buf := make([]byte, 32)
+	_, _ = rand.Read(buf)
+	k := base64.StdEncoding.EncodeToString(buf)
+	globalClipboard.key = k
+	if keyPath != "" {
+		_ = os.MkdirAll(filepath.Dir(keyPath), 0o700)
+		_ = os.WriteFile(keyPath, []byte(k), 0o600)
+	}
+	return k
+}
+
+func (s *service) getSyncDSClipboardKey(w http.ResponseWriter, r *http.Request) {
+	if isViewerContext(r.Context()) {
+		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required"))
+		return
+	}
+	sendJSON(w, map[string]any{
+		"key": getOrCreateNodeClipboardKey(),
+		"alg": "aes-256-gcm",
+	})
+}
 
 func (s *service) postSyncDSClipboard(w http.ResponseWriter, r *http.Request) {
 	if isViewerContext(r.Context()) {
