@@ -287,6 +287,35 @@ func (s *service) postSyncDSShareLink(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (s *service) getSyncDSShareLinks(w http.ResponseWriter, r *http.Request) {
+	if isViewerContext(r.Context()) {
+		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required"))
+		return
+	}
+	now := time.Now().UTC()
+	globalShareLinks.mu.Lock()
+	loadShareLinksLocked()
+	active := make([]map[string]any, 0, len(globalShareLinks.items))
+	for _, v := range globalShareLinks.items {
+		if v.ExpiresAt.Before(now) {
+			continue
+		}
+		active = append(active, map[string]any{
+			"token":             v.Token,
+			"folderID":          v.FolderID,
+			"fileName":          filepath.Base(v.FilePath),
+			"urlPath":           "/rest/noauth/share/" + v.Token,
+			"expiresAt":         v.ExpiresAt.Format(time.RFC3339),
+			"passwordProtected": v.HasPass,
+			"encryptAtRest":     v.EncryptAtRest,
+			"downloads":         v.Downloads,
+			"maxDownloads":      v.MaxDownloads,
+		})
+	}
+	globalShareLinks.mu.Unlock()
+	sendJSON(w, map[string]any{"links": active})
+}
+
 func (s *service) getNoAuthShareDownload(w http.ResponseWriter, r *http.Request) {
 	token := strings.TrimPrefix(r.URL.Path, "/rest/noauth/share/")
 	token = strings.Trim(token, "/")

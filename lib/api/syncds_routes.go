@@ -50,6 +50,10 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/security/shield", s.getSyncDSSecurityShield)   // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/folders/virtual-mode", s.getSyncDSFolderVirtualMode) // [folderID]
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/fs/download", s.getSyncDSFSDownload)           // [folder, path]
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/fs/stream", s.getSyncDSFSStream)               // [folder, path]
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/versions/list", s.getSyncDSVersionsList)       // [folder, q]
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/alerts/feed", s.getSyncDSAlertsFeed)           // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/share/links", s.getSyncDSShareLinks)           // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/folders/encryption", s.getSyncDSFoldersEncryption) // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/clipboard", s.getSyncDSClipboard)                // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/scheduler", s.getSyncDSScheduler)                // -
@@ -110,6 +114,7 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock", s.postNoAuthUnlock)                               // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock/reset-pin", s.postNoAuthUnlockResetPIN)             // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/monitor/pair", s.postNoAuthMonitorPair)                    // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/versions/restore", s.postSyncDSVersionsRestore)             // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/share/link", s.postSyncDSShareLink)                        // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/fs/upload", s.postSyncDSFSUpload)                        // [folder, path]
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/tunnel/start", s.postSyncDSTunnelStart)                    // -

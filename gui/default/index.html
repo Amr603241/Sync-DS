@@ -2095,6 +2095,7 @@
             <p class="help-block text-info" ng-if="networkLab.digestSendResult && !networkLab.digestSendResult.sent" translate>Digest generated (configure Telegram, Email, or Webhook in Settings to deliver remotely).</p>
           </div>
         </div>
+        <ng-include src="'syncthing/syncds/remoteControlView.html'"></ng-include>
       </section>
 
       <section ng-if="authenticated && config && workspaceView === 'settings'" aria-label="{{'Settings' | translate}}" role="region">
@@ -2298,6 +2299,7 @@
   <script type="text/javascript" src="syncthing/folder/versionTimelineController.js"></script>
   <script type="text/javascript" src="syncthing/syncds/healthAndNotesController.js"></script>
   <script type="text/javascript" src="syncthing/syncds/networkLabController.js"></script>
+  <script type="text/javascript" src="syncthing/syncds/remoteControlController.js"></script>
   <script type="text/javascript" src="syncthing/core/syncthingController.js"></script>
   <script type="text/javascript" src="syncthing/core/tooltipDirective.js"></script>
   <script type="text/javascript" src="syncthing/core/lazyCollapseDirective.js"></script>
