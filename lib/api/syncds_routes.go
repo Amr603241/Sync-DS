@@ -44,6 +44,7 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/reports/digest", s.getSyncDSReportsDigest)       // [period]
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/turbo-mode", s.getSyncDSTurboMode)             // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/monitor/qr", s.getSyncDSMonitorQR)             // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/tunnel/status", s.getSyncDSTunnelStatus)       // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/security/shield", s.getSyncDSSecurityShield)   // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/folders/virtual-mode", s.getSyncDSFolderVirtualMode) // [folderID]
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/fs/download", s.getSyncDSFSDownload)           // [folder, path]
@@ -100,6 +101,8 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/unlock/reset-pin", s.postNoAuthUnlockResetPIN)             // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/noauth/monitor/pair", s.postNoAuthMonitorPair)                    // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/share/link", s.postSyncDSShareLink)                        // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/tunnel/start", s.postSyncDSTunnelStart)                    // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/tunnel/stop", s.postSyncDSTunnelStop)                      // -
 
 	// DELETE handlers
 	restMux.HandlerFunc(http.MethodDelete, "/rest/system/backup/snapshots", s.deleteSystemBackupSnapshot) // name

@@ -659,6 +659,9 @@ func resolveMonitorEndpoints(r *http.Request, scheme, port string, externalAddrs
 			}
 		}
 	}
+	if active := getTunnelManager().ActiveWanURL(); active != "" {
+		wanURL = active
+	}
 	for _, envKey := range []string{"SYNCDS_TUNNEL_URL", "CLOUDFLARE_TUNNEL_URL"} {
 		if v := strings.TrimSpace(os.Getenv(envKey)); v != "" {
 			wanURL = strings.TrimRight(v, "/")

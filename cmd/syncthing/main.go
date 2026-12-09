@@ -17,6 +17,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"net"
 	"net/http"
 	_ "net/http/pprof" // Need to import this to support STPROFILER.
 	"net/url"
@@ -28,6 +29,7 @@ import (
 	"runtime/pprof"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 	"text/tabwriter"
 	"time"
@@ -51,6 +53,7 @@ import (
 	"github.com/syncthing/syncthing/lib/locations"
 	"github.com/syncthing/syncthing/lib/osutil"
 	"github.com/syncthing/syncthing/lib/protocol"
+	"github.com/syncthing/syncthing/lib/rand"
 	"github.com/syncthing/syncthing/lib/svcutil"
 	"github.com/syncthing/syncthing/lib/syncthing"
 	"github.com/syncthing/syncthing/lib/upgrade"
@@ -503,6 +506,7 @@ func (c *serveCmd) runSyncthingApp(serviceCtx context.Context) svcutil.ExitStatu
 	}
 	earlyService.Add(cfgWrapper)
 	config.RegisterInfoMetrics(cfgWrapper)
+	ensureStartupLANAndFirewall(cfgWrapper)
 
 	// Candidate builds should auto upgrade. Make sure the option is set,
 	// unless we are in a build where it's disabled or the STNOUPGRADE
@@ -1180,4 +1184,35 @@ func (m migratingAPI) Serve(ctx context.Context) error {
 	}()
 	<-ctx.Done()
 	return srv.Close()
+}
+
+func ensureStartupLANAndFirewall(cfgWrapper config.Wrapper) {
+	guiCfg := cfgWrapper.GUI()
+	if guiCfg.Enabled && guiCfg.Network() == "tcp" {
+		if host, port, err := net.SplitHostPort(guiCfg.Address()); err == nil {
+			h := strings.ToLower(strings.Trim(host, "[]"))
+			if h == "127.0.0.1" || h == "localhost" || h == "::1" || h == "" {
+				if port == "" {
+					port = "8384"
+				}
+				newAddr := net.JoinHostPort("0.0.0.0", port)
+				if waiter, modErr := cfgWrapper.Modify(func(cfg *config.Configuration) {
+					if cfg.GUI.APIKey == "" {
+						cfg.GUI.APIKey = rand.String(32)
+					}
+					cfg.GUI.RawAddress = newAddr
+				}); modErr == nil {
+					waiter.Wait()
+					_ = cfgWrapper.Save()
+				}
+			}
+		}
+	}
+	if build.IsWindows {
+		go func() {
+			if exe, err := os.Executable(); err == nil && exe != "" {
+				_ = osutil.EnsureSyncDSFirewallRules(exe)
+			}
+		}()
+	}
 }
