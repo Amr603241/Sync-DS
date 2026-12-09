@@ -50,6 +50,10 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/security/shield", s.getSyncDSSecurityShield)   // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/folders/virtual-mode", s.getSyncDSFolderVirtualMode) // [folderID]
 	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/fs/download", s.getSyncDSFSDownload)           // [folder, path]
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/folders/encryption", s.getSyncDSFoldersEncryption) // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/clipboard", s.getSyncDSClipboard)                // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/scheduler", s.getSyncDSScheduler)                // -
+	restMux.HandlerFunc(http.MethodGet, "/rest/syncds/widget/summary", s.getSyncDSWidgetSummary)       // -
 	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/share/", s.getNoAuthShareDownload)             // /{token}
 	restMux.HandlerFunc(http.MethodGet, "/rest/noauth/lock", s.getNoAuthLockStatus)                    // -
 
@@ -70,6 +74,10 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/lock", s.postSystemLock)                                   // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/lock/pin", s.postSystemLockPIN)                            // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/vault/verify-pin", s.postSyncDSVaultVerifyPIN)             // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/vault/lock", s.postSyncDSVaultLock)                        // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/folders/encryption", s.postSyncDSFoldersEncryption)        // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/clipboard", s.postSyncDSClipboard)                         // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/scheduler", s.postSyncDSScheduler)                         // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/system/conflicts/resolve", s.postSystemConflictsResolve)          // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/ports/resolve-gui", s.postSyncDSPortsResolveGUI)           // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/storage/prune", s.postSyncDSStoragePrune)                  // -

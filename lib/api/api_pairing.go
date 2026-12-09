@@ -472,7 +472,8 @@ func mergePairAddresses(primary, secondary []string) []string {
 }
 
 type monitorPairRequest struct {
-	PIN string `json:"pin"`
+	PIN          string `json:"pin"`
+	ClientPubKey string `json:"clientPubKey,omitempty"`
 }
 
 var monitorPairLimiter = struct {
@@ -857,5 +858,30 @@ func (s *service) postNoAuthMonitorPair(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	sendJSON(w, s.buildMonitorBundle(r))
+	bundle := s.buildMonitorBundle(r)
+	if strings.TrimSpace(req.ClientPubKey) != "" {
+		rawBundle, err := json.Marshal(bundle)
+		if err != nil {
+			writeJSONError(w, http.StatusInternalServerError, err)
+			return
+		}
+		stinv2, err := sealSTINV2(req.ClientPubKey, rawBundle)
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, err)
+			return
+		}
+		// Return sealed STINV2 envelope and non-secret connection metadata only.
+		sendJSON(w, map[string]any{
+			"stinv2":        stinv2,
+			"lanUrl":        bundle["lanUrl"],
+			"wanUrl":        bundle["wanUrl"],
+			"wanUrls":       bundle["wanUrls"],
+			"tlsCertSha256": bundle["tlsCertSha256"],
+			"deviceName":    bundle["deviceName"],
+			"deviceID":      bundle["deviceID"],
+			"macAddress":    bundle["macAddress"],
+		})
+		return
+	}
+	sendJSON(w, bundle)
 }

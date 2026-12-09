@@ -71,6 +71,12 @@ func (m *vaultTokenManager) Verify(token, folderID string) bool {
 	return entry.folderID == "" || entry.folderID == folderID
 }
 
+func (m *vaultTokenManager) RevokeAll() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	clear(m.tokens)
+}
+
 func (s *service) vaultTokens() *vaultTokenManager {
 	s.snapshotMgrMu.Lock()
 	defer s.snapshotMgrMu.Unlock()
@@ -144,4 +150,14 @@ func (s *service) postSyncDSVaultVerifyPIN(w http.ResponseWriter, r *http.Reques
 		"vaultToken": tok,
 		"expiresAt":  exp.UTC().Format(time.RFC3339),
 	})
+}
+
+func (s *service) postSyncDSVaultLock(w http.ResponseWriter, r *http.Request) {
+	if isViewerContext(r.Context()) {
+		writeJSONError(w, http.StatusForbidden, errors.New("viewer role is read-only"))
+		return
+	}
+	s.vaultTokens().RevokeAll()
+	s.recordAudit("admin", roleAdmin, "vault_lock", "", r.Method, "ok", "all vault tokens revoked")
+	sendJSON(w, map[string]any{"ok": true, "locked": true})
 }

@@ -1472,11 +1472,11 @@ func (s *service) getReport(w http.ResponseWriter, r *http.Request) {
 	if val, _ := strconv.Atoi(r.URL.Query().Get("version")); val > 0 {
 		version = val
 	}
-	if r, err := s.urService.ReportDataPreview(context.TODO(), version); err != nil {
+	if rep, err := s.urService.ReportDataPreview(r.Context(), version); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	} else {
-		sendJSON(w, r)
+		sendJSON(w, rep)
 	}
 }
 

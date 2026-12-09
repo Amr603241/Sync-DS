@@ -8,7 +8,6 @@ package api
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
@@ -21,30 +20,82 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/syncthing/syncthing/lib/locations"
 )
 
 type shareLinkRequest struct {
-	Folder     string `json:"folder"`
-	Path       string `json:"path"`
-	TTLMinutes int    `json:"ttlMinutes,omitempty"`
-	Password   string `json:"password,omitempty"`
+	Folder        string `json:"folder"`
+	Path          string `json:"path"`
+	TTLMinutes    int    `json:"ttlMinutes,omitempty"`
+	Password      string `json:"password,omitempty"`
+	MaxDownloads  int    `json:"maxDownloads,omitempty"`
+	EncryptAtRest bool   `json:"encryptAtRest,omitempty"`
 }
 
 type shareLinkEntry struct {
-	Token      string
-	FolderID   string
-	FilePath   string
-	Salt       [16]byte
-	PassHash   [32]byte
-	HasPass    bool
-	ExpiresAt  time.Time
+	Token         string    `json:"token"`
+	FolderID      string    `json:"folderID"`
+	FilePath      string    `json:"filePath"`
+	EncryptedPath string    `json:"encryptedPath,omitempty"`
+	Salt          [16]byte  `json:"salt"`
+	PassHash      [32]byte  `json:"passHash"`
+	HasPass       bool      `json:"hasPass"`
+	EncryptAtRest bool      `json:"encryptAtRest"`
+	MaxDownloads  int       `json:"maxDownloads,omitempty"`
+	Downloads     int       `json:"downloads,omitempty"`
+	ExpiresAt     time.Time `json:"expiresAt"`
 }
 
 var globalShareLinks = struct {
-	mu    sync.Mutex
-	items map[string]shareLinkEntry
+	mu     sync.Mutex
+	loaded bool
+	items  map[string]shareLinkEntry
 }{
 	items: make(map[string]shareLinkEntry),
+}
+
+func shareLinksStorePath() string {
+	base := locations.GetBaseDir(locations.ConfigBaseDir)
+	if strings.TrimSpace(base) == "" {
+		return ""
+	}
+	return filepath.Join(base, "syncds-share-links.json")
+}
+
+func loadShareLinksLocked() {
+	if globalShareLinks.loaded {
+		return
+	}
+	globalShareLinks.loaded = true
+	p := shareLinksStorePath()
+	if p == "" {
+		return
+	}
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return
+	}
+	var saved map[string]shareLinkEntry
+	if json.Unmarshal(raw, &saved) == nil && saved != nil {
+		now := time.Now().UTC()
+		for k, v := range saved {
+			if !v.ExpiresAt.Before(now) {
+				globalShareLinks.items[k] = v
+			}
+		}
+	}
+}
+
+func persistShareLinksLocked() {
+	p := shareLinksStorePath()
+	if p == "" {
+		return
+	}
+	_ = os.MkdirAll(filepath.Dir(p), 0o700)
+	if data, err := json.Marshal(globalShareLinks.items); err == nil {
+		_ = os.WriteFile(p, data, 0o600)
+	}
 }
 
 func (s *service) resolveSharedFolderFile(folderID, relPath string) (string, os.FileInfo, error) {
@@ -128,12 +179,16 @@ func (s *service) getSyncDSFSDownload(w http.ResponseWriter, r *http.Request) {
 }
 
 func hashSharePassword(salt [16]byte, password string) [32]byte {
-	h := sha256.New()
-	_, _ = h.Write(salt[:])
-	_, _ = h.Write([]byte(password))
+	derived := deriveSyncDSKey(password, salt[:])
 	var out [32]byte
-	copy(out[:], h.Sum(nil))
+	copy(out[:], derived)
 	return out
+}
+
+func shareEncryptedBlobPath(token string) string {
+	dir := filepath.Join(os.TempDir(), "syncds-e2ee-shares")
+	_ = os.MkdirAll(dir, 0o700)
+	return filepath.Join(dir, token+".e2ee")
 }
 
 func (s *service) postSyncDSShareLink(w http.ResponseWriter, r *http.Request) {
@@ -171,25 +226,55 @@ func (s *service) postSyncDSShareLink(w http.ResponseWriter, r *http.Request) {
 	token := base64.RawURLEncoding.EncodeToString(tokenBytes[:])
 
 	entry := shareLinkEntry{
-		Token:     token,
-		FolderID:  req.Folder,
-		FilePath:  filePath,
-		ExpiresAt: time.Now().UTC().Add(time.Duration(ttl) * time.Minute),
+		Token:         token,
+		FolderID:      req.Folder,
+		FilePath:      filePath,
+		MaxDownloads:  req.MaxDownloads,
+		EncryptAtRest: req.EncryptAtRest && req.Password != "",
+		ExpiresAt:     time.Now().UTC().Add(time.Duration(ttl) * time.Minute),
 	}
 	if req.Password != "" {
 		_, _ = rand.Read(entry.Salt[:])
 		entry.PassHash = hashSharePassword(entry.Salt, req.Password)
 		entry.HasPass = true
+		if entry.EncryptAtRest {
+			rawPlain, err := os.ReadFile(filePath)
+			if err != nil {
+				writeJSONError(w, http.StatusInternalServerError, err)
+				return
+			}
+			if int64(len(rawPlain)) > (64 << 20) {
+				writeJSONError(w, http.StatusBadRequest, errors.New("file too large for E2EE at-rest share (max 64 MiB)"))
+				return
+			}
+			key := deriveSyncDSKey(req.Password, entry.Salt[:])
+			sealed, err := sealSyncDSPayload(key, rawPlain)
+			if err != nil {
+				writeJSONError(w, http.StatusInternalServerError, err)
+				return
+			}
+			encPath := shareEncryptedBlobPath(token)
+			if err := os.WriteFile(encPath, sealed, 0o600); err != nil {
+				writeJSONError(w, http.StatusInternalServerError, err)
+				return
+			}
+			entry.EncryptedPath = encPath
+		}
 	}
 
 	now := time.Now().UTC()
 	globalShareLinks.mu.Lock()
+	loadShareLinksLocked()
 	for k, v := range globalShareLinks.items {
 		if v.ExpiresAt.Before(now) {
+			if v.EncryptedPath != "" {
+				_ = os.Remove(v.EncryptedPath)
+			}
 			delete(globalShareLinks.items, k)
 		}
 	}
 	globalShareLinks.items[token] = entry
+	persistShareLinksLocked()
 	globalShareLinks.mu.Unlock()
 
 	sendJSON(w, map[string]any{
@@ -197,6 +282,8 @@ func (s *service) postSyncDSShareLink(w http.ResponseWriter, r *http.Request) {
 		"urlPath":           "/rest/noauth/share/" + token,
 		"expiresAt":         entry.ExpiresAt.Format(time.RFC3339),
 		"passwordProtected": entry.HasPass,
+		"encryptAtRest":     entry.EncryptAtRest,
+		"maxDownloads":      entry.MaxDownloads,
 	})
 }
 
@@ -210,9 +297,14 @@ func (s *service) getNoAuthShareDownload(w http.ResponseWriter, r *http.Request)
 
 	now := time.Now().UTC()
 	globalShareLinks.mu.Lock()
+	loadShareLinksLocked()
 	entry, ok := globalShareLinks.items[token]
-	if ok && entry.ExpiresAt.Before(now) {
+	if ok && (entry.ExpiresAt.Before(now) || (entry.MaxDownloads > 0 && entry.Downloads >= entry.MaxDownloads)) {
+		if entry.EncryptedPath != "" {
+			_ = os.Remove(entry.EncryptedPath)
+		}
 		delete(globalShareLinks.items, token)
+		persistShareLinksLocked()
 		ok = false
 	}
 	globalShareLinks.mu.Unlock()
@@ -222,8 +314,9 @@ func (s *service) getNoAuthShareDownload(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	var pass string
 	if entry.HasPass {
-		pass := r.Header.Get("X-Share-Password")
+		pass = r.Header.Get("X-Share-Password")
 		if pass == "" {
 			pass = r.URL.Query().Get("p")
 		}
@@ -232,6 +325,40 @@ func (s *service) getNoAuthShareDownload(w http.ResponseWriter, r *http.Request)
 			writeJSONError(w, http.StatusUnauthorized, errors.New("password required or incorrect"))
 			return
 		}
+	}
+
+	globalShareLinks.mu.Lock()
+	if cur, exists := globalShareLinks.items[token]; exists {
+		cur.Downloads++
+		if cur.MaxDownloads > 0 && cur.Downloads >= cur.MaxDownloads {
+			if cur.EncryptedPath != "" {
+				_ = os.Remove(cur.EncryptedPath)
+			}
+			delete(globalShareLinks.items, token)
+		} else {
+			globalShareLinks.items[token] = cur
+		}
+		persistShareLinksLocked()
+	}
+	globalShareLinks.mu.Unlock()
+
+	if entry.EncryptAtRest && entry.EncryptedPath != "" {
+		sealed, err := os.ReadFile(entry.EncryptedPath)
+		if err != nil {
+			writeJSONError(w, http.StatusNotFound, errors.New("encrypted share payload unavailable"))
+			return
+		}
+		plain, err := openSyncDSPayload(deriveSyncDSKey(pass, entry.Salt[:]), sealed)
+		if err != nil {
+			writeJSONError(w, http.StatusUnauthorized, errors.New("failed to decrypt share payload"))
+			return
+		}
+		base := filepath.Base(entry.FilePath)
+		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", base))
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(plain)
+		return
 	}
 
 	info, err := os.Stat(entry.FilePath)
@@ -286,16 +413,62 @@ func (s *service) postSyncDSFSUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tmpPath := tmpFile.Name()
-	n, copyErr := io.Copy(tmpFile, io.LimitReader(r.Body, 512<<20))
-	closeErr := tmpFile.Close()
-	if copyErr != nil || closeErr != nil {
-		_ = os.Remove(tmpPath)
-		if copyErr != nil {
-			writeJSONError(w, http.StatusInternalServerError, copyErr)
-		} else {
-			writeJSONError(w, http.StatusInternalServerError, closeErr)
+	e2eeMode := r.URL.Query().Get("e2ee") == "1"
+	encryptPass := strings.TrimSpace(r.Header.Get("X-SyncDS-Encrypt-Password"))
+
+	var n int64
+	if e2eeMode {
+		if encryptPass == "" {
+			_ = tmpFile.Close()
+			_ = os.Remove(tmpPath)
+			writeJSONError(w, http.StatusBadRequest, errors.New("X-SyncDS-Encrypt-Password required when e2ee=1"))
+			return
 		}
-		return
+		rawBytes, readErr := io.ReadAll(io.LimitReader(r.Body, 64<<20))
+		if readErr != nil {
+			_ = tmpFile.Close()
+			_ = os.Remove(tmpPath)
+			writeJSONError(w, http.StatusInternalServerError, readErr)
+			return
+		}
+		var salt [16]byte
+		_, _ = rand.Read(salt[:])
+		sealed, sealErr := sealSyncDSPayload(deriveSyncDSKey(encryptPass, salt[:]), rawBytes)
+		if sealErr != nil {
+			_ = tmpFile.Close()
+			_ = os.Remove(tmpPath)
+			writeJSONError(w, http.StatusInternalServerError, sealErr)
+			return
+		}
+		var buf []byte
+		buf = append(buf, []byte(syncDSFileMagic)...)
+		buf = append(buf, salt[:]...)
+		buf = append(buf, sealed...)
+		written, writeErr := tmpFile.Write(buf)
+		closeErr := tmpFile.Close()
+		if writeErr != nil || closeErr != nil {
+			_ = os.Remove(tmpPath)
+			writeJSONError(w, http.StatusInternalServerError, errors.New("failed writing encrypted upload"))
+			return
+		}
+		n = int64(written)
+		if !strings.HasSuffix(strings.ToLower(targetAbs), ".e2ee") {
+			targetAbs += ".e2ee"
+			relCheck += ".e2ee"
+		}
+	} else {
+		var copyErr error
+		n, copyErr = io.Copy(tmpFile, io.LimitReader(r.Body, 512<<20))
+		closeErr := tmpFile.Close()
+		if copyErr != nil || closeErr != nil {
+			_ = os.Remove(tmpPath)
+			if copyErr != nil {
+				writeJSONError(w, http.StatusInternalServerError, copyErr)
+			} else {
+				writeJSONError(w, http.StatusInternalServerError, closeErr)
+			}
+			return
+		}
 	}
 	if err := os.Rename(tmpPath, targetAbs); err != nil {
 		_ = os.Remove(tmpPath)
@@ -306,5 +479,6 @@ func (s *service) postSyncDSFSUpload(w http.ResponseWriter, r *http.Request) {
 		"ok":    true,
 		"path":  filepath.ToSlash(relCheck),
 		"bytes": n,
+		"e2ee":  e2eeMode,
 	})
 }
