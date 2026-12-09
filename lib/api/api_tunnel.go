@@ -27,44 +27,62 @@ import (
 
 var tryCloudflareURLRe = regexp.MustCompile(`https://[a-zA-Z0-9-]+\.trycloudflare\.com`)
 
-// TunnelStatus describes the live state of the Sync DS persistent remote tunnel.
-type TunnelStatus struct {
-	Enabled    bool   `json:"enabled"`
-	Active     bool   `json:"active"`
-	Installing bool   `json:"installing,omitempty"`
-	WanURL     string `json:"wanUrl,omitempty"`
-	Provider   string `json:"provider,omitempty"`
-	LastError  string `json:"lastError,omitempty"`
+type persistentTunnelConfig struct {
+	AutoStartTunnel bool   `json:"autoStartTunnel"`
+	TunnelToken     string `json:"tunnelToken,omitempty"`
+	NamedWanURL     string `json:"namedWanUrl,omitempty"`
+	LastWanURL      string `json:"lastWanUrl,omitempty"`
 }
 
-// TunnelManager supervises a persistent cloudflared quick-tunnel subprocess and
-// surfaces active EasyTier/Tailscale mesh addresses when present.
+// TunnelStatus describes the live state of the Sync DS persistent remote tunnel.
+type TunnelStatus struct {
+	Enabled         bool     `json:"enabled"`
+	Active          bool     `json:"active"`
+	Installing      bool     `json:"installing,omitempty"`
+	AutoStartTunnel bool     `json:"autoStartTunnel"`
+	HasToken        bool     `json:"hasToken,omitempty"`
+	WanURL          string   `json:"wanUrl,omitempty"`
+	WanURLs         []string `json:"wanUrls,omitempty"`
+	Provider        string   `json:"provider,omitempty"`
+	LastError       string   `json:"lastError,omitempty"`
+}
+
+// TunnelManager supervises a persistent cloudflared tunnel (Named Token or
+// Quick Tunnel with Auto-Heal) and exposes active EasyTier/Tailscale mesh URLs.
 type TunnelManager struct {
-	mu         sync.Mutex
-	enabled    bool
-	active     bool
-	installing bool
-	wanURL     string
-	provider   string
-	lastErr    string
-	cancel     context.CancelFunc
+	mu          sync.Mutex
+	enabled     bool
+	active      bool
+	installing  bool
+	autoStart   bool
+	tunnelToken string
+	namedWanURL string
+	wanURL      string
+	provider    string
+	lastErr     string
+	stateFile   string
+	cancel      context.CancelFunc
 
 	lookPath    func(file string) (string, error)
+	statFile    func(name string) (os.FileInfo, error)
 	autoInstall bool
 }
 
 func NewTunnelManager() *TunnelManager {
 	return &TunnelManager{
 		lookPath:    exec.LookPath,
+		statFile:    os.Stat,
 		autoInstall: true,
 	}
 }
 
-func detectActiveMeshURL(scheme, port string) string {
+func detectAllMeshURLs(scheme, port string) []string {
 	addrs, err := net.InterfaceAddrs()
 	if err != nil {
-		return ""
+		return nil
 	}
+	var urls []string
+	seen := make(map[string]bool)
 	for _, a := range addrs {
 		ipNet, ok := a.(*net.IPNet)
 		if !ok || ipNet.IP.IsLoopback() {
@@ -76,56 +94,158 @@ func detectActiveMeshURL(scheme, port string) string {
 		}
 		s := ip4.String()
 		if isTailscaleCGNAT(ip4) || strings.HasPrefix(s, "10.") {
-			return fmt.Sprintf("%s://%s:%s", scheme, s, port)
+			u := fmt.Sprintf("%s://%s:%s", scheme, s, port)
+			if !seen[u] {
+				seen[u] = true
+				urls = append(urls, u)
+			}
 		}
 	}
+	return urls
+}
+
+func detectActiveMeshURL(scheme, port string) string {
+	urls := detectAllMeshURLs(scheme, port)
+	if len(urls) > 0 {
+		return urls[0]
+	}
 	return ""
+}
+
+func (tm *TunnelManager) SetStateFile(path string) {
+	tm.mu.Lock()
+	tm.stateFile = path
+	tm.mu.Unlock()
+	tm.loadStateLockedSafe()
+}
+
+func (tm *TunnelManager) loadStateLockedSafe() {
+	tm.mu.Lock()
+	sf := tm.stateFile
+	tm.mu.Unlock()
+	if sf == "" {
+		return
+	}
+	raw, err := os.ReadFile(sf)
+	if err != nil {
+		return
+	}
+	var cfg persistentTunnelConfig
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		return
+	}
+	tm.mu.Lock()
+	tm.autoStart = cfg.AutoStartTunnel
+	tm.tunnelToken = strings.TrimSpace(cfg.TunnelToken)
+	tm.namedWanURL = strings.TrimRight(strings.TrimSpace(cfg.NamedWanURL), "/")
+	if tm.wanURL == "" && cfg.NamedWanURL != "" {
+		tm.wanURL = tm.namedWanURL
+	}
+	tm.mu.Unlock()
+}
+
+func (tm *TunnelManager) saveStateLocked() {
+	if tm.stateFile == "" {
+		return
+	}
+	cfg := persistentTunnelConfig{
+		AutoStartTunnel: tm.autoStart,
+		TunnelToken:     tm.tunnelToken,
+		NamedWanURL:     tm.namedWanURL,
+		LastWanURL:      tm.wanURL,
+	}
+	if b, err := json.MarshalIndent(cfg, "", "  "); err == nil {
+		_ = os.MkdirAll(filepath.Dir(tm.stateFile), 0o755)
+		_ = os.WriteFile(tm.stateFile, b, 0o600)
+	}
+}
+
+func (tm *TunnelManager) collectWanURLsLocked() []string {
+	var out []string
+	seen := make(map[string]bool)
+	add := func(u string) {
+		u = strings.TrimRight(strings.TrimSpace(u), "/")
+		if u != "" && !seen[u] {
+			seen[u] = true
+			out = append(out, u)
+		}
+	}
+	add(tm.namedWanURL)
+	add(tm.wanURL)
+	for _, mesh := range detectAllMeshURLs("http", "8384") {
+		add(mesh)
+	}
+	return out
 }
 
 func (tm *TunnelManager) Status() TunnelStatus {
 	tm.mu.Lock()
 	defer tm.mu.Unlock()
-	st := TunnelStatus{
-		Enabled:    tm.enabled,
-		Active:     tm.active,
-		Installing: tm.installing,
-		WanURL:     tm.wanURL,
-		Provider:   tm.provider,
-		LastError:  tm.lastErr,
+	all := tm.collectWanURLsLocked()
+	primary := ""
+	if len(all) > 0 {
+		primary = all[0]
 	}
-	if st.WanURL == "" {
-		if mesh := detectActiveMeshURL("http", "8384"); mesh != "" {
-			st.WanURL = mesh
-			st.Active = true
-			if st.Provider == "" {
-				st.Provider = "mesh"
-			}
-		}
+	active := tm.active || (len(all) > 0 && primary != "")
+	provider := tm.provider
+	if provider == "" && len(all) > 0 && tm.tunnelToken == "" && tm.wanURL == "" {
+		provider = "mesh"
 	}
-	return st
+	return TunnelStatus{
+		Enabled:         tm.enabled,
+		Active:          active,
+		Installing:      tm.installing,
+		AutoStartTunnel: tm.autoStart,
+		HasToken:        tm.tunnelToken != "",
+		WanURL:          primary,
+		WanURLs:         all,
+		Provider:        provider,
+		LastError:       tm.lastErr,
+	}
 }
 
 func (tm *TunnelManager) ActiveWanURL() string {
 	tm.mu.Lock()
-	url := tm.wanURL
-	tm.mu.Unlock()
-	if url != "" {
-		return url
+	defer tm.mu.Unlock()
+	all := tm.collectWanURLsLocked()
+	if len(all) > 0 {
+		return all[0]
 	}
-	return detectActiveMeshURL("http", "8384")
+	return ""
 }
 
-func (tm *TunnelManager) Start(targetURL string) TunnelStatus {
+func (tm *TunnelManager) ActiveWanURLs() []string {
+	tm.mu.Lock()
+	defer tm.mu.Unlock()
+	return tm.collectWanURLsLocked()
+}
+
+func (tm *TunnelManager) StartWithOptions(targetURL, token, namedWanURL string, autoStart bool) TunnelStatus {
 	tm.mu.Lock()
 	if tm.cancel != nil {
 		tm.cancel()
 		tm.cancel = nil
 	}
 	tm.enabled = true
+	tm.autoStart = autoStart
 	tm.lastErr = ""
+	if strings.TrimSpace(token) != "" {
+		tm.tunnelToken = strings.TrimSpace(token)
+	}
+	if strings.TrimSpace(namedWanURL) != "" {
+		tm.namedWanURL = strings.TrimRight(strings.TrimSpace(namedWanURL), "/")
+		tm.wanURL = tm.namedWanURL
+	}
+	activeToken := tm.tunnelToken
+	tm.saveStateLocked()
+
 	ctx, cancel := context.WithCancel(context.Background())
 	tm.cancel = cancel
-	tm.provider = "cloudflared"
+	if activeToken != "" {
+		tm.provider = "cloudflare-named"
+	} else {
+		tm.provider = "cloudflared"
+	}
 
 	bin, err := tm.findCloudflaredLocked()
 	if err != nil {
@@ -133,28 +253,30 @@ func (tm *TunnelManager) Start(targetURL string) TunnelStatus {
 			tm.active = false
 			tm.installing = false
 			tm.lastErr = "cloudflared not installed on PATH; install cloudflared or use EasyTier/Tailscale"
-			st := TunnelStatus{
-				Enabled:   tm.enabled,
-				Active:    false,
-				WanURL:    tm.wanURL,
-				Provider:  tm.provider,
-				LastError: tm.lastErr,
-			}
 			tm.mu.Unlock()
-			return st
+			return tm.Status()
 		}
 		tm.active = false
 		tm.installing = true
 		tm.lastErr = "جاري تنزيل وتشغيل cloudflared تلقائياً..."
 		tm.mu.Unlock()
-		go tm.downloadAndSupervise(ctx, targetURL)
+		go tm.downloadAndSupervise(ctx, targetURL, activeToken)
 		return tm.Status()
 	}
 	tm.installing = false
 	tm.mu.Unlock()
 
-	go tm.supervise(ctx, bin, targetURL)
+	go tm.supervise(ctx, bin, targetURL, activeToken)
 	return tm.Status()
+}
+
+func (tm *TunnelManager) Start(targetURL string) TunnelStatus {
+	tm.mu.Lock()
+	token := tm.tunnelToken
+	named := tm.namedWanURL
+	auto := tm.autoStart
+	tm.mu.Unlock()
+	return tm.StartWithOptions(targetURL, token, named, auto)
 }
 
 func (tm *TunnelManager) Stop() TunnelStatus {
@@ -166,8 +288,10 @@ func (tm *TunnelManager) Stop() TunnelStatus {
 	tm.enabled = false
 	tm.active = false
 	tm.installing = false
+	tm.autoStart = false
 	tm.wanURL = ""
 	tm.lastErr = ""
+	tm.saveStateLocked()
 	tm.mu.Unlock()
 	return tm.Status()
 }
@@ -193,8 +317,10 @@ func (tm *TunnelManager) findCloudflaredLocked() (string, error) {
 		`C:\Program Files\cloudflared\cloudflared.exe`,
 	}
 	for _, candidate := range candidates {
-		if _, err := os.Stat(candidate); err == nil {
-			return candidate, nil
+		if tm.statFile != nil {
+			if _, err := tm.statFile(candidate); err == nil {
+				return candidate, nil
+			}
 		}
 		if p, err := tm.lookPath(candidate); err == nil {
 			return p, nil
@@ -203,7 +329,7 @@ func (tm *TunnelManager) findCloudflaredLocked() (string, error) {
 	return "", errors.New("cloudflared not found")
 }
 
-func (tm *TunnelManager) downloadAndSupervise(ctx context.Context, targetURL string) {
+func (tm *TunnelManager) downloadAndSupervise(ctx context.Context, targetURL, token string) {
 	dlURL := "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
 	if runtime.GOOS == "linux" {
 		dlURL = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64"
@@ -254,7 +380,7 @@ func (tm *TunnelManager) downloadAndSupervise(ctx context.Context, targetURL str
 	tm.installing = false
 	tm.lastErr = ""
 	tm.mu.Unlock()
-	tm.supervise(ctx, dest, targetURL)
+	tm.supervise(ctx, dest, targetURL, token)
 }
 
 func (tm *TunnelManager) setInstallFailed(msg string) {
@@ -265,14 +391,19 @@ func (tm *TunnelManager) setInstallFailed(msg string) {
 	tm.mu.Unlock()
 }
 
-func (tm *TunnelManager) supervise(ctx context.Context, bin, targetURL string) {
+func (tm *TunnelManager) supervise(ctx context.Context, bin, targetURL, token string) {
 	for {
 		if ctx.Err() != nil {
 			return
 		}
-		args := []string{"tunnel", "--no-autoupdate", "--url", targetURL}
-		if strings.HasPrefix(strings.ToLower(targetURL), "https://") {
-			args = append(args, "--no-tls-verify")
+		var args []string
+		if token != "" {
+			args = []string{"tunnel", "--no-autoupdate", "run", "--token", token}
+		} else {
+			args = []string{"tunnel", "--no-autoupdate", "--url", targetURL}
+			if strings.HasPrefix(strings.ToLower(targetURL), "https://") {
+				args = append(args, "--no-tls-verify")
+			}
 		}
 		cmd := exec.CommandContext(ctx, bin, args...)
 		stderr, err := cmd.StderrPipe()
@@ -294,17 +425,27 @@ func (tm *TunnelManager) supervise(ctx context.Context, bin, targetURL string) {
 				continue
 			}
 		}
+		if token != "" {
+			tm.mu.Lock()
+			tm.active = true
+			tm.installing = false
+			tm.lastErr = ""
+			tm.mu.Unlock()
+		}
 
 		scanner := bufio.NewScanner(stderr)
 		for scanner.Scan() {
 			line := scanner.Text()
-			if m := tryCloudflareURLRe.FindString(line); m != "" {
-				tm.mu.Lock()
-				tm.wanURL = m
-				tm.active = true
-				tm.installing = false
-				tm.lastErr = ""
-				tm.mu.Unlock()
+			if token == "" {
+				if m := tryCloudflareURLRe.FindString(line); m != "" {
+					tm.mu.Lock()
+					tm.wanURL = m
+					tm.active = true
+					tm.installing = false
+					tm.lastErr = ""
+					tm.saveStateLocked()
+					tm.mu.Unlock()
+				}
 			}
 		}
 		err = cmd.Wait()
@@ -343,6 +484,26 @@ func getTunnelManager() *TunnelManager {
 	return sharedTunnelMgr
 }
 
+// AutoStartTunnelOnBoot loads persistent tunnel state from homeDir and starts
+// the tunnel automatically in background when configured with autoStartTunnel.
+func AutoStartTunnelOnBoot(homeDir, guiAddr string, useTLS bool) {
+	if homeDir == "" {
+		return
+	}
+	tm := getTunnelManager()
+	tm.SetStateFile(filepath.Join(homeDir, "tunnel_state.json"))
+	st := tm.Status()
+	if !st.AutoStartTunnel && !st.HasToken {
+		return
+	}
+	scheme := "http"
+	if useTLS {
+		scheme = "https"
+	}
+	target := scheme + "://" + strings.Replace(guiAddr, "0.0.0.0", "127.0.0.1", 1)
+	tm.StartWithOptions(target, "", "", true)
+}
+
 func (s *service) getSyncDSTunnelStatus(w http.ResponseWriter, r *http.Request) {
 	if isViewerContext(r.Context()) {
 		writeJSONError(w, http.StatusForbidden, errors.New("admin privileges required"))
@@ -359,9 +520,12 @@ func (s *service) postSyncDSTunnelStart(w http.ResponseWriter, r *http.Request) 
 	defer r.Body.Close()
 
 	var body struct {
-		TargetURL string `json:"targetUrl,omitempty"`
+		TargetURL   string `json:"targetUrl,omitempty"`
+		TunnelToken string `json:"tunnelToken,omitempty"`
+		NamedWanURL string `json:"namedWanUrl,omitempty"`
+		AutoStart   *bool  `json:"autoStart,omitempty"`
 	}
-	_ = json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&body)
+	_ = json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&body)
 
 	target := strings.TrimSpace(body.TargetURL)
 	if target == "" {
@@ -375,7 +539,11 @@ func (s *service) postSyncDSTunnelStart(w http.ResponseWriter, r *http.Request) 
 			target = strings.Replace(target, "0.0.0.0", "127.0.0.1", 1)
 		}
 	}
-	sendJSON(w, getTunnelManager().Start(target))
+	autoStart := true
+	if body.AutoStart != nil {
+		autoStart = *body.AutoStart
+	}
+	sendJSON(w, getTunnelManager().StartWithOptions(target, body.TunnelToken, body.NamedWanURL, autoStart))
 }
 
 func (s *service) postSyncDSTunnelStop(w http.ResponseWriter, r *http.Request) {

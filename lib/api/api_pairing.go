@@ -760,10 +760,15 @@ func (s *service) buildMonitorBundle(r *http.Request) map[string]any {
 	}
 
 	macAddr := resolveActiveMacAddress()
+	wanURLs := getTunnelManager().ActiveWanURLs()
+	if wanURL != "" && (len(wanURLs) == 0 || wanURLs[0] != wanURL) {
+		wanURLs = append([]string{wanURL}, wanURLs...)
+	}
 
 	payload := map[string]string{
 		"lanUrl":        lanURL,
 		"wanUrl":        wanURL,
+		"wanUrls":       strings.Join(wanURLs, ","),
 		"apiKey":        guiCfg.APIKey,
 		"tlsCertSha256": certSha,
 		"deviceID":      s.id.String(),
@@ -778,6 +783,7 @@ func (s *service) buildMonitorBundle(r *http.Request) map[string]any {
 	return map[string]any{
 		"lanUrl":        lanURL,
 		"wanUrl":        wanURL,
+		"wanUrls":       wanURLs,
 		"apiKey":        guiCfg.APIKey,
 		"tlsCertSha256": certSha,
 		"deviceName":    s.localDeviceName(),

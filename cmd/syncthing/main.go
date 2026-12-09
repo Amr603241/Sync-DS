@@ -507,6 +507,11 @@ func (c *serveCmd) runSyncthingApp(serviceCtx context.Context) svcutil.ExitStatu
 	earlyService.Add(cfgWrapper)
 	config.RegisterInfoMetrics(cfgWrapper)
 	ensureStartupLANAndFirewall(cfgWrapper)
+	api.AutoStartTunnelOnBoot(
+		locations.GetBaseDir(locations.ConfigBaseDir),
+		cfgWrapper.GUI().Address(),
+		cfgWrapper.GUI().UseTLS(),
+	)
 
 	// Candidate builds should auto upgrade. Make sure the option is set,
 	// unless we are in a build where it's disabled or the STNOUPGRADE

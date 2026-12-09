@@ -12,6 +12,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 )
 
@@ -20,6 +21,9 @@ func TestTunnelManagerStatusAndMissingBinary(t *testing.T) {
 	tm.autoInstall = false
 	tm.lookPath = func(string) (string, error) {
 		return "", errors.New("not found")
+	}
+	tm.statFile = func(string) (os.FileInfo, error) {
+		return nil, os.ErrNotExist
 	}
 
 	st := tm.Start("http://127.0.0.1:8384")
@@ -69,5 +73,28 @@ func TestPostSyncDSCommandPauseAndResumeAll(t *testing.T) {
 	}
 	if f, ok := s.cfg.Folder("default"); !ok || f.Paused {
 		t.Fatalf("expected default folder resumed after resume_all, got paused=%v ok=%v", f.Paused, ok)
+	}
+}
+
+func TestPersistentTunnelStateAndNamedToken(t *testing.T) {
+	dir := t.TempDir()
+	stateFile := dir + "/tunnel_state.json"
+
+	tm := NewTunnelManager()
+	tm.autoInstall = false
+	tm.lookPath = func(string) (string, error) { return "", errors.New("no bin") }
+	tm.SetStateFile(stateFile)
+
+	st := tm.StartWithOptions("http://127.0.0.1:8384", "cf-token-xyz", "https://sync.example.com/", true)
+	if !st.AutoStartTunnel || !st.HasToken || st.WanURL != "https://sync.example.com" {
+		t.Fatalf("unexpected named tunnel status: %+v", st)
+	}
+
+	// Reload into a fresh manager (simulating reboot)
+	tm2 := NewTunnelManager()
+	tm2.SetStateFile(stateFile)
+	st2 := tm2.Status()
+	if !st2.AutoStartTunnel || !st2.HasToken || st2.WanURL != "https://sync.example.com" {
+		t.Fatalf("expected persisted tunnel state after reload, got %+v", st2)
 	}
 }
