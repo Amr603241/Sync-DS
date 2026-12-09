@@ -98,3 +98,22 @@ func TestPersistentTunnelStateAndNamedToken(t *testing.T) {
 		t.Fatalf("expected persisted tunnel state after reload, got %+v", st2)
 	}
 }
+
+func TestTunnelStartRejectsInjectionPayloads(t *testing.T) {
+	s, _ := newTestShareService(t)
+	badTokenBody := []byte(`{"tunnelToken":"--bad arg\ninject"}`)
+	req := httptest.NewRequest(http.MethodPost, "/rest/syncds/tunnel/start", bytes.NewReader(badTokenBody))
+	rec := httptest.NewRecorder()
+	s.postSyncDSTunnelStart(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for injected token, got %d", rec.Code)
+	}
+
+	badUrlBody := []byte(`{"namedWanUrl":"javascript:alert(1)"}`)
+	req2 := httptest.NewRequest(http.MethodPost, "/rest/syncds/tunnel/start", bytes.NewReader(badUrlBody))
+	rec2 := httptest.NewRecorder()
+	s.postSyncDSTunnelStart(rec2, req2)
+	if rec2.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for javascript URL, got %d", rec2.Code)
+	}
+}

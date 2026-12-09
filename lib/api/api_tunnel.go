@@ -26,6 +26,36 @@ import (
 )
 
 var tryCloudflareURLRe = regexp.MustCompile(`https://[a-zA-Z0-9-]+\.trycloudflare\.com`)
+var tunnelTokenValidRe = regexp.MustCompile(`^[A-Za-z0-9._=-]+$`)
+
+func validateTunnelToken(raw string) (string, error) {
+	t := strings.TrimSpace(raw)
+	if t == "" {
+		return "", nil
+	}
+	if len(t) < 16 || len(t) > 2048 || strings.HasPrefix(t, "-") || !tunnelTokenValidRe.MatchString(t) {
+		return "", errors.New("invalid cloudflare tunnel token format")
+	}
+	return t, nil
+}
+
+func validateTunnelURL(raw string) (string, error) {
+	uStr := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if uStr == "" {
+		return "", nil
+	}
+	if strings.ContainsAny(uStr, "\r\n\x00 ") {
+		return "", errors.New("invalid control character in tunnel URL")
+	}
+	lower := strings.ToLower(uStr)
+	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+		return "", errors.New("tunnel URL must use http or https")
+	}
+	if isUnroutableHost(uStr) {
+		return "", errors.New("tunnel URL host is not routable")
+	}
+	return uStr, nil
+}
 
 type persistentTunnelConfig struct {
 	AutoStartTunnel bool   `json:"autoStartTunnel"`
@@ -527,7 +557,25 @@ func (s *service) postSyncDSTunnelStart(w http.ResponseWriter, r *http.Request) 
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&body)
 
+	cleanToken, err := validateTunnelToken(body.TunnelToken)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+	cleanNamed, err := validateTunnelURL(body.NamedWanURL)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err)
+		return
+	}
+
 	target := strings.TrimSpace(body.TargetURL)
+	if target != "" {
+		lower := strings.ToLower(target)
+		if strings.ContainsAny(target, "\r\n\x00 ") || (!strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://")) {
+			writeJSONError(w, http.StatusBadRequest, errors.New("invalid targetUrl"))
+			return
+		}
+	}
 	if target == "" {
 		guiCfg := s.cfg.GUI()
 		scheme := "http"
@@ -543,7 +591,7 @@ func (s *service) postSyncDSTunnelStart(w http.ResponseWriter, r *http.Request) 
 	if body.AutoStart != nil {
 		autoStart = *body.AutoStart
 	}
-	sendJSON(w, getTunnelManager().StartWithOptions(target, body.TunnelToken, body.NamedWanURL, autoStart))
+	sendJSON(w, getTunnelManager().StartWithOptions(target, cleanToken, cleanNamed, autoStart))
 }
 
 func (s *service) postSyncDSTunnelStop(w http.ResponseWriter, r *http.Request) {
