@@ -2303,10 +2303,7 @@ body {
     padding: 18px 20px;
     border-radius: var(--st-radius-lg);
     border: 1px solid var(--st-border);
-    background:
-        radial-gradient(420px 180px at 100% 0%, var(--st-accent-soft), transparent 70%),
-        radial-gradient(320px 160px at 0% 100%, var(--st-accent-2-soft), transparent 70%),
-        var(--st-bg-surface);
+    background: var(--st-bg-surface);
     min-width: 0;
 }
 
@@ -2322,8 +2319,7 @@ body {
     margin: 0;
     font-family: var(--st-font-display);
     font-size: 20px;
-    font-weight: 700;
-    letter-spacing: -0.015em;
+    font-weight: 600;
     color: var(--st-text-primary);
     display: flex;
     align-items: center;
@@ -2331,22 +2327,19 @@ body {
 }
 
 .st-v6-pulse-dot {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
     border-radius: 999px;
     flex-shrink: 0;
     background: var(--st-success);
-    box-shadow: 0 0 0 4px var(--st-success-bg);
 }
 
 .st-v6-pulse-dot.is-syncing {
     background: var(--st-accent);
-    box-shadow: 0 0 0 4px var(--st-accent-soft);
 }
 
 .st-v6-pulse-dot.is-warn {
     background: var(--st-warning);
-    box-shadow: 0 0 0 4px var(--st-warning-bg);
 }
 
 .st-v6-hero-actions {
