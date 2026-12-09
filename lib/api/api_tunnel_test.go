@@ -7,6 +7,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 
 func TestTunnelManagerStatusAndMissingBinary(t *testing.T) {
 	tm := NewTunnelManager()
+	tm.autoInstall = false
 	tm.lookPath = func(string) (string, error) {
 		return "", errors.New("not found")
 	}
@@ -42,5 +44,30 @@ func TestTunnelStatusHTTPHandler(t *testing.T) {
 	var out TunnelStatus
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPostSyncDSCommandPauseAndResumeAll(t *testing.T) {
+	s, _ := newTestShareService(t)
+	body, _ := json.Marshal(syncdsCommandRequest{Command: "pause_all"})
+	req := httptest.NewRequest(http.MethodPost, "/rest/syncds/command", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	s.postSyncDSCommand(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("pause_all status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if f, ok := s.cfg.Folder("default"); !ok || !f.Paused {
+		t.Fatalf("expected default folder paused after pause_all, got paused=%v ok=%v", f.Paused, ok)
+	}
+
+	body2, _ := json.Marshal(syncdsCommandRequest{Command: "resume_all"})
+	req2 := httptest.NewRequest(http.MethodPost, "/rest/syncds/command", bytes.NewReader(body2))
+	rec2 := httptest.NewRecorder()
+	s.postSyncDSCommand(rec2, req2)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("resume_all status=%d body=%s", rec2.Code, rec2.Body.String())
+	}
+	if f, ok := s.cfg.Folder("default"); !ok || f.Paused {
+		t.Fatalf("expected default folder resumed after resume_all, got paused=%v ok=%v", f.Paused, ok)
 	}
 }

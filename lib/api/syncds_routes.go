@@ -104,6 +104,7 @@ func (s *service) registerSyncDSRoutes(restMux *httprouter.Router) {
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/fs/upload", s.postSyncDSFSUpload)                        // [folder, path]
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/tunnel/start", s.postSyncDSTunnelStart)                    // -
 	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/tunnel/stop", s.postSyncDSTunnelStop)                      // -
+	restMux.HandlerFunc(http.MethodPost, "/rest/syncds/command", s.postSyncDSCommand)                             // -
 
 	// DELETE handlers
 	restMux.HandlerFunc(http.MethodDelete, "/rest/system/backup/snapshots", s.deleteSystemBackupSnapshot) // name
